@@ -167,7 +167,7 @@ export interface KV {
 
 const KEY = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
 
-function isDrawing(x: unknown): x is Drawing {
+export function isDrawing(x: unknown): x is Drawing {
   const d = x as Drawing;
   return (
     !!d &&
