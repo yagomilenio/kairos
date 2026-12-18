@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
+import { DEFAULT_SETTINGS } from '../src/settings';
 import { expect, test } from './fixtures';
 
+// Literal a propósito: es el contrato con lo que los usuarios ya tienen guardado.
+// Si se importara de src/, cambiar la clave por error no rompería este test.
 const KEY = 'kairos:drawings:BTCUSDT';
 
 const overlay = (page: Page) => page.locator('.chart > div > canvas');
@@ -36,8 +39,8 @@ async function drawTrend(page: Page) {
 
 test('carga el gráfico con los datos mockeados', async ({ page, mock }) => {
   await ready(page, mock);
-  expect(mock.requests[0].searchParams.get('symbol')).toBe('BTCUSDT');
-  expect(mock.requests[0].searchParams.get('interval')).toBe('1h');
+  expect(mock.requests[0].searchParams.get('symbol')).toBe(DEFAULT_SETTINGS.symbol);
+  expect(mock.requests[0].searchParams.get('interval')).toBe(DEFAULT_SETTINGS.interval);
   await expect(page.locator('.error')).toHaveCount(0);
   await expect(page.locator('.chart canvas').first()).toBeVisible();
 });
