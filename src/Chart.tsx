@@ -1,0 +1,508 @@
+import { useEffect, useRef } from 'react';
+import {
+  CandlestickSeries,
+  ColorType,
+  HistogramSeries,
+  LineSeries,
+  createChart,
+  type IChartApi,
+  type ISeriesApi,
+  type Logical,
+  type UTCTimestamp,
+} from 'lightweight-charts';
+import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
+import {
+  distToSegment,
+  fibPrices,
+  indexToTime,
+  newDrawing,
+  POINTS_NEEDED,
+  timeToIndex,
+  type Anchor,
+  type Drawing,
+  type DrawingKind,
+  type Pt,
+} from './drawings';
+import type { IndicatorToggles } from './settings';
+
+export type Tool = 'cursor' | DrawingKind;
+
+interface Props {
+  bars: Candle[];
+  ivMs: number;
+  indicators: IndicatorToggles;
+  drawings: Drawing[];
+  selectedId: string | null;
+  tool: Tool;
+  onCreate: (d: Drawing) => void;
+  onSelect: (id: string | null) => void;
+  onNeedOlder: () => void;
+}
+
+const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
+
+const lineData = (times: number[], vals: Series) =>
+  vals.flatMap((v, i) => (v === null ? [] : [{ time: toSec(times[i]), value: v }]));
+
+const HIT_PX = 6;
+
+export function Chart(props: Props) {
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
+  const timesRef = useRef<number[]>([]);
+  const firstRef = useRef<number | null>(null);
+  const pendingRef = useRef<Anchor | null>(null);
+  const hoverRef = useRef<Anchor | null>(null);
+  const redrawRef = useRef<() => void>(() => {});
+
+  /* ---------- conversión ancla <-> píxel (solo leen refs) ---------- */
+
+  const toPx = (a: Anchor): Pt | null => {
+    const chart = chartRef.current;
+    const candle = candleRef.current;
+    if (!chart || !candle) return null;
+    const idx = timeToIndex(timesRef.current, propsRef.current.ivMs, a.t);
+    const x = chart.timeScale().logicalToCoordinate(idx as Logical);
+    const y = candle.priceToCoordinate(a.p);
+    return x === null || y === null ? null : { x, y };
+  };
+
+  const fromPx = (pt: Pt): Anchor | null => {
+    const chart = chartRef.current;
+    const candle = candleRef.current;
+    if (!chart || !candle || timesRef.current.length === 0) return null;
+    const idx = chart.timeScale().coordinateToLogical(pt.x);
+    const price = candle.coordinateToPrice(pt.y);
+    if (idx === null || price === null) return null;
+    return { t: indexToTime(timesRef.current, propsRef.current.ivMs, Math.round(idx)), p: price };
+  };
+
+  /* ---------- hit-testing ---------- */
+
+  const distTo = (d: Drawing, pt: Pt): number => {
+    const pts = d.points.map(toPx);
+    if (pts.some((q) => q === null)) return Infinity;
+    const P = pts as Pt[];
+    switch (d.kind) {
+      case 'trend':
+        return distToSegment(pt, P[0], P[1]);
+      case 'ray':
+        return distToSegment(pt, P[0], P[1], true);
+      case 'hline':
+        return Math.abs(pt.y - P[0].y);
+      case 'vline':
+        return Math.abs(pt.x - P[0].x);
+      case 'rect': {
+        const [a, b] = P;
+        const c = { x: b.x, y: a.y };
+        const e = { x: a.x, y: b.y };
+        return Math.min(
+          distToSegment(pt, a, c),
+          distToSegment(pt, c, b),
+          distToSegment(pt, b, e),
+          distToSegment(pt, e, a),
+        );
+      }
+      case 'fib': {
+        const x0 = Math.min(P[0].x, P[1].x);
+        const x1 = Math.max(P[0].x, P[1].x);
+        let best = Infinity;
+        for (const { price } of fibPrices(d.points[0], d.points[1])) {
+          const y = candleRef.current?.priceToCoordinate(price);
+          if (y == null) continue;
+          best = Math.min(best, distToSegment(pt, { x: x0, y }, { x: x1, y }));
+        }
+        return best;
+      }
+      case 'text':
+        return pt.x >= P[0].x - 2 && pt.x <= P[0].x + 80 && pt.y >= P[0].y - 14 && pt.y <= P[0].y + 4 ? 0 : Infinity;
+    }
+  };
+
+  const hit = (pt: Pt): string | null => {
+    const ds = propsRef.current.drawings;
+    for (let i = ds.length - 1; i >= 0; i--) {
+      if (distTo(ds[i], pt) <= HIT_PX) return ds[i].id;
+    }
+    return null;
+  };
+
+  /* ---------- dibujo en el canvas ---------- */
+
+  const drawOne = (ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, w: number, h: number) => {
+    const pts = d.points.map(toPx);
+    if (pts.some((q) => q === null)) return;
+    const P = pts as Pt[];
+    ctx.strokeStyle = d.style.color;
+    ctx.fillStyle = d.style.color;
+    ctx.lineWidth = d.style.width + (selected ? 1 : 0);
+    ctx.beginPath();
+    switch (d.kind) {
+      case 'trend':
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[1].x, P[1].y);
+        ctx.stroke();
+        break;
+      case 'ray': {
+        const dx = P[1].x - P[0].x;
+        const dy = P[1].y - P[0].y;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) break;
+        const k = ((w + h) * 2) / len;
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[0].x + dx * k, P[0].y + dy * k);
+        ctx.stroke();
+        break;
+      }
+      case 'hline':
+        ctx.moveTo(0, P[0].y);
+        ctx.lineTo(w, P[0].y);
+        ctx.stroke();
+        break;
+      case 'vline':
+        ctx.moveTo(P[0].x, 0);
+        ctx.lineTo(P[0].x, h);
+        ctx.stroke();
+        break;
+      case 'rect': {
+        const x = Math.min(P[0].x, P[1].x);
+        const y = Math.min(P[0].y, P[1].y);
+        const rw = Math.abs(P[1].x - P[0].x);
+        const rh = Math.abs(P[1].y - P[0].y);
+        ctx.globalAlpha = 0.12;
+        ctx.fillRect(x, y, rw, rh);
+        ctx.globalAlpha = 1;
+        ctx.strokeRect(x, y, rw, rh);
+        break;
+      }
+      case 'fib': {
+        const x0 = Math.min(P[0].x, P[1].x);
+        const x1 = Math.max(P[0].x, P[1].x);
+        ctx.font = '11px sans-serif';
+        for (const { level, price } of fibPrices(d.points[0], d.points[1])) {
+          const y = candleRef.current?.priceToCoordinate(price);
+          if (y == null) continue;
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x1, y);
+          ctx.stroke();
+          ctx.fillText(`${(level * 100).toFixed(1)}%  ${price.toFixed(2)}`, x0 + 4, y - 3);
+        }
+        break;
+      }
+      case 'text':
+        ctx.font = '13px sans-serif';
+        ctx.fillText(d.text ?? 'Texto', P[0].x, P[0].y);
+        break;
+    }
+    if (selected) {
+      ctx.fillStyle = '#ffffff';
+      for (const q of P) {
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  };
+
+  const draw = () => {
+    const cv = canvasRef.current;
+    const chart = chartRef.current;
+    if (!cv || !chart || !candleRef.current) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth;
+    const h = cv.clientHeight;
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(h * dpr);
+    if (cv.width !== bw || cv.height !== bh) {
+      cv.width = bw;
+      cv.height = bh;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const plotW = w - chart.priceScale('right').width();
+    const plotH = chart.panes()[0]?.getHeight() ?? h;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotW, plotH);
+    ctx.clip();
+    const p = propsRef.current;
+    for (const d of p.drawings) drawOne(ctx, d, d.id === p.selectedId, plotW, plotH);
+    const pend = pendingRef.current;
+    const hov = hoverRef.current;
+    const tool = p.tool;
+    if (pend && hov && tool !== 'cursor') {
+      ctx.globalAlpha = 0.7;
+      drawOne(ctx, newDrawing(tool, [pend, hov]), false, plotW, plotH);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  };
+  redrawRef.current = draw;
+
+  /* ---------- creación del gráfico ---------- */
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const chart = createChart(host, {
+      autoSize: true,
+      layout: { background: { type: ColorType.Solid, color: '#0f141b' }, textColor: '#9aa4b2' },
+      grid: { vertLines: { color: '#1a212b' }, horzLines: { color: '#1a212b' } },
+      timeScale: { timeVisible: true, rightOffset: 5 },
+    });
+    chartRef.current = chart;
+    candleRef.current = chart.addSeries(CandlestickSeries, {
+      upColor: '#26a69a',
+      downColor: '#ef5350',
+      wickUpColor: '#26a69a',
+      wickDownColor: '#ef5350',
+      borderVisible: false,
+    });
+
+    const redraw = () => redrawRef.current();
+    const onRange = (r: { from: number } | null) => {
+      redraw();
+      if (r && r.from < 20) propsRef.current.onNeedOlder();
+    };
+    const onClick = (param: { point?: { x: number; y: number } }) => {
+      if (propsRef.current.tool !== 'cursor') return;
+      propsRef.current.onSelect(param.point ? hit({ x: param.point.x, y: param.point.y }) : null);
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
+    chart.subscribeCrosshairMove(redraw);
+    chart.subscribeClick(onClick);
+    const ro = new ResizeObserver(redraw);
+    ro.observe(host);
+    host.addEventListener('wheel', redraw, { passive: true });
+    host.addEventListener('pointerup', redraw);
+
+    return () => {
+      ro.disconnect();
+      host.removeEventListener('wheel', redraw);
+      host.removeEventListener('pointerup', redraw);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
+      chart.unsubscribeCrosshairMove(redraw);
+      chart.unsubscribeClick(onClick);
+      chart.remove();
+      chartRef.current = null;
+      candleRef.current = null;
+    };
+  }, []);
+
+  /* ---------- series de indicadores (se recrean al cambiar los toggles) ---------- */
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const ind = props.indicators;
+    const remove: (() => void)[] = [];
+    const fns: ((bars: Candle[]) => void)[] = [];
+
+    const addLine = (color: string, pane: number, width: 1 | 2 = 1) => {
+      const s = chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false }, pane);
+      remove.push(() => chart.removeSeries(s));
+      return s;
+    };
+    const addHist = (pane: number, overlay: boolean) => {
+      const s = chart.addSeries(
+        HistogramSeries,
+        overlay ? { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false } : { lastValueVisible: false, priceLineVisible: false },
+        pane,
+      );
+      remove.push(() => chart.removeSeries(s));
+      return s;
+    };
+
+    if (ind.sma20) {
+      const s = addLine('#f5a623', 0);
+      fns.push((b) => s.setData(lineData(b.map((x) => x.time), sma(b.map((x) => x.close), 20))));
+    }
+    if (ind.ema50) {
+      const s = addLine('#42a5f5', 0);
+      fns.push((b) => s.setData(lineData(b.map((x) => x.time), ema(b.map((x) => x.close), 50))));
+    }
+    if (ind.boll) {
+      const m = addLine('#ab47bc', 0);
+      const u = addLine('#7e57c2', 0);
+      const l = addLine('#7e57c2', 0);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = bollinger(b.map((x) => x.close), 20, 2);
+        m.setData(lineData(t, r.mid));
+        u.setData(lineData(t, r.upper));
+        l.setData(lineData(t, r.lower));
+      });
+    }
+    if (ind.volume) {
+      const s = addHist(0, true);
+      chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+      fns.push((b) =>
+        s.setData(
+          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#26a69a66' : '#ef535066' })),
+        ),
+      );
+    }
+    let pane = 1;
+    if (ind.rsi) {
+      const s = addLine('#ab47bc', pane++, 2);
+      fns.push((b) => s.setData(lineData(b.map((x) => x.time), rsi(b.map((x) => x.close), 14))));
+    }
+    if (ind.macd) {
+      const p = pane++;
+      const h = addHist(p, false);
+      const m = addLine('#42a5f5', p);
+      const g = addLine('#f5a623', p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = macd(b.map((x) => x.close));
+        h.setData(
+          r.hist.flatMap((v, i) =>
+            v === null ? [] : [{ time: toSec(t[i]), value: v, color: v >= 0 ? '#26a69a' : '#ef5350' }],
+          ),
+        );
+        m.setData(lineData(t, r.macd));
+        g.setData(lineData(t, r.signal));
+      });
+    }
+    if (ind.kdj) {
+      const p = pane++;
+      const k = addLine('#f5a623', p);
+      const d = addLine('#42a5f5', p);
+      const j = addLine('#ab47bc', p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = kdj(b);
+        k.setData(lineData(t, r.k));
+        d.setData(lineData(t, r.d));
+        j.setData(lineData(t, r.j));
+      });
+    }
+
+    const apply = (bars: Candle[]) => {
+      for (const f of fns) f(bars);
+    };
+    applyRef.current = apply;
+    apply(propsRef.current.bars);
+
+    return () => {
+      applyRef.current = null;
+      for (const r of remove) {
+        try {
+          r();
+        } catch {
+          /* el gráfico ya se ha destruido */
+        }
+      }
+    };
+  }, [props.indicators]);
+
+  /* ---------- datos ---------- */
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    const candle = candleRef.current;
+    if (!chart || !candle) return;
+    const bars = props.bars;
+    const ts = chart.timeScale();
+    const prevFirst = firstRef.current;
+    const range = ts.getVisibleLogicalRange();
+
+    timesRef.current = bars.map((b) => b.time);
+    candle.setData(
+      bars.map((b) => ({ time: toSec(b.time), open: b.open, high: b.high, low: b.low, close: b.close })),
+    );
+    applyRef.current?.(bars);
+
+    if (bars.length > 0) {
+      if (prevFirst === null) {
+        ts.setVisibleLogicalRange({ from: Math.max(bars.length - 150, 0), to: bars.length + 5 });
+      } else if (bars[0].time < prevFirst && range) {
+        // se han antepuesto barras: desplazar la vista para que no salte
+        const added = Math.round(timeToIndex(timesRef.current, props.ivMs, prevFirst));
+        ts.setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+      }
+    }
+    firstRef.current = bars.length > 0 ? bars[0].time : null;
+    redrawRef.current();
+  }, [props.bars, props.ivMs]);
+
+  /* ---------- redibujar cuando cambian dibujos, selección o herramienta ---------- */
+
+  useEffect(() => {
+    redrawRef.current();
+  }, [props.drawings, props.selectedId]);
+
+  useEffect(() => {
+    pendingRef.current = null;
+    hoverRef.current = null;
+    redrawRef.current();
+  }, [props.tool]);
+
+  /* ---------- interacción de dibujo ---------- */
+
+  const pointOf = (e: React.PointerEvent<HTMLCanvasElement>): Pt => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const tool = propsRef.current.tool;
+    if (tool === 'cursor') return;
+    const a = fromPx(pointOf(e));
+    if (!a) return;
+    if (POINTS_NEEDED[tool] === 1) {
+      const d = newDrawing(tool, [a]);
+      if (tool === 'text') {
+        const txt = window.prompt('Texto:');
+        if (!txt) return;
+        d.text = txt;
+      }
+      propsRef.current.onCreate(d);
+    } else if (!pendingRef.current) {
+      pendingRef.current = a;
+      hoverRef.current = a;
+    } else {
+      propsRef.current.onCreate(newDrawing(tool, [pendingRef.current, a]));
+      pendingRef.current = null;
+      hoverRef.current = null;
+    }
+    redrawRef.current();
+  };
+
+  const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!pendingRef.current) return;
+    hoverRef.current = fromPx(pointOf(e));
+    redrawRef.current();
+  };
+
+  return (
+    <div style={{ position: 'absolute', inset: 0 }}>
+      <div ref={hostRef} style={{ position: 'absolute', inset: 0 }} />
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 10,
+          width: '100%',
+          height: '100%',
+          pointerEvents: props.tool === 'cursor' ? 'none' : 'auto',
+          cursor: 'crosshair',
+        }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+      />
+    </div>
+  );
+}

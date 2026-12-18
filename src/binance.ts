@@ -1,0 +1,169 @@
+import type { Candle } from './indicators';
+
+export const BINANCE_REST = 'https://data-api.binance.vision';
+export const BINANCE_WS = 'wss://data-stream.binance.vision';
+
+export const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'] as const;
+export type Interval = (typeof INTERVALS)[number];
+
+export const MAX_KLINES = 1000;
+
+/** Duración de cada intervalo en ms (1w = 7 días). */
+export const INTERVAL_MS: Record<Interval, number> = {
+  '1m': 60_000,
+  '5m': 300_000,
+  '15m': 900_000,
+  '1h': 3_600_000,
+  '4h': 14_400_000,
+  '1d': 86_400_000,
+  '1w': 604_800_000,
+};
+
+/** Fila cruda de /api/v3/klines: [openTime, open, high, low, close, volume, ...]. */
+export type RawKline = [number, string, string, string, string, string, ...unknown[]];
+
+export function parseKline(row: RawKline): Candle {
+  return {
+    time: row[0],
+    open: Number(row[1]),
+    high: Number(row[2]),
+    low: Number(row[3]),
+    close: Number(row[4]),
+    volume: Number(row[5]),
+  };
+}
+
+export function klinesUrl(symbol: string, interval: Interval, limit = MAX_KLINES, endTime?: number): string {
+  const p = new URLSearchParams({
+    symbol: symbol.toUpperCase(),
+    interval,
+    limit: String(Math.min(Math.max(limit, 1), MAX_KLINES)),
+  });
+  if (endTime !== undefined) p.set('endTime', String(endTime));
+  return `${BINANCE_REST}/api/v3/klines?${p.toString()}`;
+}
+
+/** Descarga hasta `limit` velas que terminan en `endTime` (o las más recientes). */
+export async function fetchKlines(
+  symbol: string,
+  interval: Interval,
+  limit = MAX_KLINES,
+  endTime?: number,
+  signal?: AbortSignal,
+): Promise<Candle[]> {
+  const res = await fetch(klinesUrl(symbol, interval, limit, endTime), { signal });
+  if (!res.ok) throw new Error(`Binance ${res.status}: ${await res.text().catch(() => '')}`);
+  const rows = (await res.json()) as RawKline[];
+  return rows.map(parseKline);
+}
+
+/** Pide el bloque anterior a la primera vela conocida (paginación hacia atrás). */
+export function fetchOlder(
+  symbol: string,
+  interval: Interval,
+  firstTime: number,
+  limit = MAX_KLINES,
+  signal?: AbortSignal,
+): Promise<Candle[]> {
+  return fetchKlines(symbol, interval, limit, firstTime - 1, signal);
+}
+
+export interface KlineEvent {
+  candle: Candle;
+  closed: boolean;
+}
+
+/** Mensaje de combined/raw stream `<symbol>@kline_<interval>`. */
+export function parseKlineMessage(data: unknown): KlineEvent | null {
+  const m = data as { e?: string; k?: Record<string, unknown> };
+  if (!m || m.e !== 'kline' || !m.k) return null;
+  const k = m.k as { t: number; o: string; h: string; l: string; c: string; v: string; x: boolean };
+  return {
+    candle: {
+      time: k.t,
+      open: Number(k.o),
+      high: Number(k.h),
+      low: Number(k.l),
+      close: Number(k.c),
+      volume: Number(k.v),
+    },
+    closed: k.x,
+  };
+}
+
+export interface StreamHandle {
+  close(): void;
+}
+
+export interface StreamOptions {
+  onEvent: (e: KlineEvent) => void;
+  onStatus?: (s: 'connecting' | 'open' | 'reconnecting' | 'closed') => void;
+  /** Si no llega ningún mensaje en este tiempo, se fuerza la reconexión. */
+  silenceMs?: number;
+}
+
+/**
+ * WebSocket de kline con reconexión automática (backoff exponencial, tope 30 s)
+ * y vigilancia de silencio. Binance corta cada conexión a las 24 h.
+ */
+export function openKlineStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
+  const silenceMs = opts.silenceMs ?? 60_000;
+  const url = `${BINANCE_WS}/ws/${symbol.toLowerCase()}@kline_${interval}`;
+  let ws: WebSocket | null = null;
+  let stopped = false;
+  let attempt = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+
+  const armWatchdog = () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => ws?.close(), silenceMs);
+  };
+
+  const connect = () => {
+    if (stopped) return;
+    opts.onStatus?.(attempt === 0 ? 'connecting' : 'reconnecting');
+    ws = new WebSocket(url);
+    ws.onopen = () => {
+      attempt = 0;
+      opts.onStatus?.('open');
+      armWatchdog();
+    };
+    ws.onmessage = (ev) => {
+      armWatchdog();
+      try {
+        const e = parseKlineMessage(JSON.parse(String(ev.data)));
+        if (e) opts.onEvent(e);
+      } catch {
+        /* mensaje no JSON: se ignora */
+      }
+    };
+    ws.onclose = () => {
+      clearTimeout(watchdog);
+      if (stopped) return;
+      const delay = Math.min(30_000, 1000 * 2 ** attempt++);
+      retry = setTimeout(connect, delay);
+    };
+    ws.onerror = () => ws?.close();
+  };
+
+  connect();
+
+  return {
+    close() {
+      stopped = true;
+      clearTimeout(retry);
+      clearTimeout(watchdog);
+      ws?.close();
+      opts.onStatus?.('closed');
+    },
+  };
+}
+
+/** Fusiona velas por `time`: las nuevas pisan a las existentes. Resultado ordenado. */
+export function mergeCandles(base: Candle[], incoming: Candle[]): Candle[] {
+  const map = new Map<number, Candle>();
+  for (const c of base) map.set(c.time, c);
+  for (const c of incoming) map.set(c.time, c);
+  return [...map.values()].sort((a, b) => a.time - b.time);
+}

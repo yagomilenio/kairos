@@ -1,0 +1,329 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Chart, type Tool } from './Chart';
+import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
+import type { Candle } from './indicators';
+import { History, loadDrawings, saveDrawings, type Drawing } from './drawings';
+import {
+  cycleSpeed,
+  exitReplay,
+  idleReplay,
+  pushLive,
+  REPLAY_SPEEDS,
+  setCut,
+  startReplay,
+  stepReplay,
+  tickMs,
+  togglePlay,
+  visibleBars,
+  type ReplayState,
+} from './replay';
+import {
+  addToWatchlist,
+  isValidSymbol,
+  loadSettings,
+  normalizeSymbol,
+  removeFromWatchlist,
+  saveSettings,
+  type IndicatorToggles,
+  type Settings,
+} from './settings';
+
+const TOOLS: readonly (readonly [Tool, string])[] = [
+  ['cursor', 'Cursor'],
+  ['trend', 'Tendencia'],
+  ['ray', 'Rayo'],
+  ['hline', 'Línea H'],
+  ['vline', 'Línea V'],
+  ['rect', 'Rectángulo'],
+  ['fib', 'Fibonacci'],
+  ['text', 'Texto'],
+];
+
+const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] = [
+  ['sma20', 'SMA 20'],
+  ['ema50', 'EMA 50'],
+  ['boll', 'Bollinger'],
+  ['volume', 'Volumen'],
+  ['rsi', 'RSI'],
+  ['macd', 'MACD'],
+  ['kdj', 'KDJ'],
+];
+
+export function App() {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
+  const [live, setLive] = useState<Candle[]>([]);
+  const [replay, setReplay] = useState<ReplayState>(idleReplay);
+  const [status, setStatus] = useState('connecting');
+  const [error, setError] = useState<string | null>(null);
+  const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(localStorage, settings.symbol));
+  const [selected, setSelected] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>('cursor');
+  const [symInput, setSymInput] = useState(settings.symbol);
+
+  const history = useRef(new History()).current;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const loadingOlder = useRef(false);
+
+  const ivMs = INTERVAL_MS[settings.interval];
+  const bars = visibleBars(replay, live);
+
+  useEffect(() => saveSettings(localStorage, settings), [settings]);
+
+  /* ---------- carga de datos y stream ---------- */
+
+  useEffect(() => {
+    const ac = new AbortController();
+    setLive([]);
+    setReplay(exitReplay());
+    setError(null);
+    fetchKlines(settings.symbol, settings.interval, 1000, undefined, ac.signal)
+      .then((rows) => setLive((b) => mergeCandles(rows, b)))
+      .catch((e: unknown) => {
+        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      });
+    const stream = openKlineStream(settings.symbol, settings.interval, {
+      onEvent: (e) => {
+        setLive((b) => mergeCandles(b, [e.candle]));
+        setReplay((r) => pushLive(r, e.candle));
+      },
+      onStatus: setStatus,
+    });
+    return () => {
+      ac.abort();
+      stream.close();
+    };
+  }, [settings.symbol, settings.interval]);
+
+  const needOlder = useCallback(() => {
+    const first = liveRef.current[0];
+    if (loadingOlder.current || !first) return;
+    const { symbol, interval } = settingsRef.current;
+    loadingOlder.current = true;
+    fetchOlder(symbol, interval, first.time)
+      .then((rows) => {
+        const s = settingsRef.current;
+        if (rows.length > 0 && s.symbol === symbol && s.interval === interval) {
+          setLive((b) => mergeCandles(rows, b));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        loadingOlder.current = false;
+      });
+  }, []);
+
+  /* ---------- dibujos ---------- */
+
+  useEffect(() => {
+    setDrawings(loadDrawings(localStorage, settings.symbol));
+    setSelected(null);
+    history.clear();
+  }, [settings.symbol, history]);
+
+  const commit = (next: Drawing[], key = '') => {
+    history.remember(drawings, key);
+    setDrawings(next);
+    saveDrawings(localStorage, settings.symbol, next);
+  };
+
+  const onCreate = (d: Drawing) => {
+    commit([...drawings, d]);
+    setSelected(d.id);
+    setTool('cursor');
+  };
+
+  const deleteSelected = () => {
+    if (selected) {
+      commit(drawings.filter((d) => d.id !== selected));
+      setSelected(null);
+    }
+  };
+
+  const undo = () => {
+    const prev = history.undo(drawings);
+    if (prev) {
+      setDrawings(prev);
+      saveDrawings(localStorage, settings.symbol, prev);
+    }
+  };
+
+  const redo = () => {
+    const next = history.redo(drawings);
+    if (next) {
+      setDrawings(next);
+      saveDrawings(localStorage, settings.symbol, next);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteSelected();
+      } else if (e.key === 'Escape') {
+        setTool('cursor');
+        setSelected(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  /* ---------- replay ---------- */
+
+  useEffect(() => {
+    if (!replay.playing) return;
+    const id = setInterval(() => setReplay((r) => stepReplay(r, 1)), tickMs(replay));
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay.playing, replay.speedIdx]);
+
+  /* ---------- ajustes ---------- */
+
+  const changeSymbol = (raw: string) => {
+    const s = normalizeSymbol(raw);
+    if (!isValidSymbol(s)) return;
+    setSettings((v) => ({ ...v, symbol: s }));
+    setSymInput(s);
+  };
+
+  const toggleIndicator = (k: keyof IndicatorToggles) =>
+    setSettings((v) => ({ ...v, indicators: { ...v.indicators, [k]: !v.indicators[k] } }));
+
+  const inWatch = settings.watchlist.includes(settings.symbol);
+
+  return (
+    <div className="app">
+      <header className="bar">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            changeSymbol(symInput);
+          }}
+        >
+          <input className="sym" value={symInput} onChange={(e) => setSymInput(e.target.value)} aria-label="Símbolo" />
+        </form>
+        <div className="group">
+          {INTERVALS.map((iv) => (
+            <button
+              key={iv}
+              className={iv === settings.interval ? 'on' : ''}
+              onClick={() => setSettings((v) => ({ ...v, interval: iv }))}
+            >
+              {iv}
+            </button>
+          ))}
+        </div>
+        <div className="group">
+          {INDICATOR_LABELS.map(([k, label]) => (
+            <label key={k} className="chk">
+              <input type="checkbox" checked={settings.indicators[k]} onChange={() => toggleIndicator(k)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <span className={`status ${status}`}>{status}</span>
+      </header>
+
+      <div className="main">
+        <aside className="tools">
+          {TOOLS.map(([t, label]) => (
+            <button key={t} className={t === tool ? 'on' : ''} onClick={() => setTool(t)}>
+              {label}
+            </button>
+          ))}
+          <hr />
+          <button onClick={undo} disabled={!history.canUndo()}>
+            Deshacer
+          </button>
+          <button onClick={redo} disabled={!history.canRedo()}>
+            Rehacer
+          </button>
+          <button onClick={deleteSelected} disabled={!selected}>
+            Borrar
+          </button>
+        </aside>
+
+        <section className="chart">
+          {error && <div className="error">{error}</div>}
+          <Chart
+            bars={bars}
+            ivMs={ivMs}
+            indicators={settings.indicators}
+            drawings={drawings}
+            selectedId={selected}
+            tool={tool}
+            onCreate={onCreate}
+            onSelect={setSelected}
+            onNeedOlder={needOlder}
+          />
+        </section>
+
+        <aside className="watch">
+          <h3>Watchlist</h3>
+          <button
+            onClick={() =>
+              setSettings((v) => ({
+                ...v,
+                watchlist: inWatch ? removeFromWatchlist(v.watchlist, v.symbol) : addToWatchlist(v.watchlist, v.symbol),
+              }))
+            }
+          >
+            {inWatch ? 'Quitar actual' : 'Añadir actual'}
+          </button>
+          <ul>
+            {settings.watchlist.map((s) => (
+              <li key={s} className={s === settings.symbol ? 'on' : ''}>
+                <button className="link" onClick={() => changeSymbol(s)}>
+                  {s}
+                </button>
+                <button
+                  className="x"
+                  aria-label={`Quitar ${s}`}
+                  onClick={() => setSettings((v) => ({ ...v, watchlist: removeFromWatchlist(v.watchlist, s) }))}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+
+      <footer className="replay">
+        {!replay.active ? (
+          <button onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
+            Replay
+          </button>
+        ) : (
+          <>
+            <button onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
+            <button onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Play'}</button>
+            <button onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
+            <button onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(replay.full.length - 2, 0)}
+              value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}
+              onChange={(e) => setReplay((r) => setCut(r, Number(e.target.value)))}
+            />
+            <button onClick={() => setReplay(exitReplay())}>Salir</button>
+          </>
+        )}
+      </footer>
+    </div>
+  );
+}

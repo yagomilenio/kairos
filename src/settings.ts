@@ -1,0 +1,77 @@
+import { INTERVALS, type Interval } from './binance';
+import type { KV } from './drawings';
+
+export interface IndicatorToggles {
+  sma20: boolean;
+  ema50: boolean;
+  boll: boolean;
+  volume: boolean;
+  rsi: boolean;
+  macd: boolean;
+  kdj: boolean;
+}
+
+export interface Settings {
+  symbol: string;
+  interval: Interval;
+  indicators: IndicatorToggles;
+  watchlist: string[];
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  symbol: 'BTCUSDT',
+  interval: '1h',
+  indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false },
+  watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
+};
+
+const KEY = 'kline-web:settings';
+const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
+
+export const normalizeSymbol = (s: string) => s.trim().toUpperCase();
+export const isValidSymbol = (s: string) => SYMBOL_RE.test(normalizeSymbol(s));
+
+/** Mezcla lo guardado con los valores por defecto, descartando lo inválido. */
+export function sanitize(raw: unknown): Settings {
+  const d = DEFAULT_SETTINGS;
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const symbol = typeof r.symbol === 'string' && isValidSymbol(r.symbol) ? normalizeSymbol(r.symbol) : d.symbol;
+  const interval = (INTERVALS as readonly string[]).includes(r.interval as string) ? (r.interval as Interval) : d.interval;
+  const ind = (r.indicators && typeof r.indicators === 'object' ? r.indicators : {}) as Record<string, unknown>;
+  const indicators = { ...d.indicators };
+  for (const k of Object.keys(indicators) as (keyof IndicatorToggles)[]) {
+    if (typeof ind[k] === 'boolean') indicators[k] = ind[k] as boolean;
+  }
+  let watchlist = d.watchlist;
+  if (Array.isArray(r.watchlist)) {
+    watchlist = [...new Set(r.watchlist.filter((x): x is string => typeof x === 'string' && isValidSymbol(x)).map(normalizeSymbol))];
+  }
+  return { symbol, interval, indicators, watchlist };
+}
+
+export function loadSettings(store: KV): Settings {
+  try {
+    const raw = store.getItem(KEY);
+    return sanitize(raw ? JSON.parse(raw) : null);
+  } catch {
+    return sanitize(null);
+  }
+}
+
+export function saveSettings(store: KV, s: Settings): void {
+  try {
+    store.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* almacenamiento lleno o bloqueado */
+  }
+}
+
+export function addToWatchlist(list: string[], symbol: string): string[] {
+  const s = normalizeSymbol(symbol);
+  return isValidSymbol(s) && !list.includes(s) ? [...list, s] : list;
+}
+
+export function removeFromWatchlist(list: string[], symbol: string): string[] {
+  const s = normalizeSymbol(symbol);
+  return list.filter((x) => x !== s);
+}
