@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
 };
 
-const KEY = 'kline-web:settings';
+const KEY = 'kairos:settings';
 const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
 
 export const normalizeSymbol = (s: string) => s.trim().toUpperCase();

@@ -165,7 +165,7 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-const KEY = (symbol: string) => `kline-web:drawings:${symbol.toUpperCase()}`;
+const KEY = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
 
 function isDrawing(x: unknown): x is Drawing {
   const d = x as Drawing;

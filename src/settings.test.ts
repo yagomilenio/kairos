@@ -48,7 +48,7 @@ describe('settings', () => {
 
   it('JSON corrupto cae a los valores por defecto', () => {
     const s = mem();
-    s.setItem('kline-web:settings', '{no');
+    s.setItem('kairos:settings', '{no');
     expect(loadSettings(s)).toEqual(DEFAULT_SETTINGS);
   });
 });

@@ -1,4 +1,4 @@
-# Kline Web
+# Kairos
 
 Gráficos de velas en el navegador, con herramientas de dibujo, indicadores, watchlist y replay. Web estática, sin backend.
 

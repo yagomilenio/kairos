@@ -141,7 +141,7 @@ describe('persistencia', () => {
   it('descarta entradas corruptas o con el número de puntos incorrecto', () => {
     const s = mem();
     s.setItem(
-      'kline-web:drawings:BTCUSDT',
+      'kairos:drawings:BTCUSDT',
       JSON.stringify([
         { id: 'a', kind: 'trend', points: [{ t: 1, p: 1 }], style: { color: '#fff', width: 1 } },
         { id: 'b', kind: 'hline', points: [{ t: 1, p: 5 }], style: { color: '#fff', width: 1 } },
@@ -149,7 +149,7 @@ describe('persistencia', () => {
       ]),
     );
     expect(loadDrawings(s, 'BTCUSDT').map((x) => x.id)).toEqual(['b']);
-    s.setItem('kline-web:drawings:BTCUSDT', '{no json');
+    s.setItem('kairos:drawings:BTCUSDT', '{no json');
     expect(loadDrawings(s, 'BTCUSDT')).toEqual([]);
   });
 
