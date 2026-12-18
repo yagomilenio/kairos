@@ -1,17 +1,8 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { BINANCE_REST, BINANCE_WS, INTERVAL_MS, type Interval } from '../src/binance';
 
-const REST = 'https://data-api.binance.vision';
-const WS = 'wss://data-stream.binance.vision/**';
-
-const IV_MS: Record<string, number> = {
-  '1m': 60_000,
-  '5m': 300_000,
-  '15m': 900_000,
-  '1h': 3_600_000,
-  '4h': 14_400_000,
-  '1d': 86_400_000,
-  '1w': 604_800_000,
-};
+const REST = BINANCE_REST;
+const WS = `${BINANCE_WS}/**`;
 
 // Instante fijo para que los datos sean deterministas entre ejecuciones.
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -29,7 +20,8 @@ function row(openTime: number, iv: number, i: number): unknown[] {
 
 /** Devuelve `limit` velas que terminan en `endTime` (inclusive) o en la última cerrada. */
 export function klines(interval: string, limit: number, endTime?: number): unknown[] {
-  const iv = IV_MS[interval];
+  const iv = INTERVAL_MS[interval as Interval];
+  if (iv === undefined) throw new Error(`intervalo desconocido en el mock: ${interval}`);
   const lastOpen = endTime !== undefined ? Math.floor(endTime / iv) * iv : Math.floor(NOW / iv) * iv;
   const out: unknown[] = [];
   for (let k = limit - 1; k >= 0; k--) {
