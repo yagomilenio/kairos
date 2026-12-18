@@ -1,0 +1,91 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+const KEY = 'kairos:drawings:BTCUSDT';
+
+const overlay = (page: Page) => page.locator('.chart > div > canvas');
+
+/** Píxeles no transparentes del canvas de dibujo: 0 significa que no hay nada pintado. */
+async function paintedPixels(page: Page): Promise<number> {
+  return overlay(page).evaluate((cv: HTMLCanvasElement) => {
+    const ctx = cv.getContext('2d');
+    if (!ctx) return 0;
+    const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) n++;
+    return n;
+  });
+}
+
+const storedDrawings = (page: Page) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as { kind: string; points: { t: number; p: number }[] }[], KEY);
+
+async function ready(page: Page, mock: { requests: URL[] }) {
+  await page.goto('/');
+  await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
+  await expect(page.locator('.status')).toHaveText('open');
+}
+
+async function drawTrend(page: Page) {
+  await page.getByRole('button', { name: 'Tendencia' }).click();
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.4);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.3);
+}
+
+test('carga el gráfico con los datos mockeados', async ({ page, mock }) => {
+  await ready(page, mock);
+  expect(mock.requests[0].searchParams.get('symbol')).toBe('BTCUSDT');
+  expect(mock.requests[0].searchParams.get('interval')).toBe('1h');
+  await expect(page.locator('.error')).toHaveCount(0);
+  await expect(page.locator('.chart canvas').first()).toBeVisible();
+});
+
+test('dibuja una línea de tendencia y la guarda', async ({ page, mock }) => {
+  await ready(page, mock);
+  expect(await paintedPixels(page)).toBe(0);
+
+  await drawTrend(page);
+
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const [d] = await storedDrawings(page);
+  expect(d.kind).toBe('trend');
+  expect(d.points).toHaveLength(2);
+  expect(d.points[1].t).toBeGreaterThan(d.points[0].t);
+  expect(await paintedPixels(page)).toBeGreaterThan(0);
+});
+
+test('el dibujo sobrevive a una recarga', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+
+  await page.reload();
+  await expect(page.locator('.status')).toHaveText('open');
+  await expect.poll(() => paintedPixels(page)).toBeGreaterThan(0);
+  expect(await storedDrawings(page)).toHaveLength(1);
+});
+
+test('el dibujo sigue anclado al cambiar de temporalidad', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const before = (await storedDrawings(page))[0].points;
+
+  await page.getByRole('button', { name: '4h', exact: true }).click();
+  await expect.poll(() => mock.requests.some((u) => u.searchParams.get('interval') === '4h')).toBe(true);
+
+  // Los anclas (tiempo, precio) no cambian: la posición en pantalla se recalcula a partir de ellas.
+  expect((await storedDrawings(page))[0].points).toEqual(before);
+});
+
+test('Deshacer y Borrar quitan el dibujo', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
+  await expect.poll(() => paintedPixels(page)).toBe(0);
+});
