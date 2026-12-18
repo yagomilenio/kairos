@@ -1,0 +1,172 @@
+import { isDrawing, loadDrawings, saveDrawings, type Drawing, type KV } from './drawings';
+import { DEFAULT_SETTINGS, isValidSymbol, loadSettings, normalizeSymbol, sanitize, saveSettings, type Settings } from './settings';
+
+/**
+ * Copia de seguridad sincronizable. La lógica es pura (sin red): trabaja sobre un KV
+ * y sobre objetos, para poder probarla sin Google.
+ *
+ * Las marcas de tiempo viven en una clave aparte, así los formatos locales
+ * existentes (ajustes y dibujos por símbolo) no cambian y no hace falta migrarlos.
+ */
+
+export const SNAPSHOT_VERSION = 1;
+const META_KEY = 'kairos:sync-meta';
+
+export interface Stamped<T> {
+  updatedAt: number;
+  value: T;
+}
+
+export interface Snapshot {
+  version: typeof SNAPSHOT_VERSION;
+  settings: Stamped<Settings>;
+  /** Por símbolo. Una lista vacía con marca es un borrado (tombstone), no ausencia. */
+  drawings: Record<string, Stamped<Drawing[]>>;
+}
+
+interface Meta {
+  settings?: number;
+  drawings: Record<string, number>;
+}
+
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+function loadMeta(store: KV): Meta {
+  try {
+    const raw = store.getItem(META_KEY);
+    const p: unknown = raw ? JSON.parse(raw) : null;
+    const r = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+    const drawings: Record<string, number> = {};
+    if (r.drawings && typeof r.drawings === 'object') {
+      for (const [k, v] of Object.entries(r.drawings as Record<string, unknown>)) {
+        if (isTime(v) && isValidSymbol(k)) drawings[normalizeSymbol(k)] = v;
+      }
+    }
+    return { settings: isTime(r.settings) ? r.settings : undefined, drawings };
+  } catch {
+    return { drawings: {} };
+  }
+}
+
+function saveMeta(store: KV, m: Meta): void {
+  try {
+    store.setItem(META_KEY, JSON.stringify(m));
+  } catch {
+    /* almacenamiento lleno o bloqueado */
+  }
+}
+
+/** Marca los ajustes como modificados ahora. Llamar tras cada saveSettings real. */
+export function touchSettings(store: KV, now: number): void {
+  const m = loadMeta(store);
+  m.settings = now;
+  saveMeta(store, m);
+}
+
+/** Marca los dibujos de un símbolo como modificados ahora (también si quedan vacíos). */
+export function touchDrawings(store: KV, symbol: string, now: number): void {
+  const m = loadMeta(store);
+  m.drawings[normalizeSymbol(symbol)] = now;
+  saveMeta(store, m);
+}
+
+/**
+ * Guarda los ajustes y avanza la marca solo si cambian respecto a lo almacenado. Así el
+ * efecto de guardado de la app, que corre también al montar, no marca una recarga como edición.
+ * Devuelve true si hubo cambio.
+ */
+export function saveSettingsTracked(store: KV, s: Settings, now: number): boolean {
+  if (JSON.stringify(loadSettings(store)) === JSON.stringify(sanitize(s))) return false;
+  saveSettings(store, s);
+  touchSettings(store, now);
+  return true;
+}
+
+/** Igual que saveSettingsTracked para los dibujos de un símbolo; vaciar la lista también cuenta como cambio. */
+export function saveDrawingsTracked(store: KV, symbol: string, drawings: Drawing[], now: number): boolean {
+  if (JSON.stringify(loadDrawings(store, symbol)) === JSON.stringify(drawings)) return false;
+  saveDrawings(store, symbol, drawings);
+  touchDrawings(store, symbol, now);
+  return true;
+}
+
+const isDefaultSettings = (s: Settings) => JSON.stringify(s) === JSON.stringify(sanitize(DEFAULT_SETTINGS));
+
+/**
+ * Foto del estado local. Lo que existía antes de la sincronización y no tiene marca
+ * se adopta con `now`, y la marca se guarda. Unos ajustes sin tocar (valores por defecto)
+ * llevan marca 0, para que un dispositivo nuevo nunca pise lo que haya en Drive.
+ */
+export function buildSnapshot(store: KV, now: number): Snapshot {
+  const settings = loadSettings(store);
+  const meta = loadMeta(store);
+  let dirty = false;
+
+  if (meta.settings === undefined) {
+    meta.settings = isDefaultSettings(settings) ? 0 : now;
+    dirty = true;
+  }
+
+  const symbols = new Set<string>([...Object.keys(meta.drawings), ...settings.watchlist, settings.symbol]);
+  const drawings: Snapshot['drawings'] = {};
+  for (const sym of [...symbols].sort()) {
+    const items = loadDrawings(store, sym);
+    let at = meta.drawings[sym];
+    if (at === undefined) {
+      if (items.length === 0) continue; // sin datos y sin marca: nada que sincronizar
+      at = now;
+      meta.drawings[sym] = at;
+      dirty = true;
+    }
+    drawings[sym] = { updatedAt: at, value: items };
+  }
+
+  if (dirty) saveMeta(store, meta);
+  return { version: SNAPSHOT_VERSION, settings: { updatedAt: meta.settings, value: settings }, drawings };
+}
+
+/** Gana el más reciente, por ajustes y por símbolo. En empate gana el local. */
+export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
+  const settings = remote.settings.updatedAt > local.settings.updatedAt ? remote.settings : local.settings;
+  const drawings = { ...local.drawings };
+  for (const [sym, r] of Object.entries(remote.drawings)) {
+    const l = drawings[sym];
+    if (!l || r.updatedAt > l.updatedAt) drawings[sym] = r;
+  }
+  return { version: SNAPSHOT_VERSION, settings, drawings };
+}
+
+/**
+ * Valida lo que llega de fuera (Drive o un fichero). Devuelve null si no es un snapshot
+ * de esta versión; lo que sí lo es se limpia con sanitize e isDrawing.
+ */
+export function parseSnapshot(raw: unknown): Snapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (r.version !== SNAPSHOT_VERSION) return null;
+
+  const s = r.settings as Record<string, unknown> | null | undefined;
+  if (!s || typeof s !== 'object' || !isTime(s.updatedAt)) return null;
+  const settings: Stamped<Settings> = { updatedAt: s.updatedAt, value: sanitize(s.value) };
+
+  const drawings: Snapshot['drawings'] = {};
+  if (r.drawings && typeof r.drawings === 'object') {
+    for (const [k, v] of Object.entries(r.drawings as Record<string, unknown>)) {
+      const e = v as Record<string, unknown> | null;
+      if (!isValidSymbol(k) || !e || typeof e !== 'object' || !isTime(e.updatedAt) || !Array.isArray(e.value)) continue;
+      drawings[normalizeSymbol(k)] = { updatedAt: e.updatedAt, value: e.value.filter(isDrawing) };
+    }
+  }
+  return { version: SNAPSHOT_VERSION, settings, drawings };
+}
+
+/** Vuelca un snapshot (normalmente ya fusionado) en el almacenamiento local, con sus marcas. */
+export function applySnapshot(store: KV, snap: Snapshot): void {
+  saveSettings(store, snap.settings.value);
+  const meta: Meta = { settings: snap.settings.updatedAt, drawings: {} };
+  for (const [sym, d] of Object.entries(snap.drawings)) {
+    saveDrawings(store, sym, d.value);
+    meta.drawings[sym] = d.updatedAt;
+  }
+  saveMeta(store, meta);
+}

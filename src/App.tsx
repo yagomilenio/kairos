@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
 import type { Candle } from './indicators';
-import { History, loadDrawings, saveDrawings, type Drawing } from './drawings';
+import { saveDrawingsTracked, saveSettingsTracked } from './backup';
+import { createDriveClient, DriveError, syncWithDrive } from './drive';
+import { History, loadDrawings, type Drawing } from './drawings';
+import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
 import {
   cycleSpeed,
   exitReplay,
@@ -23,7 +26,6 @@ import {
   loadSettings,
   normalizeSymbol,
   removeFromWatchlist,
-  saveSettings,
   type IndicatorToggles,
   type Settings,
 } from './settings';
@@ -59,6 +61,7 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cursor');
   const [symInput, setSymInput] = useState(settings.symbol);
+  const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
 
   const history = useRef(new History()).current;
   const liveRef = useRef(live);
@@ -70,7 +73,13 @@ export function App() {
   const ivMs = INTERVAL_MS[settings.interval];
   const bars = visibleBars(replay, live);
 
-  useEffect(() => saveSettings(localStorage, settings), [settings]);
+  useEffect(() => {
+    saveSettingsTracked(localStorage, settings, Date.now());
+  }, [settings]);
+
+  useEffect(() => {
+    preloadGis();
+  }, []);
 
   /* ---------- carga de datos y stream ---------- */
 
@@ -126,7 +135,7 @@ export function App() {
   const commit = (next: Drawing[], key = '') => {
     history.remember(drawings, key);
     setDrawings(next);
-    saveDrawings(localStorage, settings.symbol, next);
+    saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
   };
 
   const onCreate = (d: Drawing) => {
@@ -146,7 +155,7 @@ export function App() {
     const prev = history.undo(drawings);
     if (prev) {
       setDrawings(prev);
-      saveDrawings(localStorage, settings.symbol, prev);
+      saveDrawingsTracked(localStorage, settings.symbol, prev, Date.now());
     }
   };
 
@@ -154,7 +163,7 @@ export function App() {
     const next = history.redo(drawings);
     if (next) {
       setDrawings(next);
-      saveDrawings(localStorage, settings.symbol, next);
+      saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
     }
   };
 
@@ -202,6 +211,28 @@ export function App() {
   const toggleIndicator = (k: keyof IndicatorToggles) =>
     setSettings((v) => ({ ...v, indicators: { ...v.indicators, [k]: !v.indicators[k] } }));
 
+  const doSync = async () => {
+    setSync({ busy: true, msg: null });
+    try {
+      if (!isSignedIn()) await signIn();
+      await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
+      const s = loadSettings(localStorage);
+      setSettings(s);
+      setSymInput(s.symbol);
+      setDrawings(loadDrawings(localStorage, s.symbol));
+      setSelected(null);
+      history.clear();
+      setSync({ busy: false, msg: 'Sincronizado' });
+    } catch (e) {
+      if (e instanceof DriveError && e.status === 401) {
+        invalidateToken();
+        setSync({ busy: false, msg: 'La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.' });
+        return;
+      }
+      setSync({ busy: false, msg: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
   const inWatch = settings.watchlist.includes(settings.symbol);
 
   return (
@@ -234,6 +265,14 @@ export function App() {
             </label>
           ))}
         </div>
+        {syncAvailable() && (
+          <div className="group">
+            <button onClick={doSync} disabled={sync.busy}>
+              {sync.busy ? 'Sincronizando…' : 'Sincronizar Drive'}
+            </button>
+            {sync.msg && <span className="sync-msg">{sync.msg}</span>}
+          </div>
+        )}
         <span className={`status ${status}`}>{status}</span>
       </header>
 
