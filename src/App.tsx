@@ -417,6 +417,8 @@ export function App() {
           symbols={settings.watchlist}
           interval={settings.interval}
           current={settings.symbol}
+          columns={settings.screenerColumns}
+          onColumnsChange={(cols) => setSettings((v) => ({ ...v, screenerColumns: cols }))}
           onSelect={changeSymbol}
           onClose={() => setShowScreener(false)}
         />

@@ -1,6 +1,7 @@
 import { INTERVALS, type Interval } from './binance';
 import type { KV } from './drawings';
 import { DEFAULT_CHART_TYPE, isChartType, type ChartType } from './chartTypes';
+import { DEFAULT_COLUMN_KEYS, isColumnKey } from './columns';
 
 export interface IndicatorToggles {
   sma20: boolean;
@@ -18,6 +19,8 @@ export interface Settings {
   indicators: IndicatorToggles;
   watchlist: string[];
   chartType: ChartType;
+  /** Claves de columna visibles en el screener, en orden. Vacío = solo el símbolo. */
+  screenerColumns: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false },
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
   chartType: DEFAULT_CHART_TYPE,
+  screenerColumns: [...DEFAULT_COLUMN_KEYS],
 };
 
 const KEY = 'kairos:settings';
@@ -50,7 +54,10 @@ export function sanitize(raw: unknown): Settings {
     watchlist = [...new Set(r.watchlist.filter((x): x is string => typeof x === 'string' && isValidSymbol(x)).map(normalizeSymbol))];
   }
   const chartType = isChartType(r.chartType) ? r.chartType : d.chartType;
-  return { symbol, interval, indicators, watchlist, chartType };
+  const screenerColumns = Array.isArray(r.screenerColumns)
+    ? [...new Set(r.screenerColumns.filter(isColumnKey))]
+    : [...d.screenerColumns];
+  return { symbol, interval, indicators, watchlist, chartType, screenerColumns };
 }
 
 export function loadSettings(store: KV): Settings {

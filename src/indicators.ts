@@ -145,3 +145,151 @@ export function kdj(candles: Candle[], n = 9, m1 = 3, m2 = 3): KdjResult {
   }
   return { k, d, j };
 }
+
+/** Rango verdadero. La primera vela, sin cierre previo, usa high - low. */
+export function trueRange(candles: Candle[]): number[] {
+  return candles.map((c, i) => {
+    if (i === 0) return c.high - c.low;
+    const pc = candles[i - 1].close;
+    return Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
+  });
+}
+
+/** ATR con suavizado de Wilder, sembrado con la media de los TR de las velas 1..period. */
+export function atr(candles: Candle[], period = 14): Series {
+  const n = candles.length;
+  const out: Series = new Array(n).fill(null);
+  if (period < 1 || n <= period) return out;
+  const tr = trueRange(candles);
+  let prev = 0;
+  for (let i = 1; i <= period; i++) prev += tr[i];
+  prev /= period;
+  out[period] = prev;
+  for (let i = period + 1; i < n; i++) {
+    prev = (prev * (period - 1) + tr[i]) / period;
+    out[i] = prev;
+  }
+  return out;
+}
+
+/** SMA de una serie con nulls iniciales (los nulls no cuentan). */
+function smaOfSeries(s: Series, period: number): Series {
+  const out: Series = new Array(s.length).fill(null);
+  const first = s.findIndex((v) => v !== null);
+  if (first < 0) return out;
+  const sm = sma(s.slice(first) as number[], period);
+  for (let i = 0; i < sm.length; i++) out[first + i] = sm[i];
+  return out;
+}
+
+export interface StochResult {
+  k: Series;
+  d: Series;
+}
+
+/** Estocástico lento: %K = SMA(%K bruto, smoothK), %D = SMA(%K, dPeriod). Rango plano -> 50. */
+export function stochastic(candles: Candle[], kPeriod = 14, smoothK = 3, dPeriod = 3): StochResult {
+  const n = candles.length;
+  const raw: Series = new Array(n).fill(null);
+  for (let i = kPeriod - 1; i < n; i++) {
+    let hh = -Infinity;
+    let ll = Infinity;
+    for (let x = i - kPeriod + 1; x <= i; x++) {
+      hh = Math.max(hh, candles[x].high);
+      ll = Math.min(ll, candles[x].low);
+    }
+    raw[i] = hh === ll ? 50 : ((candles[i].close - ll) / (hh - ll)) * 100;
+  }
+  const k = smaOfSeries(raw, smoothK);
+  return { k, d: smaOfSeries(k, dPeriod) };
+}
+
+/** CCI de Lambert: (TP - SMA(TP)) / (0.015 * desviación media). Desviación 0 -> 0. */
+export function cci(candles: Candle[], period = 20): Series {
+  const n = candles.length;
+  const out: Series = new Array(n).fill(null);
+  if (period < 1) return out;
+  const tp = candles.map((c) => (c.high + c.low + c.close) / 3);
+  const mean = sma(tp, period);
+  for (let i = period - 1; i < n; i++) {
+    const m = mean[i];
+    if (m === null) continue;
+    let dev = 0;
+    for (let j = i - period + 1; j <= i; j++) dev += Math.abs(tp[j] - m);
+    dev /= period;
+    out[i] = dev === 0 ? 0 : (tp[i] - m) / (0.015 * dev);
+  }
+  return out;
+}
+
+/** Williams %R: de -100 a 0. Rango plano -> -50. */
+export function williamsR(candles: Candle[], period = 14): Series {
+  const n = candles.length;
+  const out: Series = new Array(n).fill(null);
+  for (let i = period - 1; i < n; i++) {
+    let hh = -Infinity;
+    let ll = Infinity;
+    for (let x = i - period + 1; x <= i; x++) {
+      hh = Math.max(hh, candles[x].high);
+      ll = Math.min(ll, candles[x].low);
+    }
+    out[i] = hh === ll ? -50 : ((hh - candles[i].close) / (hh - ll)) * -100;
+  }
+  return out;
+}
+
+/** Momentum: close[i] - close[i - period]. */
+export function momentum(values: number[], period = 10): Series {
+  const out: Series = new Array(values.length).fill(null);
+  for (let i = period; i < values.length; i++) out[i] = values[i] - values[i - period];
+  return out;
+}
+
+export interface AdxResult {
+  adx: Series;
+  plusDi: Series;
+  minusDi: Series;
+}
+
+/** ADX y DI de Wilder. El primer ADX aparece en el índice 2 * period - 1. */
+export function adx(candles: Candle[], period = 14): AdxResult {
+  const n = candles.length;
+  const adxS: Series = new Array(n).fill(null);
+  const plusDi: Series = new Array(n).fill(null);
+  const minusDi: Series = new Array(n).fill(null);
+  if (period < 1 || n < 2 * period) return { adx: adxS, plusDi, minusDi };
+  const tr = trueRange(candles);
+  let sTr = 0;
+  let sP = 0;
+  let sM = 0;
+  const dxSeed: number[] = [];
+  for (let i = 1; i < n; i++) {
+    const up = candles[i].high - candles[i - 1].high;
+    const down = candles[i - 1].low - candles[i].low;
+    const p = up > down && up > 0 ? up : 0;
+    const m = down > up && down > 0 ? down : 0;
+    if (i <= period) {
+      sTr += tr[i];
+      sP += p;
+      sM += m;
+    } else {
+      sTr = sTr - sTr / period + tr[i];
+      sP = sP - sP / period + p;
+      sM = sM - sM / period + m;
+    }
+    if (i < period) continue;
+    const pd = sTr === 0 ? 0 : (100 * sP) / sTr;
+    const md = sTr === 0 ? 0 : (100 * sM) / sTr;
+    plusDi[i] = pd;
+    minusDi[i] = md;
+    const sum = pd + md;
+    const dx = sum === 0 ? 0 : (100 * Math.abs(pd - md)) / sum;
+    if (dxSeed.length < period) {
+      dxSeed.push(dx);
+      if (dxSeed.length === period) adxS[i] = dxSeed.reduce((a, b) => a + b, 0) / period;
+    } else {
+      adxS[i] = ((adxS[i - 1] as number) * (period - 1) + dx) / period;
+    }
+  }
+  return { adx: adxS, plusDi, minusDi };
+}
