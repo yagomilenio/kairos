@@ -50,3 +50,8 @@ export function displayBars(type: ChartType, bars: readonly Candle[]): Candle[] 
 export function baselinePrice(bars: readonly Candle[]): number {
   return bars.length > 0 ? bars[0].close : 0;
 }
+
+/** Márgenes de la escala de precio: con volumen activo se reserva el 25 % inferior para el histograma. */
+export function priceScaleMargins(volumeOn: boolean): { top: number; bottom: number } {
+  return volumeOn ? { top: 0.1, bottom: 0.25 } : { top: 0.1, bottom: 0.1 };
+}
