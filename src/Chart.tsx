@@ -614,7 +614,7 @@ export function Chart(props: Props) {
         }
       }
     };
-  }, [props.alerts]);
+  }, [props.alerts, props.chartType]);
 
   /* ---------- redibujar cuando cambian dibujos, selección o herramienta ---------- */
 
