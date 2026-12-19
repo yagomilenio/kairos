@@ -121,7 +121,7 @@ Pantalla de tabla para explorar un universo de acciones, con vistas por pestaña
 - Cabecera con buscador de símbolo y contador de resultados (228). Orden activo por capitalización, descendente.
 - Columnas: Símbolo (logo, ticker en etiqueta, nombre y una "D" naranja junto al nombre), Precio, Cbo %, Vol., Vol. rel., Cap. de mercado, P/E (la captura la rotula "P/B"), BPA dil. TTM, Crecimiento BPA dil. TTM YoY, Rendimiento del dividendo % TTM, Sector y Calificación de los analistas.
 - Formato: coma decimal, divisa en pequeño tras el importe, sufijos K/M/B en volumen y capitalización, verde/rojo en las variaciones, "—" cuando no hay dato, y la calificación con icono y texto (Compra, Neutral).
-- Decidido: la columna "P/B" de la captura se documenta como P/E (precio/beneficio), porque sus valores (28,01 en la primera fila) encajan con eso. Por confirmar: no se sabe qué significa la "D" (¿dato con retraso?). Las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
+- Decidido: la columna "P/B" de la captura se documenta como P/E (precio/beneficio), porque sus valores (28,01 en la primera fila) encajan con eso. La "D" naranja indica datos con retraso (según el autor de la captura). Por confirmar: las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
 
 **Panel "Columnas"** (botón "+" al final de la cabecera)
 
@@ -153,7 +153,7 @@ Buscador y ocho categorías con un número a la derecha, que se interpreta como 
 - No hay fuente de datos de renta variable: Binance solo ofrece cripto. Hace falta un proveedor para precio, volumen, capitalización, fundamentales, previsiones y calificaciones de analistas.
 - La app es una web estática sin backend. Un proveedor solo sirve tal cual si admite llamadas desde el navegador (CORS) y su clave no es secreta; si no, haría falta un proxy y se rompería esa restricción.
 - Los datos fundamentales y las calificaciones suelen ser de pago o tener límites y condiciones de uso. Revisarlo antes de elegir proveedor.
-- ¿Una sola fuente para todo o varias? ¿Datos con retraso, como sugiere la "D" de la referencia?
+- ¿Una sola fuente para todo o varias? La referencia marca con una "D" los datos con retraso: decidir si la app admite datos diferidos y cómo los señala.
 - ¿Otros mercados además de España, y varios a la vez?
 - ¿Qué hace el botón "IA" y se incluye?
 - ¿Frecuencia de refresco por defecto y coste en peticiones?
