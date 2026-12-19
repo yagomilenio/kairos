@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
 import {
+  AreaSeries,
+  BarSeries,
+  BaselineSeries,
   CandlestickSeries,
   ColorType,
   HistogramSeries,
@@ -8,8 +11,10 @@ import {
   type IChartApi,
   type ISeriesApi,
   type Logical,
+  type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { baselinePrice, displayBars, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import {
   distToSegment,
@@ -31,6 +36,7 @@ interface Props {
   bars: Candle[];
   ivMs: number;
   indicators: IndicatorToggles;
+  chartType: ChartType;
   drawings: Drawing[];
   selectedId: string | null;
   tool: Tool;
@@ -46,6 +52,53 @@ const lineData = (times: number[], vals: Series) =>
 
 const HIT_PX = 6;
 
+const UP = '#26a69a';
+const DOWN = '#ef5350';
+const LINE = '#42a5f5';
+
+/** Crea la serie principal que corresponde al tipo de gráfico. */
+function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
+  switch (type) {
+    case 'bars':
+      return chart.addSeries(BarSeries, { upColor: UP, downColor: DOWN });
+    case 'line':
+      return chart.addSeries(LineSeries, { color: LINE, lineWidth: 2 });
+    case 'area':
+      return chart.addSeries(AreaSeries, {
+        lineColor: LINE,
+        topColor: 'rgba(66, 165, 245, 0.4)',
+        bottomColor: 'rgba(66, 165, 245, 0)',
+      });
+    case 'baseline':
+      return chart.addSeries(BaselineSeries, {
+        topLineColor: UP,
+        topFillColor1: 'rgba(38, 166, 154, 0.3)',
+        topFillColor2: 'rgba(38, 166, 154, 0.04)',
+        bottomLineColor: DOWN,
+        bottomFillColor1: 'rgba(239, 83, 80, 0.04)',
+        bottomFillColor2: 'rgba(239, 83, 80, 0.3)',
+      });
+    case 'candles':
+    case 'heikin':
+      return chart.addSeries(CandlestickSeries, {
+        upColor: UP,
+        downColor: DOWN,
+        wickUpColor: UP,
+        wickDownColor: DOWN,
+        borderVisible: false,
+      });
+  }
+}
+
+/** Datos de la serie principal según el tipo (Heikin Ashi se transforma aquí; los indicadores no). */
+function mainData(type: ChartType, bars: Candle[]): unknown[] {
+  const src = displayBars(type, bars);
+  if (type === 'line' || type === 'area' || type === 'baseline') {
+    return src.map((b) => ({ time: toSec(b.time), value: b.close }));
+  }
+  return src.map((b) => ({ time: toSec(b.time), open: b.open, high: b.high, low: b.low, close: b.close }));
+}
+
 export function Chart(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -53,7 +106,7 @@ export function Chart(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
   const timesRef = useRef<number[]>([]);
   const firstRef = useRef<number | null>(null);
@@ -261,13 +314,6 @@ export function Chart(props: Props) {
       timeScale: { timeVisible: true, rightOffset: 5 },
     });
     chartRef.current = chart;
-    candleRef.current = chart.addSeries(CandlestickSeries, {
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      wickUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
-      borderVisible: false,
-    });
 
     const redraw = () => redrawRef.current();
     const onRange = (r: { from: number } | null) => {
@@ -298,6 +344,23 @@ export function Chart(props: Props) {
       candleRef.current = null;
     };
   }, []);
+
+  /* ---------- serie principal (se recrea al cambiar el tipo de gráfico) ---------- */
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const s = addMainSeries(chart, props.chartType);
+    candleRef.current = s;
+    return () => {
+      try {
+        chart.removeSeries(s);
+      } catch {
+        /* el gráfico ya se ha destruido */
+      }
+      if (candleRef.current === s) candleRef.current = null;
+    };
+  }, [props.chartType]);
 
   /* ---------- series de indicadores (se recrean al cambiar los toggles) ---------- */
 
@@ -418,9 +481,10 @@ export function Chart(props: Props) {
     const range = ts.getVisibleLogicalRange();
 
     timesRef.current = bars.map((b) => b.time);
-    candle.setData(
-      bars.map((b) => ({ time: toSec(b.time), open: b.open, high: b.high, low: b.low, close: b.close })),
-    );
+    if (props.chartType === 'baseline') {
+      candle.applyOptions({ baseValue: { type: 'price', price: baselinePrice(bars) } } as never);
+    }
+    candle.setData(mainData(props.chartType, bars) as never);
     applyRef.current?.(bars);
 
     if (bars.length > 0) {
@@ -434,7 +498,7 @@ export function Chart(props: Props) {
     }
     firstRef.current = bars.length > 0 ? bars[0].time : null;
     redrawRef.current();
-  }, [props.bars, props.ivMs]);
+  }, [props.bars, props.ivMs, props.chartType]);
 
   /* ---------- redibujar cuando cambian dibujos, selección o herramienta ---------- */
 
