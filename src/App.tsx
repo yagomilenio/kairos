@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
+import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -257,6 +258,20 @@ export function App() {
             </button>
           ))}
         </div>
+        <select
+          aria-label="Tipo de gráfico"
+          value={settings.chartType}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (isChartType(v)) setSettings((s) => ({ ...s, chartType: v }));
+          }}
+        >
+          {CHART_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {CHART_TYPE_LABELS[t]}
+            </option>
+          ))}
+        </select>
         <div className="group">
           {INDICATOR_LABELS.map(([k, label]) => (
             <label key={k} className="chk">
@@ -301,6 +316,7 @@ export function App() {
             bars={bars}
             ivMs={ivMs}
             indicators={settings.indicators}
+            chartType={settings.chartType}
             drawings={drawings}
             selectedId={selected}
             tool={tool}
