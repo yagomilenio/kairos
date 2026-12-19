@@ -20,7 +20,6 @@ import { baselinePrice, displayBars, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import {
-  distToSegment,
   fibPrices,
   indexToTime,
   newDrawing,
@@ -31,6 +30,7 @@ import {
   type DrawingKind,
   type Pt,
 } from './drawings';
+import { hitAnchor, hitTest, moveAnchor, translateDrawing, type Projector } from './drawing-edit';
 import type { IndicatorToggles } from './settings';
 
 export type Tool = 'cursor' | DrawingKind;
@@ -46,6 +46,8 @@ interface Props {
   tool: Tool;
   onCreate: (d: Drawing) => void;
   onSelect: (id: string | null) => void;
+  /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
+  onEdit: (d: Drawing) => void;
   onNeedOlder: () => void;
 }
 
@@ -54,7 +56,18 @@ const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
 const lineData = (times: number[], vals: Series) =>
   vals.flatMap((v, i) => (v === null ? [] : [{ time: toSec(times[i]), value: v }]));
 
-const HIT_PX = 6;
+/** Píxeles que hay que mover el ratón antes de que un clic se considere arrastre. */
+const DRAG_THRESHOLD_PX = 3;
+
+interface DragState {
+  original: Drawing;
+  current: Drawing;
+  /** Índice del anclaje que se arrastra, o null si se mueve el dibujo entero. */
+  anchor: number | null;
+  start: Anchor;
+  startPt: Pt;
+  moved: boolean;
+}
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
@@ -117,6 +130,8 @@ export function Chart(props: Props) {
   const pendingRef = useRef<Anchor | null>(null);
   const hoverRef = useRef<Anchor | null>(null);
   const redrawRef = useRef<() => void>(() => {});
+  const dragRef = useRef<DragState | null>(null);
+  const lastDragEnd = useRef(0);
 
   /* ---------- conversión ancla <-> píxel (solo leen refs) ---------- */
 
@@ -140,55 +155,23 @@ export function Chart(props: Props) {
     return { t: indexToTime(timesRef.current, propsRef.current.ivMs, Math.round(idx)), p: price };
   };
 
-  /* ---------- hit-testing ---------- */
+  /* ---------- hit-testing (la lógica pura vive en drawing-edit.ts) ---------- */
 
-  const distTo = (d: Drawing, pt: Pt): number => {
-    const pts = d.points.map(toPx);
-    if (pts.some((q) => q === null)) return Infinity;
-    const P = pts as Pt[];
-    switch (d.kind) {
-      case 'trend':
-        return distToSegment(pt, P[0], P[1]);
-      case 'ray':
-        return distToSegment(pt, P[0], P[1], true);
-      case 'hline':
-        return Math.abs(pt.y - P[0].y);
-      case 'vline':
-        return Math.abs(pt.x - P[0].x);
-      case 'rect': {
-        const [a, b] = P;
-        const c = { x: b.x, y: a.y };
-        const e = { x: a.x, y: b.y };
-        return Math.min(
-          distToSegment(pt, a, c),
-          distToSegment(pt, c, b),
-          distToSegment(pt, b, e),
-          distToSegment(pt, e, a),
-        );
-      }
-      case 'fib': {
-        const x0 = Math.min(P[0].x, P[1].x);
-        const x1 = Math.max(P[0].x, P[1].x);
-        let best = Infinity;
-        for (const { price } of fibPrices(d.points[0], d.points[1])) {
-          const y = candleRef.current?.priceToCoordinate(price);
-          if (y == null) continue;
-          best = Math.min(best, distToSegment(pt, { x: x0, y }, { x: x1, y }));
-        }
-        return best;
-      }
-      case 'text':
-        return pt.x >= P[0].x - 2 && pt.x <= P[0].x + 80 && pt.y >= P[0].y - 14 && pt.y <= P[0].y + 4 ? 0 : Infinity;
-    }
+  const projector: Projector = {
+    toPx,
+    priceToY: (price) => candleRef.current?.priceToCoordinate(price) ?? null,
+    textWidth: (text) => {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (!ctx) return text.length * 7;
+      ctx.save();
+      ctx.font = '13px sans-serif';
+      const w = ctx.measureText(text).width;
+      ctx.restore();
+      return w;
+    },
   };
 
-  const hit = (pt: Pt): string | null => {
-    const ds = propsRef.current.drawings;
-    for (let i = ds.length - 1; i >= 0; i--) {
-      if (distTo(ds[i], pt) <= HIT_PX) return ds[i].id;
-    }
-    return null;
-  };
+  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector);
 
   /* ---------- dibujo en el canvas ---------- */
 
@@ -293,7 +276,11 @@ export function Chart(props: Props) {
     ctx.rect(0, 0, plotW, plotH);
     ctx.clip();
     const p = propsRef.current;
-    for (const d of p.drawings) drawOne(ctx, d, d.id === p.selectedId, plotW, plotH);
+    const drag = dragRef.current;
+    for (const d of p.drawings) {
+      const shown = drag && drag.current.id === d.id ? drag.current : d;
+      drawOne(ctx, shown, d.id === p.selectedId, plotW, plotH);
+    }
     const pend = pendingRef.current;
     const hov = hoverRef.current;
     const tool = p.tool;
@@ -326,6 +313,7 @@ export function Chart(props: Props) {
     };
     const onClick = (param: { point?: { x: number; y: number } }) => {
       if (propsRef.current.tool !== 'cursor') return;
+      if (performance.now() - lastDragEnd.current < 300) return; // el clic que cierra un arrastre no cambia la selección
       propsRef.current.onSelect(param.point ? hit({ x: param.point.x, y: param.point.y }) : null);
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
@@ -365,6 +353,103 @@ export function Chart(props: Props) {
       if (candleRef.current === s) candleRef.current = null;
     };
   }, [props.chartType]);
+
+  /* ---------- mover dibujos y arrastrar anclajes (solo con la herramienta cursor) ---------- */
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on, handleScale: on });
+
+    const local = (e: PointerEvent): Pt => {
+      const r = host.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+
+    // solo la zona de velas: ni el eje de precios ni el de tiempo
+    const inPlot = (pt: Pt): boolean => {
+      const chart = chartRef.current;
+      if (!chart) return false;
+      const plotW = host.clientWidth - chart.priceScale('right').width();
+      const plotH = chart.panes()[0]?.getHeight() ?? host.clientHeight;
+      return pt.x >= 0 && pt.y >= 0 && pt.x <= plotW && pt.y <= plotH;
+    };
+
+    function finish(commit: boolean) {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      setNavigation(true);
+      if (drag.moved) lastDragEnd.current = performance.now();
+      const changed = JSON.stringify(drag.current) !== JSON.stringify(drag.original);
+      if (commit && drag.moved && changed) propsRef.current.onEdit(drag.current);
+      else redrawRef.current();
+    }
+
+    function onMove(e: PointerEvent) {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const pt = local(e);
+      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < DRAG_THRESHOLD_PX) return;
+      const a = fromPx(pt);
+      if (!a) return;
+      drag.moved = true;
+      // siempre se parte del original: el resultado solo depende de la posición actual
+      drag.current =
+        drag.anchor === null
+          ? translateDrawing(drag.original, a.t - drag.start.t, a.p - drag.start.p)
+          : moveAnchor(drag.original, drag.anchor, a);
+      redrawRef.current();
+    }
+
+    function onUp() {
+      finish(true);
+    }
+
+    function onCancel() {
+      finish(false);
+    }
+
+    const onDown = (e: PointerEvent) => {
+      const p = propsRef.current;
+      if (e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
+      const pt = local(e);
+      if (!inPlot(pt)) return;
+
+      let target: Drawing | undefined;
+      let anchor: number | null = null;
+      const sel = p.drawings.find((d) => d.id === p.selectedId);
+      if (sel) {
+        anchor = hitAnchor(sel, pt, projector);
+        if (anchor !== null) target = sel;
+      }
+      if (!target) {
+        const id = hit(pt);
+        target = id === null ? undefined : p.drawings.find((d) => d.id === id);
+      }
+      if (!target) return; // fuera de todo dibujo: el gráfico hace pan/zoom con normalidad
+      const start = fromPx(pt);
+      if (!start) return;
+
+      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false };
+      setNavigation(false);
+      if (p.selectedId !== target.id) p.onSelect(target.id);
+      e.preventDefault();
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    };
+
+    host.addEventListener('pointerdown', onDown, true);
+    return () => {
+      host.removeEventListener('pointerdown', onDown, true);
+      finish(false);
+    };
+  }, []);
 
   /* ---------- series de indicadores (se recrean al cambiar los toggles) ---------- */
 
