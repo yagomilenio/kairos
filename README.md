@@ -109,7 +109,7 @@ Pantalla de tabla para explorar un universo de acciones, con vistas por pestaña
 
 **Barra de filtros**
 
-- Botón "IA" (qué hace no se ve), selector de mercado (España), selector de lista de seguimiento, "Añadir filtro" y menú "…".
+- Botón "IA" (qué hace no se ve; fuera de alcance, no se implementa), selector de mercado (España), selector de lista de seguimiento, "Añadir filtro" y menú "…".
 
 **Pestañas de columnas**
 
@@ -155,5 +155,5 @@ Buscador y ocho categorías con un número a la derecha, que se interpreta como 
 - Los datos fundamentales y las calificaciones suelen ser de pago o tener límites y condiciones de uso. Revisarlo antes de elegir proveedor.
 - ¿Una sola fuente para todo o varias? La referencia marca con una "D" los datos con retraso: decidir si la app admite datos diferidos y cómo los señala.
 - ¿Otros mercados además de España, y varios a la vez?
-- ¿Qué hace el botón "IA" y se incluye?
+- Decidido: el botón "IA" de la referencia queda fuera de alcance, porque esta app no tiene backend ni servicio de IA.
 - ¿Frecuencia de refresco por defecto y coste en peticiones?
