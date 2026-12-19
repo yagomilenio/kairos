@@ -46,8 +46,8 @@ hr { width: 100%; border: 0; border-top: 1px solid #1d2733; }
 .screener .err { color: #ffb4b8; }
 .screener .col-picker { position: relative; }
 .screener .col-picker summary { cursor: pointer; color: #7d8794; font-size: 12px; text-transform: uppercase; }
-.screener .col-menu { position: absolute; z-index: 6; bottom: 100%; left: 0; width: 360px; max-height: 320px; overflow: auto; padding: 8px 10px; background: #111821; border: 1px solid #1d2733; border-radius: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
-.screener .col-menu fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.screener .col-menu { position: absolute; z-index: 6; bottom: 100%; right: 0; width: max-content; min-width: 180px; max-width: 90vw; max-height: min(50vh, 480px); overflow: auto; padding: 8px 10px; background: #111821; border: 1px solid #1d2733; border-radius: 4px; }
+.screener .col-menu fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
 .screener .col-menu legend { padding: 0; color: #7d8794; font-size: 11px; text-transform: uppercase; }
 .screener .col-menu label { display: block; white-space: nowrap; font-size: 12px; cursor: pointer; }
 
