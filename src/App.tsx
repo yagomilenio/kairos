@@ -29,6 +29,7 @@ import {
   type IndicatorToggles,
   type Settings,
 } from './settings';
+import { Screener } from './Screener';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -62,6 +63,7 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [symInput, setSymInput] = useState(settings.symbol);
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
+  const [showScreener, setShowScreener] = useState(false);
 
   const history = useRef(new History()).current;
   const liveRef = useRef(live);
@@ -273,6 +275,9 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
+        <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
+          Screener
+        </button>
         <span className={`status ${status}`}>{status}</span>
       </header>
 
@@ -340,6 +345,16 @@ export function App() {
           </ul>
         </aside>
       </div>
+
+      {showScreener && (
+        <Screener
+          symbols={settings.watchlist}
+          interval={settings.interval}
+          current={settings.symbol}
+          onSelect={changeSymbol}
+          onClose={() => setShowScreener(false)}
+        />
+      )}
 
       <footer className="replay">
         {!replay.active ? (
