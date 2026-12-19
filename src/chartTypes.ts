@@ -1,0 +1,52 @@
+import type { Candle } from './indicators';
+
+/** Formas de representar la serie principal. */
+export const CHART_TYPES = ['candles', 'heikin', 'bars', 'line', 'area', 'baseline'] as const;
+export type ChartType = (typeof CHART_TYPES)[number];
+
+export const DEFAULT_CHART_TYPE: ChartType = 'candles';
+
+export const CHART_TYPE_LABELS: Record<ChartType, string> = {
+  candles: 'Velas',
+  heikin: 'Heikin Ashi',
+  bars: 'Barras',
+  line: 'Línea',
+  area: 'Área',
+  baseline: 'Baseline',
+};
+
+export const isChartType = (v: unknown): v is ChartType => (CHART_TYPES as readonly unknown[]).includes(v);
+
+/**
+ * Velas Heikin Ashi. Conserva longitud, tiempos y volumen.
+ * close = media de OHLC; open = media del open/close de la vela HA anterior
+ * (la primera usa la media de su propio open y close); high/low envuelven el cuerpo.
+ */
+export function heikinAshi(bars: readonly Candle[]): Candle[] {
+  const out: Candle[] = [];
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    const close = (b.open + b.high + b.low + b.close) / 4;
+    const prev = out[i - 1];
+    const open = prev ? (prev.open + prev.close) / 2 : (b.open + b.close) / 2;
+    out.push({
+      time: b.time,
+      open,
+      high: Math.max(b.high, open, close),
+      low: Math.min(b.low, open, close),
+      close,
+      volume: b.volume,
+    });
+  }
+  return out;
+}
+
+/** Barras que se pintan para el tipo elegido (los indicadores siguen usando las barras originales). */
+export function displayBars(type: ChartType, bars: readonly Candle[]): Candle[] {
+  return type === 'heikin' ? heikinAshi(bars) : bars.slice();
+}
+
+/** Precio base de la serie baseline: el cierre de la primera barra, o 0 si no hay datos. */
+export function baselinePrice(bars: readonly Candle[]): number {
+  return bars.length > 0 ? bars[0].close : 0;
+}
