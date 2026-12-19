@@ -19,6 +19,7 @@ import {
 import { baselinePrice, displayBars, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
+import { mergeLayers } from './export';
 import {
   fibPrices,
   indexToTime,
@@ -49,6 +50,8 @@ interface Props {
   /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
   onEdit: (d: Drawing) => void;
   onNeedOlder: () => void;
+  /** Si se pasa, Chart deja aquí una función que devuelve el gráfico con sus dibujos como un canvas (null si aún no está listo). */
+  captureRef?: { current: (() => HTMLCanvasElement | null) | null };
 }
 
 const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
@@ -292,6 +295,16 @@ export function Chart(props: Props) {
     ctx.restore();
   };
   redrawRef.current = draw;
+
+  if (props.captureRef) {
+    props.captureRef.current = () => {
+      const chart = chartRef.current;
+      const overlay = canvasRef.current;
+      if (!chart || !overlay) return null;
+      draw(); // asegura que el canvas de dibujos está al día
+      return mergeLayers([chart.takeScreenshot(), overlay]);
+    };
+  }
 
   /* ---------- creación del gráfico ---------- */
 
