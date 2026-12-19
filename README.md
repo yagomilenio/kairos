@@ -67,7 +67,7 @@ Cómo funciona:
 ## Limitaciones conocidas
 
 - Solo spot de Binance.
-- Los dibujos no se pueden arrastrar ni editar tras crearlos (solo seleccionar y borrar).
+- Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin alertas, sin trading, sin Pine.
 - Sincronización:
   - No hay bloqueo entre leer y escribir en Drive: dos dispositivos sincronizando a la vez pueden pisarse.
