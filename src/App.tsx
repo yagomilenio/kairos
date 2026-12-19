@@ -150,6 +150,10 @@ export function App() {
     setTool('cursor');
   };
 
+  const onEdit = (next: Drawing) => {
+    commit(drawings.map((d) => (d.id === next.id ? next : d)));
+  };
+
   const deleteSelected = () => {
     if (selected) {
       commit(drawings.filter((d) => d.id !== selected));
@@ -331,6 +335,7 @@ export function App() {
             tool={tool}
             onCreate={onCreate}
             onSelect={setSelected}
+            onEdit={onEdit}
             onNeedOlder={needOlder}
           />
         </section>
