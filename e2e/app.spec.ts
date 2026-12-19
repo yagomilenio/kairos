@@ -92,3 +92,29 @@ test('Deshacer y Borrar quitan el dibujo', async ({ page, mock }) => {
   await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
   await expect.poll(() => paintedPixels(page)).toBe(0);
 });
+
+test('el selector de tipo de gráfico cambia sin errores y persiste tras recargar', async ({ page, mock }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  await ready(page, mock);
+
+  const select = page.getByLabel('Tipo de gráfico');
+  await expect(select).toHaveValue('candles');
+
+  for (const t of ['bars', 'line', 'area', 'baseline', 'heikin']) {
+    await select.selectOption(t);
+    await expect(select).toHaveValue(t);
+    await expect(page.locator('.chart canvas').first()).toBeVisible();
+  }
+
+  // Literal a propósito, igual que KEY: contrato con lo que ya hay guardado.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('kairos:settings') ?? '{}').chartType))
+    .toBe('heikin');
+
+  await page.reload();
+  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.getByLabel('Tipo de gráfico')).toHaveValue('heikin');
+  await expect(page.locator('.error')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
