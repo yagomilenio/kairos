@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { klinesUrl, mergeCandles, parseKline, parseKlineMessage, type RawKline } from './binance';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  backfillLimit,
+  klinesUrl,
+  MAX_KLINES,
+  mergeCandles,
+  openKlineStream,
+  parseKline,
+  parseKlineMessage,
+  type RawKline,
+} from './binance';
 
 describe('klinesUrl', () => {
   it('pone símbolo en mayúsculas y limita a 1000', () => {
@@ -42,5 +51,98 @@ describe('mergeCandles', () => {
     const r = mergeCandles([c(2, 20), c(3, 30)], [c(1, 10), c(3, 33)]);
     expect(r.map((x) => x.time)).toEqual([1, 2, 3]);
     expect(r[2].close).toBe(33);
+  });
+});
+
+describe('backfillLimit', () => {
+  const H = 3_600_000;
+  it('sin vela conocida pide el máximo', () => {
+    expect(backfillLimit(undefined, 1000, 60_000)).toBe(MAX_KLINES);
+  });
+  it('cubre la última vela conocida y todas las que se abrieron desde entonces', () => {
+    expect(backfillLimit(0, 3 * H + 10, H)).toBe(4);
+  });
+  it('pide al menos 2 velas aunque no haya pasado una entera', () => {
+    expect(backfillLimit(0, 10, H)).toBe(2);
+    expect(backfillLimit(1000, 0, H)).toBe(2); // reloj local atrasado
+  });
+  it('no supera el máximo de la API', () => {
+    expect(backfillLimit(0, 5000 * 60_000, 60_000)).toBe(MAX_KLINES);
+  });
+});
+
+class FakeWS {
+  static instances: FakeWS[] = [];
+  url: string;
+  onopen: (() => void) | null = null;
+  onmessage: ((ev: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(url: string) {
+    this.url = url;
+    FakeWS.instances.push(this);
+  }
+  close() {}
+}
+
+function socket(i: number): FakeWS {
+  const w = FakeWS.instances[i];
+  if (!w) throw new Error(`no hay socket ${i}`);
+  return w;
+}
+
+const klineMsg = (t: number) =>
+  JSON.stringify({ e: 'kline', k: { t, o: '1', h: '1', l: '1', c: '1', v: '1', x: false } });
+
+describe('openKlineStream', () => {
+  beforeEach(() => {
+    FakeWS.instances = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FakeWS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('avisa con onReconnect al volver tras una caída, no en la primera conexión', () => {
+    const onReconnect = vi.fn();
+    openKlineStream('BTCUSDT', '1h', { onEvent: vi.fn(), onReconnect });
+    socket(0).onopen?.();
+    expect(onReconnect).not.toHaveBeenCalled();
+
+    socket(0).onclose?.();
+    vi.advanceTimersByTime(1000);
+    expect(FakeWS.instances).toHaveLength(2);
+    socket(1).onopen?.();
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('no reconecta ni avisa tras close() a propósito', () => {
+    const onReconnect = vi.fn();
+    const h = openKlineStream('BTCUSDT', '1h', { onEvent: vi.fn(), onReconnect });
+    socket(0).onopen?.();
+    h.close();
+    socket(0).onclose?.();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWS.instances).toHaveLength(1);
+    expect(onReconnect).not.toHaveBeenCalled();
+  });
+
+  it('ignora mensajes que llegan después de close()', () => {
+    const onEvent = vi.fn();
+    const h = openKlineStream('BTCUSDT', '1h', { onEvent });
+    socket(0).onopen?.();
+    h.close();
+    socket(0).onmessage?.({ data: klineMsg(1) });
+    expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it('entrega los mensajes mientras está abierto', () => {
+    const onEvent = vi.fn();
+    openKlineStream('BTCUSDT', '1h', { onEvent });
+    socket(0).onopen?.();
+    socket(0).onmessage?.({ data: klineMsg(7) });
+    expect(onEvent).toHaveBeenCalledTimes(1);
   });
 });

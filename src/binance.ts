@@ -68,6 +68,16 @@ export function fetchOlder(
   return fetchKlines(symbol, interval, limit, firstTime - 1, signal);
 }
 
+/**
+ * Cuántas velas pedir por REST para cubrir un hueco: la última vela conocida
+ * (su cierre pudo cambiar) más todas las que se abrieron hasta `now`.
+ */
+export function backfillLimit(lastTime: number | undefined, now: number, intervalMs: number): number {
+  if (lastTime === undefined) return MAX_KLINES;
+  const n = Math.floor((now - lastTime) / intervalMs) + 1;
+  return Math.min(Math.max(n, 2), MAX_KLINES);
+}
+
 export interface KlineEvent {
   candle: Candle;
   closed: boolean;
@@ -100,6 +110,12 @@ export interface StreamOptions {
   onStatus?: (s: 'connecting' | 'open' | 'reconnecting' | 'closed') => void;
   /** Si no llega ningún mensaje en este tiempo, se fuerza la reconexión. */
   silenceMs?: number;
+  /**
+   * Se llama al abrirse una conexión tras una caída (no en la primera conexión
+   * limpia). El stream solo envía la vela en curso, así que quien escucha debe
+   * pedir por REST las velas perdidas durante el corte.
+   */
+  onReconnect?: () => void;
 }
 
 /**
@@ -125,11 +141,15 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
     opts.onStatus?.(attempt === 0 ? 'connecting' : 'reconnecting');
     ws = new WebSocket(url);
     ws.onopen = () => {
+      if (stopped) return;
+      const recovered = attempt > 0;
       attempt = 0;
       opts.onStatus?.('open');
       armWatchdog();
+      if (recovered) opts.onReconnect?.();
     };
     ws.onmessage = (ev) => {
+      if (stopped) return;
       armWatchdog();
       try {
         const e = parseKlineMessage(JSON.parse(String(ev.data)));
