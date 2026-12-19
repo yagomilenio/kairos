@@ -3,7 +3,15 @@ import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
-import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
+import {
+  backfillLimit,
+  fetchKlines,
+  fetchOlder,
+  INTERVAL_MS,
+  INTERVALS,
+  mergeCandles,
+  openKlineStream,
+} from './binance';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
@@ -106,6 +114,20 @@ export function App() {
         setReplay((r) => pushLive(r, e.candle));
       },
       onStatus: setStatus,
+      onReconnect: () => {
+        // El stream solo trae la vela en curso: se piden por REST las del corte.
+        const last = liveRef.current[liveRef.current.length - 1];
+        const limit = backfillLimit(last?.time, Date.now(), INTERVAL_MS[settings.interval]);
+        fetchKlines(settings.symbol, settings.interval, limit, undefined, ac.signal)
+          .then((rows) => {
+            if (ac.signal.aborted) return;
+            setLive((b) => mergeCandles(b, rows));
+            setReplay((r) => rows.reduce(pushLive, r));
+          })
+          .catch(() => {
+            /* sin red otra vez: el siguiente corte volverá a intentarlo */
+          });
+      },
     });
     return () => {
       ac.abort();
