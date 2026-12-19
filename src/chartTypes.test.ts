@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Candle } from './indicators';
-import { baselinePrice, CHART_TYPES, displayBars, heikinAshi, isChartType } from './chartTypes';
+import { baselinePrice, CHART_TYPES, displayBars, heikinAshi, isChartType, priceScaleMargins } from './chartTypes';
 
 const c = (time: number, open: number, high: number, low: number, close: number, volume = 1): Candle => ({
   time,
@@ -82,5 +82,12 @@ describe('baselinePrice / isChartType', () => {
     expect(isChartType('heikin')).toBe(true);
     expect(isChartType('renko')).toBe(false);
     expect(isChartType(undefined)).toBe(false);
+  });
+});
+
+describe('priceScaleMargins', () => {
+  it('reserva espacio inferior solo con volumen activo', () => {
+    expect(priceScaleMargins(true)).toEqual({ top: 0.1, bottom: 0.25 });
+    expect(priceScaleMargins(false)).toEqual({ top: 0.1, bottom: 0.1 });
   });
 });

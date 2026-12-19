@@ -81,7 +81,7 @@ Cómo funciona:
 
 ## Limitaciones conocidas
 
-- Solo spot de Binance.
+- Solo spot de Binance; sin datos de renta variable ni analizador de acciones (ver Hoja de ruta).
 - Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin trading, sin Pine.
 - Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").
@@ -91,3 +91,69 @@ Cómo funciona:
   - Los dibujos creados antes de existir la sincronización, de un símbolo que no esté en la watchlist ni sea el actual, no se suben hasta que se editen.
   - Los ajustes (símbolo, intervalo, indicadores y watchlist) comparten una sola marca: si dos dispositivos los cambian por separado, gana uno entero y se pierde el cambio del otro. Sincronizar también puede cambiar el símbolo o el intervalo que estás viendo.
   - El flujo real de login con Google no está cubierto por los tests automáticos (solo el cliente contra un Drive simulado).
+
+## Hoja de ruta
+
+Funciones previstas. Nada de lo descrito aquí existe todavía en el código.
+
+### Analizador de acciones (tabla con columnas configurables)
+
+Pantalla de tabla para explorar un universo de acciones, con vistas por pestañas y columnas elegibles. La referencia es una captura de un analizador de acciones del mercado español (228 resultados), aportada el 2026-12-19 y no incluida en el repositorio. "Lo que muestra la referencia" describe solo lo visible en esa captura; "Propuesta" es diseño nuestro y no sale en ella.
+
+#### Lo que muestra la referencia
+
+**Cabecera y vistas**
+
+- Selector de módulo ("Analizador de acciones"), título de la vista activa con desplegable ("Todas las acciones"), deshacer/rehacer y botón de ajustes.
+- Chips de vistas predefinidas, en este orden: Todas las acciones, Más capitalizadas, Mayores ingresos netos, Máxima liquidez, "Cerca de nuevos máximos e inf…", "Acciones tecnológicas de creci…", "Acciones con gran eficiencia de…", "Acciones de baja capitalización…", "Reducción de la deuda y creci…", Príncipes de los dividendos y un desplegable "Más". Cinco nombres salen cortados en la captura y los criterios de cada vista no se ven: hay que definirlos.
+
+**Barra de filtros**
+
+- Botón "IA" (qué hace no se ve; fuera de alcance, no se implementa), selector de mercado (España), selector de lista de seguimiento, "Añadir filtro" y menú "…".
+
+**Pestañas de columnas**
+
+- Resumen (activa), Rendimiento, Datos técnicos, Horario ampliado, Previsiones, Valoración, Dividendos, Rentabilidad, Cuenta de resultados, Balance de situación, Flujo de efectivo, Por acción. Cada una presenta un conjunto distinto de columnas.
+- A la izquierda, un selector de disposición ("Tabla"). A la derecha, intervalo de refresco ("1m") con botón de refresco y desplegable, y botón de pantalla completa.
+
+**Tabla, pestaña Resumen**
+
+- Cabecera con buscador de símbolo y contador de resultados (228). Orden activo por capitalización, descendente.
+- Columnas: Símbolo (logo, ticker en etiqueta, nombre y una "D" naranja junto al nombre), Precio, Cbo %, Vol., Vol. rel., Cap. de mercado, P/E (la captura la rotula "P/B"), BPA dil. TTM, Crecimiento BPA dil. TTM YoY, Rendimiento del dividendo % TTM, Sector y Calificación de los analistas.
+- Formato: coma decimal, divisa en pequeño tras el importe, sufijos K/M/B en volumen y capitalización, verde/rojo en las variaciones, "—" cuando no hay dato, y la calificación con icono y texto (Compra, Neutral).
+- Decidido: la columna "P/B" de la captura se documenta como P/E (precio/beneficio), porque sus valores (28,01 en la primera fila) encajan con eso. La "D" naranja indica datos con retraso (según el autor de la captura). Por confirmar: las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
+
+**Panel "Columnas"** (botón "+" al final de la cabecera)
+
+Buscador y ocho categorías con un número a la derecha, que se interpreta como las columnas disponibles en cada una (no comprobado). Suman 259; no se sabe si una columna puede estar en varias categorías. La captura no muestra cómo se elige una columna dentro de una categoría.
+
+| Categoría | Columnas |
+| --- | --- |
+| Información del valor | 26 |
+| Datos de mercado | 37 |
+| Datos técnicos | 39 |
+| Información financiera | 47 |
+| Valoración | 24 |
+| Crecimiento | 9 |
+| Márgenes | 69 |
+| Dividendos | 8 |
+
+#### Propuesta (no sale en la referencia)
+
+- Registro declarativo de columnas (id, categoría, etiqueta, tipo, formato, extractor, ordenable). La lógica pura va en `src/screener.ts`: ordenación, filtros, formato es-ES, selección de columnas y persistencia, con tests en Vitest.
+- Componente `src/Screener.tsx` con tabla virtualizada, porque el universo puede superar el millar de filas.
+- Columnas visibles y orden por pestaña, orden de la tabla y vista activa en `localStorage` (claves `kairos:screener:...`). Decidir si entran en la copia de Drive.
+- Ordenar por cualquier columna, buscar por símbolo, filtros por columna y vistas guardadas por el usuario además de las predefinidas.
+- Abrir un valor de la tabla en el gráfico y añadirlo a la watchlist.
+- Tests e2e con datos simulados, como el resto.
+
+#### Datos y decisiones abiertas
+
+- Decidido: cada usuario aporta su propia clave gratuita de un proveedor de renta variable (Finnhub, Twelve Data u otro), guardada en `localStorage`. Así la web sigue siendo estática y la clave no sale del navegador del usuario. Falta elegir proveedor y comprobar su CORS, límites y condiciones de uso.
+- No hay fuente de datos de renta variable: Binance solo ofrece cripto. Hace falta un proveedor para precio, volumen, capitalización, fundamentales, previsiones y calificaciones de analistas.
+- La app es una web estática sin backend. Un proveedor solo sirve tal cual si admite llamadas desde el navegador (CORS) y su clave no es secreta; si no, haría falta un proxy y se rompería esa restricción.
+- Los datos fundamentales y las calificaciones suelen ser de pago o tener límites y condiciones de uso. Revisarlo antes de elegir proveedor.
+- ¿Una sola fuente para todo o varias? La referencia marca con una "D" los datos con retraso: decidir si la app admite datos diferidos y cómo los señala.
+- ¿Otros mercados además de España, y varios a la vez?
+- Decidido: el botón "IA" de la referencia queda fuera de alcance, porque esta app no tiene backend ni servicio de IA.
+- ¿Frecuencia de refresco por defecto y coste en peticiones?
