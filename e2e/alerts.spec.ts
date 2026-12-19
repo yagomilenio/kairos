@@ -54,3 +54,37 @@ test('rechaza niveles no válidos', async ({ page, mock }) => {
   await expect(create).toBeDisabled();
   expect(await stored(page)).toHaveLength(0);
 });
+
+/** Píxeles del color de alerta (verde #26a69a o rojo #ef5350) en todos los canvas del gráfico. */
+const alertPixels = (page: Page) =>
+  page.evaluate(() => {
+    const near = (d: Uint8ClampedArray, i: number, r: number, g: number, b: number) =>
+      d[i + 3] > 0 && Math.abs(d[i] - r) <= 3 && Math.abs(d[i + 1] - g) <= 3 && Math.abs(d[i + 2] - b) <= 3;
+    let n = 0;
+    for (const cv of Array.from(document.querySelectorAll<HTMLCanvasElement>('.chart canvas'))) {
+      const ctx = cv.getContext('2d');
+      if (!ctx) continue;
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      for (let i = 0; i < d.length; i += 4) if (near(d, i, 38, 166, 154) || near(d, i, 239, 83, 80)) n++;
+    }
+    return n;
+  });
+
+test('la línea de la alerta sigue dibujada al cambiar el tipo de gráfico', async ({ page, mock }) => {
+  await ready(page, mock);
+  // El precio mock oscila entre ~57.500 y ~62.500: este nivel cae dentro del rango visible.
+  await page.getByLabel('Precio de la alerta').fill('61000');
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page.locator('.alert-list li')).toHaveCount(1);
+
+  // La línea de la serie de velas tiene que verse antes de cambiar nada.
+  await page.getByLabel('Tipo de gráfico').selectOption('line');
+  await page.waitForTimeout(400);
+  const withAlert = await alertPixels(page);
+  expect(withAlert).toBeGreaterThan(50);
+
+  await page.getByRole('button', { name: 'Borrar alerta 61000' }).click();
+  await expect(page.locator('.alert-list li')).toHaveCount(0);
+  // Si la línea se hubiera perdido al cambiar de tipo, borrar la alerta no cambiaría nada.
+  await expect.poll(() => alertPixels(page)).toBeLessThan(withAlert - 50);
+});
