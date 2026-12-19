@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
+import { AlertsPanel } from './Alerts';
+import { useAlerts } from './useAlerts';
 import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -66,6 +68,7 @@ export function App() {
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
 
+  const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -323,6 +326,7 @@ export function App() {
             indicators={settings.indicators}
             chartType={settings.chartType}
             drawings={drawings}
+            alerts={alertsApi.alerts}
             selectedId={selected}
             tool={tool}
             onCreate={onCreate}
@@ -359,6 +363,7 @@ export function App() {
               </li>
             ))}
           </ul>
+          <AlertsPanel api={alertsApi} />
         </aside>
       </div>
 

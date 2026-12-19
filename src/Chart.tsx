@@ -7,8 +7,10 @@ import {
   ColorType,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type Logical,
   type SeriesType,
@@ -16,6 +18,7 @@ import {
 } from 'lightweight-charts';
 import { baselinePrice, displayBars, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
+import type { PriceAlert } from './alerts';
 import {
   distToSegment,
   fibPrices,
@@ -38,6 +41,7 @@ interface Props {
   indicators: IndicatorToggles;
   chartType: ChartType;
   drawings: Drawing[];
+  alerts?: PriceAlert[];
   selectedId: string | null;
   tool: Tool;
   onCreate: (d: Drawing) => void;
@@ -499,6 +503,33 @@ export function Chart(props: Props) {
     firstRef.current = bars.length > 0 ? bars[0].time : null;
     redrawRef.current();
   }, [props.bars, props.ivMs, props.chartType]);
+
+  /* ---------- líneas de alerta (price lines nativas de la serie de velas) ---------- */
+
+  useEffect(() => {
+    const candle = candleRef.current;
+    if (!candle) return;
+    const lines: IPriceLine[] = (props.alerts ?? []).map((a) => {
+      const fired = a.firedAt !== null;
+      return candle.createPriceLine({
+        price: a.price,
+        color: fired ? '#5b6573' : a.dir === 'above' ? '#26a69a' : '#ef5350',
+        lineWidth: 1,
+        lineStyle: fired ? LineStyle.Dotted : LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: `${a.dir === 'above' ? '▲' : '▼'}${fired ? ' ✓' : ''}`,
+      });
+    });
+    return () => {
+      for (const l of lines) {
+        try {
+          candle.removePriceLine(l);
+        } catch {
+          // el gráfico ya se ha destruido
+        }
+      }
+    };
+  }, [props.alerts]);
 
   /* ---------- redibujar cuando cambian dibujos, selección o herramienta ---------- */
 
