@@ -508,7 +508,7 @@ export function Chart(props: Props) {
         l.setData(lineData(t, r.lower));
       });
     }
-    // el volumen ocupa el 20 % inferior: la escala de precio reserva ese espacio solo si está activo
+    // el histograma de volumen ocupa el 20 % inferior (top 0.8); la escala de precio reserva el 25 % solo si está activo, y los 5 puntos extra dejan un hueco entre velas y volumen
     chart.priceScale('right').applyOptions({ scaleMargins: priceScaleMargins(!!ind.volume) });
     if (ind.volume) {
       const s = addHist(0, true);
