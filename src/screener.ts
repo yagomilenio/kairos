@@ -81,6 +81,11 @@ export function trendOf(fast: number | null, slow: number | null): Trend | null 
   return diff > 0 ? 'up' : 'down';
 }
 
+/** Nivel del rating según la puntuación: >= 3 muy alcista, >= 1 alcista, <= -3 muy bajista, <= -1 bajista. */
+export function levelOf(score: number): RatingLevel {
+  return score >= 3 ? 'strong_bull' : score >= 1 ? 'bull' : score <= -3 ? 'strong_bear' : score <= -1 ? 'bear' : 'neutral';
+}
+
 /**
  * Rating agregado (heurística documentada, NO es una recomendación):
  *   tendencia (EMA20 vs EMA50): alcista +1 / bajista -1 / plana 0
@@ -102,9 +107,7 @@ export function rate(m: Pick<ScreenerMetrics, 'trend' | 'macdHist' | 'rsi' | 'pe
   const known = parts.filter((p): p is number => p !== null);
   if (known.length < 3) return null;
   const score = known.reduce((a, b) => a + b, 0);
-  const level: RatingLevel =
-    score >= 3 ? 'strong_bull' : score >= 1 ? 'bull' : score <= -3 ? 'strong_bear' : score <= -1 ? 'bear' : 'neutral';
-  return { score, level };
+  return { score, level: levelOf(score) };
 }
 
 /** Calcula todas las métricas sobre velas ya cerradas y ordenadas por tiempo. */
