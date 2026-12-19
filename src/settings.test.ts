@@ -46,6 +46,20 @@ describe('settings', () => {
     expect(r.watchlist).toEqual(['ETHUSDT']);
   });
 
+  it('datos antiguos sin chartType usan el valor por defecto', () => {
+    const s = mem();
+    s.setItem('kairos:settings', JSON.stringify({ symbol: 'ETHUSDT', interval: '4h' }));
+    const r = loadSettings(s);
+    expect(r.symbol).toBe('ETHUSDT');
+    expect(r.chartType).toBe(DEFAULT_SETTINGS.chartType);
+  });
+
+  it('conserva un chartType válido y descarta uno inválido', () => {
+    expect(sanitize({ chartType: 'heikin' }).chartType).toBe('heikin');
+    expect(sanitize({ chartType: 'renko' }).chartType).toBe(DEFAULT_SETTINGS.chartType);
+    expect(sanitize({ chartType: 3 }).chartType).toBe(DEFAULT_SETTINGS.chartType);
+  });
+
   it('JSON corrupto cae a los valores por defecto', () => {
     const s = mem();
     s.setItem('kairos:settings', '{no');
