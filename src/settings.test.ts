@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_COLUMN_KEYS, isColumnKey } from './columns';
 import type { KV } from './drawings';
 import {
   addToWatchlist,
@@ -64,6 +65,56 @@ describe('settings', () => {
     const s = mem();
     s.setItem('kairos:settings', '{no');
     expect(loadSettings(s)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('screenerColumns', () => {
+  it('ajustes antiguos sin el campo usan las columnas por defecto', () => {
+    const s = mem();
+    s.setItem('kairos:settings', JSON.stringify({ symbol: 'ETHUSDT' }));
+    expect(loadSettings(s).screenerColumns).toEqual([...DEFAULT_COLUMN_KEYS]);
+  });
+
+  it('un valor que no es array cae al valor por defecto', () => {
+    expect(sanitize({ screenerColumns: 'price' }).screenerColumns).toEqual([...DEFAULT_COLUMN_KEYS]);
+    expect(sanitize({ screenerColumns: null }).screenerColumns).toEqual([...DEFAULT_COLUMN_KEYS]);
+    expect(sanitize({ screenerColumns: { price: true } }).screenerColumns).toEqual([...DEFAULT_COLUMN_KEYS]);
+  });
+
+  it('un array vacío es válido (el usuario puede ocultar todo)', () => {
+    expect(sanitize({ screenerColumns: [] }).screenerColumns).toEqual([]);
+  });
+
+  it('descarta claves desconocidas y no-string conservando el orden', () => {
+    const r = sanitize({ screenerColumns: ['rvol', 'noExiste', 7, null, 'price', 'rsi'] });
+    expect(r.screenerColumns).toEqual(['rvol', 'price', 'rsi']);
+  });
+
+  it('elimina duplicados', () => {
+    const r = sanitize({ screenerColumns: ['rsi', 'price', 'rsi', 'price'] });
+    expect(r.screenerColumns).toEqual(['rsi', 'price']);
+  });
+
+  it('todas las claves por defecto existen en el registro de columnas', () => {
+    for (const k of DEFAULT_COLUMN_KEYS) expect(isColumnKey(k)).toBe(true);
+  });
+
+  it('sanitize es idempotente (evita falsos cambios en saveSettingsTracked)', () => {
+    const once = sanitize({ screenerColumns: ['rsi', 'zzz', 'rsi', 'price'] });
+    expect(sanitize(once)).toEqual(once);
+  });
+
+  it('guarda y recupera una selección personalizada', () => {
+    const s = mem();
+    const v = { ...DEFAULT_SETTINGS, screenerColumns: ['rvol', 'price'] };
+    saveSettings(s, v);
+    expect(loadSettings(s).screenerColumns).toEqual(['rvol', 'price']);
+  });
+
+  it('el valor por defecto no comparte referencia con DEFAULT_SETTINGS', () => {
+    const a = sanitize({});
+    a.screenerColumns.push('rsi');
+    expect(DEFAULT_SETTINGS.screenerColumns).toEqual([...DEFAULT_COLUMN_KEYS]);
   });
 });
 
