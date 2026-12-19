@@ -119,9 +119,9 @@ Pantalla de tabla para explorar un universo de acciones, con vistas por pestaña
 **Tabla, pestaña Resumen**
 
 - Cabecera con buscador de símbolo y contador de resultados (228). Orden activo por capitalización, descendente.
-- Columnas: Símbolo (logo, ticker en etiqueta, nombre y una "D" naranja junto al nombre), Precio, Cbo %, Vol., Vol. rel., Cap. de mercado, P/B, BPA dil. TTM, Crecimiento BPA dil. TTM YoY, Rendimiento del dividendo % TTM, Sector y Calificación de los analistas.
+- Columnas: Símbolo (logo, ticker en etiqueta, nombre y una "D" naranja junto al nombre), Precio, Cbo %, Vol., Vol. rel., Cap. de mercado, P/E (la captura la rotula "P/B"), BPA dil. TTM, Crecimiento BPA dil. TTM YoY, Rendimiento del dividendo % TTM, Sector y Calificación de los analistas.
 - Formato: coma decimal, divisa en pequeño tras el importe, sufijos K/M/B en volumen y capitalización, verde/rojo en las variaciones, "—" cuando no hay dato, y la calificación con icono y texto (Compra, Neutral).
-- Por confirmar: la columna se llama "P/B" pero sus valores (28,01 en la primera fila) parecen un precio/beneficio; y no se sabe qué significa la "D" (¿dato con retraso?). Las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
+- Decidido: la columna "P/B" de la captura se documenta como P/E (precio/beneficio), porque sus valores (28,01 en la primera fila) encajan con eso. Por confirmar: no se sabe qué significa la "D" (¿dato con retraso?). Las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
 
 **Panel "Columnas"** (botón "+" al final de la cabecera)
 
@@ -149,6 +149,7 @@ Buscador y ocho categorías con un número a la derecha, que se interpreta como 
 
 #### Datos y decisiones abiertas
 
+- Decidido: cada usuario aporta su propia clave gratuita de un proveedor de renta variable (Finnhub, Twelve Data u otro), guardada en `localStorage`. Así la web sigue siendo estática y la clave no sale del navegador del usuario. Falta elegir proveedor y comprobar su CORS, límites y condiciones de uso.
 - No hay fuente de datos de renta variable: Binance solo ofrece cripto. Hace falta un proveedor para precio, volumen, capitalización, fundamentales, previsiones y calificaciones de analistas.
 - La app es una web estática sin backend. Un proveedor solo sirve tal cual si admite llamadas desde el navegador (CORS) y su clave no es secreta; si no, haría falta un proxy y se rompería esa restricción.
 - Los datos fundamentales y las calificaciones suelen ser de pago o tener límites y condiciones de uso. Revisarlo antes de elegir proveedor.
