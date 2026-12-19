@@ -16,6 +16,7 @@ Inspirado en OpenBar (margbug01/OpenBar).
 - Indicadores: SMA, EMA, Bollinger, volumen, RSI (Wilder), MACD, KDJ.
 - Dibujos anclados a (tiempo, precio): tendencia, rayo, línea horizontal y vertical, rectángulo, Fibonacci, texto. Deshacer/rehacer con instantáneas.
 - Watchlist, ajustes y dibujos persistidos en `localStorage`.
+- Alertas de precio por símbolo (cruce por encima o por debajo de un nivel), con línea en el gráfico y aviso del navegador. Ver "Alertas de precio" más abajo.
 - Replay de barras con velocidades 0.5/1/2/5/10.
 - Copia de seguridad opcional en Google Drive (ver más abajo).
 
@@ -53,6 +54,18 @@ Cómo funciona:
 - Las marcas de tiempo se guardan en `kairos:sync-meta`, aparte de los datos, así que el formato local anterior no cambia.
 - Si el fichero de Drive no es un backup válido (JSON roto u otra versión), la sincronización falla y no lo sobrescribe.
 
+## Alertas de precio
+
+**Solo funcionan con la pestaña abierta.** No hay backend que vigile el precio: si cierras la pestaña o el navegador, las alertas no se evalúan y no avisan. La interfaz lo indica en el propio panel.
+
+- Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
+- Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
+- Cada alerta se dispara una sola vez y queda marcada como disparada; su línea pasa a punteada gris.
+- La primera lectura de precio tras abrir la página, cambiar de símbolo o de intervalo no dispara nada: solo cuenta un cruce entre dos lecturas consecutivas. Llegar exactamente al nivel cuenta como cruce; partir exactamente del nivel, no.
+- El aviso nativo (`Notification`) pide permiso solo al crear una alerta, nunca al cargar la página. Si el permiso se deniega, o el navegador no lo admite, el aviso sale dentro de la página.
+- Persistencia en `localStorage` con clave `kairos:alerts:<SIMBOLO>`. No entran en la copia de seguridad de Drive.
+- Como el precio llega por WebSocket, un movimiento rápido entre dos mensajes puede saltarse un nivel sin ser leído; la comparación es entre lecturas, no entre máximos y mínimos de la vela.
+
 ## Estructura
 
 - `src/indicators.ts`: fórmulas de indicadores.
@@ -62,13 +75,16 @@ Cómo funciona:
 - `src/backup.ts`: snapshot, marcas de tiempo, fusión y validación (lógica pura).
 - `src/drive.ts`: cliente de Drive (`appDataFolder`) y `syncWithDrive`.
 - `src/google-auth.ts`: autorización con Google Identity Services.
+- `src/alerts.ts`: alertas de precio (cruce, evaluación y persistencia; lógica pura).
+- `src/useAlerts.ts`, `src/Alerts.tsx`: estado, avisos y panel de alertas.
 - `src/Chart.tsx`, `src/App.tsx`: interfaz.
 
 ## Limitaciones conocidas
 
 - Solo spot de Binance.
-- Los dibujos no se pueden arrastrar ni editar tras crearlos (solo seleccionar y borrar).
-- Sin alertas, sin trading, sin Pine.
+- Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
+- Sin trading, sin Pine.
+- Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").
 - Sincronización:
   - No hay bloqueo entre leer y escribir en Drive: dos dispositivos sincronizando a la vez pueden pisarse.
   - Gana la marca más alta según el reloj de cada dispositivo; un reloj muy adelantado ganaría siempre.
