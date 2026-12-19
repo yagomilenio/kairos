@@ -7,6 +7,7 @@ import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlin
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
+import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { History, loadDrawings, type Drawing } from './drawings';
 import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
 import {
@@ -245,6 +246,14 @@ export function App() {
 
   const inWatch = settings.watchlist.includes(settings.symbol);
 
+  const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  const exportCsv = () => downloadCsv(bars, exportFileName(settings.symbol, settings.interval, 'csv'));
+  const exportPng = () => {
+    const canvas = captureRef.current?.();
+    if (!canvas) return;
+    void downloadCanvasPng(canvas, exportFileName(settings.symbol, settings.interval, 'png'));
+  };
+
   return (
     <div className="app">
       <header className="bar">
@@ -288,6 +297,14 @@ export function App() {
               {label}
             </label>
           ))}
+        </div>
+        <div className="group">
+          <button onClick={exportCsv} disabled={bars.length === 0}>
+            CSV
+          </button>
+          <button onClick={exportPng} disabled={bars.length === 0}>
+            PNG
+          </button>
         </div>
         {syncAvailable() && (
           <div className="group">
@@ -337,6 +354,7 @@ export function App() {
             onSelect={setSelected}
             onEdit={onEdit}
             onNeedOlder={needOlder}
+            captureRef={captureRef}
           />
         </section>
 
