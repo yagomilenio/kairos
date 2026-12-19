@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchKlines, INTERVAL_MS, type Interval } from './binance';
 import { baseAsset, getMarkets, type CoinMarket } from './coingecko';
 import {
@@ -56,6 +56,32 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
   const [notes, setNotes] = useState<string[]>([]);
   const [sort, setSort] = useState<SortState>({ key: 'symbol', dir: 'asc' });
   const [tick, setTick] = useState(0);
+  const pickerRef = useRef<HTMLDetailsElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Mientras el selector de columnas está abierto, Escape y el clic fuera lo cierran.
+  // Escape se captura y se detiene para que no llegue al manejador global de App.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const close = () => {
+      if (pickerRef.current) pickerRef.current.open = false;
+      setPickerOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      close();
+    };
+    const onDown = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) close();
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [pickerOpen]);
 
   const symbolsKey = symbols.join(',');
   const req = useMemo(() => requirements(columns), [columns]);
@@ -170,7 +196,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
         <span className="muted">
           {interval} · {symbols.length} símbolos · {visible.length} columnas
         </span>
-        <details className="col-picker">
+        <details className="col-picker" ref={pickerRef} onToggle={(e) => setPickerOpen(e.currentTarget.open)}>
           <summary>Columnas</summary>
           <div className="col-menu">
             {byCategory.map(([cat, cols]) => (

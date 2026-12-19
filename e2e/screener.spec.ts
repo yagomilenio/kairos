@@ -140,3 +140,44 @@ test('si CoinGecko responde 429 se avisa y el resto de la tabla sigue funcionand
   await expect(rowOf(screener, 'BTCUSDT')).toContainText('\u2014');
   await expect(screener.getByText('Cargando')).toHaveCount(0);
 });
+
+test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo', async ({ page }) => {
+  await mockBinance(page);
+  await mockTicker(page);
+  await mockCoinGecko(page);
+
+  const screener = await openScreener(page);
+  const tools = page.locator('aside.tools');
+  await tools.getByRole('button', { name: 'Rectángulo', exact: true }).click();
+  await expect(tools.locator('button.on')).toHaveText('Rectángulo');
+
+  const picker = screener.locator('details.col-picker');
+  await screener.getByText('Columnas', { exact: true }).click();
+  await expect(picker).toHaveJSProperty('open', true);
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveJSProperty('open', false);
+  // El Escape lo consume el selector: no llega al manejador global de App.
+  await expect(tools.locator('button.on')).toHaveText('Rectángulo');
+
+  // Con el selector cerrado, Escape vuelve a funcionar como antes.
+  await page.keyboard.press('Escape');
+  await expect(tools.locator('button.on')).toHaveText('Cursor');
+});
+
+test('un clic fuera cierra el selector de columnas y uno dentro no', async ({ page }) => {
+  await mockBinance(page);
+  await mockTicker(page);
+  await mockCoinGecko(page);
+
+  const screener = await openScreener(page);
+  const picker = screener.locator('details.col-picker');
+  await screener.getByText('Columnas', { exact: true }).click();
+  await expect(picker).toHaveJSProperty('open', true);
+
+  await screener.getByLabel('Vol. 24h', { exact: true }).check();
+  await expect(picker).toHaveJSProperty('open', true);
+
+  await screener.getByText('Screener', { exact: true }).click();
+  await expect(picker).toHaveJSProperty('open', false);
+});
