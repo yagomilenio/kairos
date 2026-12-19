@@ -1,18 +1,25 @@
 import { useEffect, useRef } from 'react';
 import {
+  AreaSeries,
+  BarSeries,
+  BaselineSeries,
   CandlestickSeries,
   ColorType,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type Logical,
+  type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { baselinePrice, displayBars, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
+import type { PriceAlert } from './alerts';
 import {
-  distToSegment,
   fibPrices,
   indexToTime,
   newDrawing,
@@ -23,6 +30,7 @@ import {
   type DrawingKind,
   type Pt,
 } from './drawings';
+import { hitAnchor, hitTest, moveAnchor, translateDrawing, type Projector } from './drawing-edit';
 import type { IndicatorToggles } from './settings';
 
 export type Tool = 'cursor' | DrawingKind;
@@ -31,11 +39,15 @@ interface Props {
   bars: Candle[];
   ivMs: number;
   indicators: IndicatorToggles;
+  chartType: ChartType;
   drawings: Drawing[];
+  alerts?: PriceAlert[];
   selectedId: string | null;
   tool: Tool;
   onCreate: (d: Drawing) => void;
   onSelect: (id: string | null) => void;
+  /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
+  onEdit: (d: Drawing) => void;
   onNeedOlder: () => void;
 }
 
@@ -44,7 +56,65 @@ const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
 const lineData = (times: number[], vals: Series) =>
   vals.flatMap((v, i) => (v === null ? [] : [{ time: toSec(times[i]), value: v }]));
 
-const HIT_PX = 6;
+/** Píxeles que hay que mover el ratón antes de que un clic se considere arrastre. */
+const DRAG_THRESHOLD_PX = 3;
+
+interface DragState {
+  original: Drawing;
+  current: Drawing;
+  /** Índice del anclaje que se arrastra, o null si se mueve el dibujo entero. */
+  anchor: number | null;
+  start: Anchor;
+  startPt: Pt;
+  moved: boolean;
+}
+
+const UP = '#26a69a';
+const DOWN = '#ef5350';
+const LINE = '#42a5f5';
+
+/** Crea la serie principal que corresponde al tipo de gráfico. */
+function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
+  switch (type) {
+    case 'bars':
+      return chart.addSeries(BarSeries, { upColor: UP, downColor: DOWN });
+    case 'line':
+      return chart.addSeries(LineSeries, { color: LINE, lineWidth: 2 });
+    case 'area':
+      return chart.addSeries(AreaSeries, {
+        lineColor: LINE,
+        topColor: 'rgba(66, 165, 245, 0.4)',
+        bottomColor: 'rgba(66, 165, 245, 0)',
+      });
+    case 'baseline':
+      return chart.addSeries(BaselineSeries, {
+        topLineColor: UP,
+        topFillColor1: 'rgba(38, 166, 154, 0.3)',
+        topFillColor2: 'rgba(38, 166, 154, 0.04)',
+        bottomLineColor: DOWN,
+        bottomFillColor1: 'rgba(239, 83, 80, 0.04)',
+        bottomFillColor2: 'rgba(239, 83, 80, 0.3)',
+      });
+    case 'candles':
+    case 'heikin':
+      return chart.addSeries(CandlestickSeries, {
+        upColor: UP,
+        downColor: DOWN,
+        wickUpColor: UP,
+        wickDownColor: DOWN,
+        borderVisible: false,
+      });
+  }
+}
+
+/** Datos de la serie principal según el tipo (Heikin Ashi se transforma aquí; los indicadores no). */
+function mainData(type: ChartType, bars: Candle[]): unknown[] {
+  const src = displayBars(type, bars);
+  if (type === 'line' || type === 'area' || type === 'baseline') {
+    return src.map((b) => ({ time: toSec(b.time), value: b.close }));
+  }
+  return src.map((b) => ({ time: toSec(b.time), open: b.open, high: b.high, low: b.low, close: b.close }));
+}
 
 export function Chart(props: Props) {
   const propsRef = useRef(props);
@@ -53,13 +123,15 @@ export function Chart(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
   const timesRef = useRef<number[]>([]);
   const firstRef = useRef<number | null>(null);
   const pendingRef = useRef<Anchor | null>(null);
   const hoverRef = useRef<Anchor | null>(null);
   const redrawRef = useRef<() => void>(() => {});
+  const dragRef = useRef<DragState | null>(null);
+  const lastDragEnd = useRef(0);
 
   /* ---------- conversión ancla <-> píxel (solo leen refs) ---------- */
 
@@ -83,55 +155,23 @@ export function Chart(props: Props) {
     return { t: indexToTime(timesRef.current, propsRef.current.ivMs, Math.round(idx)), p: price };
   };
 
-  /* ---------- hit-testing ---------- */
+  /* ---------- hit-testing (la lógica pura vive en drawing-edit.ts) ---------- */
 
-  const distTo = (d: Drawing, pt: Pt): number => {
-    const pts = d.points.map(toPx);
-    if (pts.some((q) => q === null)) return Infinity;
-    const P = pts as Pt[];
-    switch (d.kind) {
-      case 'trend':
-        return distToSegment(pt, P[0], P[1]);
-      case 'ray':
-        return distToSegment(pt, P[0], P[1], true);
-      case 'hline':
-        return Math.abs(pt.y - P[0].y);
-      case 'vline':
-        return Math.abs(pt.x - P[0].x);
-      case 'rect': {
-        const [a, b] = P;
-        const c = { x: b.x, y: a.y };
-        const e = { x: a.x, y: b.y };
-        return Math.min(
-          distToSegment(pt, a, c),
-          distToSegment(pt, c, b),
-          distToSegment(pt, b, e),
-          distToSegment(pt, e, a),
-        );
-      }
-      case 'fib': {
-        const x0 = Math.min(P[0].x, P[1].x);
-        const x1 = Math.max(P[0].x, P[1].x);
-        let best = Infinity;
-        for (const { price } of fibPrices(d.points[0], d.points[1])) {
-          const y = candleRef.current?.priceToCoordinate(price);
-          if (y == null) continue;
-          best = Math.min(best, distToSegment(pt, { x: x0, y }, { x: x1, y }));
-        }
-        return best;
-      }
-      case 'text':
-        return pt.x >= P[0].x - 2 && pt.x <= P[0].x + 80 && pt.y >= P[0].y - 14 && pt.y <= P[0].y + 4 ? 0 : Infinity;
-    }
+  const projector: Projector = {
+    toPx,
+    priceToY: (price) => candleRef.current?.priceToCoordinate(price) ?? null,
+    textWidth: (text) => {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (!ctx) return text.length * 7;
+      ctx.save();
+      ctx.font = '13px sans-serif';
+      const w = ctx.measureText(text).width;
+      ctx.restore();
+      return w;
+    },
   };
 
-  const hit = (pt: Pt): string | null => {
-    const ds = propsRef.current.drawings;
-    for (let i = ds.length - 1; i >= 0; i--) {
-      if (distTo(ds[i], pt) <= HIT_PX) return ds[i].id;
-    }
-    return null;
-  };
+  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector);
 
   /* ---------- dibujo en el canvas ---------- */
 
@@ -236,7 +276,11 @@ export function Chart(props: Props) {
     ctx.rect(0, 0, plotW, plotH);
     ctx.clip();
     const p = propsRef.current;
-    for (const d of p.drawings) drawOne(ctx, d, d.id === p.selectedId, plotW, plotH);
+    const drag = dragRef.current;
+    for (const d of p.drawings) {
+      const shown = drag && drag.current.id === d.id ? drag.current : d;
+      drawOne(ctx, shown, d.id === p.selectedId, plotW, plotH);
+    }
     const pend = pendingRef.current;
     const hov = hoverRef.current;
     const tool = p.tool;
@@ -261,13 +305,6 @@ export function Chart(props: Props) {
       timeScale: { timeVisible: true, rightOffset: 5 },
     });
     chartRef.current = chart;
-    candleRef.current = chart.addSeries(CandlestickSeries, {
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      wickUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
-      borderVisible: false,
-    });
 
     const redraw = () => redrawRef.current();
     const onRange = (r: { from: number } | null) => {
@@ -276,6 +313,7 @@ export function Chart(props: Props) {
     };
     const onClick = (param: { point?: { x: number; y: number } }) => {
       if (propsRef.current.tool !== 'cursor') return;
+      if (performance.now() - lastDragEnd.current < 300) return; // el clic que cierra un arrastre no cambia la selección
       propsRef.current.onSelect(param.point ? hit({ x: param.point.x, y: param.point.y }) : null);
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
@@ -296,6 +334,120 @@ export function Chart(props: Props) {
       chart.remove();
       chartRef.current = null;
       candleRef.current = null;
+    };
+  }, []);
+
+  /* ---------- serie principal (se recrea al cambiar el tipo de gráfico) ---------- */
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const s = addMainSeries(chart, props.chartType);
+    candleRef.current = s;
+    return () => {
+      try {
+        chart.removeSeries(s);
+      } catch {
+        /* el gráfico ya se ha destruido */
+      }
+      if (candleRef.current === s) candleRef.current = null;
+    };
+  }, [props.chartType]);
+
+  /* ---------- mover dibujos y arrastrar anclajes (solo con la herramienta cursor) ---------- */
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on, handleScale: on });
+
+    const local = (e: PointerEvent): Pt => {
+      const r = host.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+
+    // solo la zona de velas: ni el eje de precios ni el de tiempo
+    const inPlot = (pt: Pt): boolean => {
+      const chart = chartRef.current;
+      if (!chart) return false;
+      const plotW = host.clientWidth - chart.priceScale('right').width();
+      const plotH = chart.panes()[0]?.getHeight() ?? host.clientHeight;
+      return pt.x >= 0 && pt.y >= 0 && pt.x <= plotW && pt.y <= plotH;
+    };
+
+    function finish(commit: boolean) {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      setNavigation(true);
+      if (drag.moved) lastDragEnd.current = performance.now();
+      const changed = JSON.stringify(drag.current) !== JSON.stringify(drag.original);
+      if (commit && drag.moved && changed) propsRef.current.onEdit(drag.current);
+      else redrawRef.current();
+    }
+
+    function onMove(e: PointerEvent) {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const pt = local(e);
+      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < DRAG_THRESHOLD_PX) return;
+      const a = fromPx(pt);
+      if (!a) return;
+      drag.moved = true;
+      // siempre se parte del original: el resultado solo depende de la posición actual
+      drag.current =
+        drag.anchor === null
+          ? translateDrawing(drag.original, a.t - drag.start.t, a.p - drag.start.p)
+          : moveAnchor(drag.original, drag.anchor, a);
+      redrawRef.current();
+    }
+
+    function onUp() {
+      finish(true);
+    }
+
+    function onCancel() {
+      finish(false);
+    }
+
+    const onDown = (e: PointerEvent) => {
+      const p = propsRef.current;
+      if (e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
+      const pt = local(e);
+      if (!inPlot(pt)) return;
+
+      let target: Drawing | undefined;
+      let anchor: number | null = null;
+      const sel = p.drawings.find((d) => d.id === p.selectedId);
+      if (sel) {
+        anchor = hitAnchor(sel, pt, projector);
+        if (anchor !== null) target = sel;
+      }
+      if (!target) {
+        const id = hit(pt);
+        target = id === null ? undefined : p.drawings.find((d) => d.id === id);
+      }
+      if (!target) return; // fuera de todo dibujo: el gráfico hace pan/zoom con normalidad
+      const start = fromPx(pt);
+      if (!start) return;
+
+      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false };
+      setNavigation(false);
+      if (p.selectedId !== target.id) p.onSelect(target.id);
+      e.preventDefault();
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    };
+
+    host.addEventListener('pointerdown', onDown, true);
+    return () => {
+      host.removeEventListener('pointerdown', onDown, true);
+      finish(false);
     };
   }, []);
 
@@ -418,9 +570,10 @@ export function Chart(props: Props) {
     const range = ts.getVisibleLogicalRange();
 
     timesRef.current = bars.map((b) => b.time);
-    candle.setData(
-      bars.map((b) => ({ time: toSec(b.time), open: b.open, high: b.high, low: b.low, close: b.close })),
-    );
+    if (props.chartType === 'baseline') {
+      candle.applyOptions({ baseValue: { type: 'price', price: baselinePrice(bars) } } as never);
+    }
+    candle.setData(mainData(props.chartType, bars) as never);
     applyRef.current?.(bars);
 
     if (bars.length > 0) {
@@ -434,7 +587,34 @@ export function Chart(props: Props) {
     }
     firstRef.current = bars.length > 0 ? bars[0].time : null;
     redrawRef.current();
-  }, [props.bars, props.ivMs]);
+  }, [props.bars, props.ivMs, props.chartType]);
+
+  /* ---------- líneas de alerta (price lines nativas de la serie de velas) ---------- */
+
+  useEffect(() => {
+    const candle = candleRef.current;
+    if (!candle) return;
+    const lines: IPriceLine[] = (props.alerts ?? []).map((a) => {
+      const fired = a.firedAt !== null;
+      return candle.createPriceLine({
+        price: a.price,
+        color: fired ? '#5b6573' : a.dir === 'above' ? '#26a69a' : '#ef5350',
+        lineWidth: 1,
+        lineStyle: fired ? LineStyle.Dotted : LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: `${a.dir === 'above' ? '▲' : '▼'}${fired ? ' ✓' : ''}`,
+      });
+    });
+    return () => {
+      for (const l of lines) {
+        try {
+          candle.removePriceLine(l);
+        } catch {
+          // el gráfico ya se ha destruido
+        }
+      }
+    };
+  }, [props.alerts, props.chartType]);
 
   /* ---------- redibujar cuando cambian dibujos, selección o herramienta ---------- */
 

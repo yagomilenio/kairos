@@ -92,3 +92,84 @@ test('Deshacer y Borrar quitan el dibujo', async ({ page, mock }) => {
   await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
   await expect.poll(() => paintedPixels(page)).toBe(0);
 });
+
+test('el selector de tipo de gráfico cambia sin errores y persiste tras recargar', async ({ page, mock }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  await ready(page, mock);
+
+  const select = page.getByLabel('Tipo de gráfico');
+  await expect(select).toHaveValue('candles');
+
+  for (const t of ['bars', 'line', 'area', 'baseline', 'heikin']) {
+    await select.selectOption(t);
+    await expect(select).toHaveValue(t);
+    await expect(page.locator('.chart canvas').first()).toBeVisible();
+  }
+
+  // Literal a propósito, igual que KEY: contrato con lo que ya hay guardado.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('kairos:settings') ?? '{}').chartType))
+    .toBe('heikin');
+
+  await page.reload();
+  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.getByLabel('Tipo de gráfico')).toHaveValue('heikin');
+  await expect(page.locator('.error')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('arrastrar un dibujo lo desplaza y persiste sin deformarlo', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const before = (await storedDrawings(page))[0].points;
+
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  // punto medio de la tendencia dibujada en drawTrend
+  const mx = box.x + box.width * 0.475;
+  const my = box.y + box.height * 0.35;
+
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  await page.mouse.move(mx + 40, my + 30, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(async () => (await storedDrawings(page))[0].points[0].t).not.toBe(before[0].t);
+  const after = (await storedDrawings(page))[0].points;
+  expect(await storedDrawings(page)).toHaveLength(1);
+  // traslación rígida: la diferencia entre anclas no cambia
+  expect(after[1].t - after[0].t).toBe(before[1].t - before[0].t);
+  expect(after[1].p - after[0].p).toBeCloseTo(before[1].p - before[0].p, 6);
+});
+
+test('arrastrar un dibujo no mueve el gráfico, arrastrar en vacío sí', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+
+  const candles = () => page.locator('.chart canvas').first().evaluate((cv: HTMLCanvasElement) => cv.toDataURL());
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+
+  const t0 = (await storedDrawings(page))[0].points[0].t;
+  const base = await candles();
+  const mx = box.x + box.width * 0.475;
+  const my = box.y + box.height * 0.35;
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  await page.mouse.move(mx + 60, my + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await storedDrawings(page))[0].points[0].t).not.toBe(t0);
+  expect(await candles()).toBe(base);
+
+  // control: en una zona sin dibujo el gráfico sí hace pan
+  const ex = box.x + box.width * 0.2;
+  const ey = box.y + box.height * 0.85;
+  await page.mouse.move(ex, ey);
+  await page.mouse.down();
+  await page.mouse.move(ex + 120, ey, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(candles).not.toBe(base);
+});

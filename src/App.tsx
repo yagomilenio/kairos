@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
+import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
+import { AlertsPanel } from './Alerts';
+import { useAlerts } from './useAlerts';
 import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -29,6 +32,7 @@ import {
   type IndicatorToggles,
   type Settings,
 } from './settings';
+import { Screener } from './Screener';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -62,7 +66,9 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [symInput, setSymInput] = useState(settings.symbol);
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
+  const [showScreener, setShowScreener] = useState(false);
 
+  const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -142,6 +148,10 @@ export function App() {
     commit([...drawings, d]);
     setSelected(d.id);
     setTool('cursor');
+  };
+
+  const onEdit = (next: Drawing) => {
+    commit(drawings.map((d) => (d.id === next.id ? next : d)));
   };
 
   const deleteSelected = () => {
@@ -257,6 +267,20 @@ export function App() {
             </button>
           ))}
         </div>
+        <select
+          aria-label="Tipo de gráfico"
+          value={settings.chartType}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (isChartType(v)) setSettings((s) => ({ ...s, chartType: v }));
+          }}
+        >
+          {CHART_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {CHART_TYPE_LABELS[t]}
+            </option>
+          ))}
+        </select>
         <div className="group">
           {INDICATOR_LABELS.map(([k, label]) => (
             <label key={k} className="chk">
@@ -273,6 +297,9 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
+        <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
+          Screener
+        </button>
         <span className={`status ${status}`}>{status}</span>
       </header>
 
@@ -301,11 +328,14 @@ export function App() {
             bars={bars}
             ivMs={ivMs}
             indicators={settings.indicators}
+            chartType={settings.chartType}
             drawings={drawings}
+            alerts={alertsApi.alerts}
             selectedId={selected}
             tool={tool}
             onCreate={onCreate}
             onSelect={setSelected}
+            onEdit={onEdit}
             onNeedOlder={needOlder}
           />
         </section>
@@ -338,8 +368,19 @@ export function App() {
               </li>
             ))}
           </ul>
+          <AlertsPanel api={alertsApi} />
         </aside>
       </div>
+
+      {showScreener && (
+        <Screener
+          symbols={settings.watchlist}
+          interval={settings.interval}
+          current={settings.symbol}
+          onSelect={changeSymbol}
+          onClose={() => setShowScreener(false)}
+        />
+      )}
 
       <footer className="replay">
         {!replay.active ? (

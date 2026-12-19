@@ -1,5 +1,6 @@
 import { INTERVALS, type Interval } from './binance';
 import type { KV } from './drawings';
+import { DEFAULT_CHART_TYPE, isChartType, type ChartType } from './chartTypes';
 
 export interface IndicatorToggles {
   sma20: boolean;
@@ -16,6 +17,7 @@ export interface Settings {
   interval: Interval;
   indicators: IndicatorToggles;
   watchlist: string[];
+  chartType: ChartType;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   interval: '1h',
   indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false },
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
+  chartType: DEFAULT_CHART_TYPE,
 };
 
 const KEY = 'kairos:settings';
@@ -46,7 +49,8 @@ export function sanitize(raw: unknown): Settings {
   if (Array.isArray(r.watchlist)) {
     watchlist = [...new Set(r.watchlist.filter((x): x is string => typeof x === 'string' && isValidSymbol(x)).map(normalizeSymbol))];
   }
-  return { symbol, interval, indicators, watchlist };
+  const chartType = isChartType(r.chartType) ? r.chartType : d.chartType;
+  return { symbol, interval, indicators, watchlist, chartType };
 }
 
 export function loadSettings(store: KV): Settings {
