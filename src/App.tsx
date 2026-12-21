@@ -547,6 +547,13 @@ export function App() {
             <button onClick={() => setReplay(exitReplay())}>Salir</button>
           </>
         )}
+        {/* Aviso del archivo NOTICE de lightweight-charts: su licencia pide mostrarlo. */}
+        <span className="muted attribution">
+          TradingView Lightweight Charts™ · Copyright (с) 2025{' '}
+          <a href="https://www.tradingview.com/" target="_blank" rel="noopener">
+            TradingView, Inc.
+          </a>
+        </span>
       </footer>
     </div>
   );
