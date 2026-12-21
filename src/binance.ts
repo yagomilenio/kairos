@@ -107,7 +107,7 @@ export interface StreamHandle {
 
 export interface StreamOptions {
   onEvent: (e: KlineEvent) => void;
-  onStatus?: (s: 'connecting' | 'open' | 'reconnecting' | 'closed' | 'polling') => void;
+  onStatus?: (s: 'connecting' | 'open' | 'reconnecting' | 'closed') => void;
   /** Si no llega ningún mensaje en este tiempo, se fuerza la reconexión. */
   silenceMs?: number;
   /**

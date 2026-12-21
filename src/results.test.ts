@@ -1,13 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { mergeResults, POPULAR_STOCKS } from './results';
+import { findStocks, mergeResults, POPULAR_STOCKS } from './results';
+import { isStockSymbol } from './stockSymbol';
 
 const btc = { symbol: 'BTCUSDT', base: 'BTC', quote: 'USDT', price: 1, changePct: 0, quoteVolume: 1 };
 
-describe('mergeResults', () => {
+describe('buscador de acciones', () => {
   it('pone las criptos primero si no hay ticker exacto', () => {
     expect(mergeResults([btc], POPULAR_STOCKS, '')[0].symbol).toBe('BTCUSDT');
   });
   it('pone la acción primero con su ticker exacto', () => {
-    expect(mergeResults([btc], POPULAR_STOCKS, 'aapl')[0].symbol).toBe('US:AAPL');
+    expect(mergeResults([btc], findStocks('aapl', true), 'aapl')[0].symbol).toBe('US:AAPL');
+  });
+  it('busca por nombre', () => {
+    expect(findStocks('tes', false).map((s) => s.ticker)).toEqual(['TSLA']);
+  });
+  it('ofrece un ticker fuera de la lista, detrás de las criptos', () => {
+    expect(mergeResults([btc], findStocks('btc', true), 'btc').map((m) => m.symbol)).toEqual(['BTCUSDT', 'US:BTC']);
+    expect(findStocks('btc', false)).toEqual([]);
+  });
+  it('reconoce símbolos de acciones, incluidos los de una letra y con punto', () => {
+    expect(isStockSymbol('US:F')).toBe(true);
+    expect(isStockSymbol('US:BRK.B')).toBe(true);
+    expect(isStockSymbol('BTCUSDT')).toBe(false);
+    expect(isStockSymbol('US:')).toBe(false);
+  });
+});
+
+describe('búsqueda por nombre', () => {
+  it.each([
+    ['coca cola', 'KO'],
+    ['google', 'GOOGL'],
+    ['disney', 'DIS'],
+  ])('encuentra «%s»', (query, ticker) => {
+    expect(findStocks(query, true).map((s) => s.ticker)).toContain(ticker);
   });
 });

@@ -2,7 +2,7 @@ import { INTERVALS, type Interval } from './binance';
 import type { KV } from './drawings';
 import { DEFAULT_CHART_TYPE, isChartType, type ChartType } from './chartTypes';
 import { DEFAULT_COLUMN_KEYS, isColumnKey } from './columns';
-import { isStockSymbol } from './twelvedata';
+import { isStockSymbol } from './stockSymbol';
 
 export interface IndicatorToggles {
   sma20: boolean;
@@ -62,7 +62,7 @@ export function sanitize(raw: unknown): Settings {
   }
   const chartType = isChartType(r.chartType) ? r.chartType : d.chartType;
   const compareSymbol =
-    typeof r.compareSymbol === 'string' && isValidSymbol(r.compareSymbol) ? normalizeSymbol(r.compareSymbol) : null;
+    typeof r.compareSymbol === 'string' && isValidSymbol(r.compareSymbol) && !isStockSymbol(normalizeSymbol(r.compareSymbol)) ? normalizeSymbol(r.compareSymbol) : null;
   const screenerColumns = Array.isArray(r.screenerColumns)
     ? [...new Set(r.screenerColumns.filter(isColumnKey))]
     : [...d.screenerColumns];

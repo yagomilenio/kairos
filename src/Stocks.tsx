@@ -33,7 +33,7 @@ const SPAIN_SCREENER = `https://www.tradingview-widget.com/embed-widget/screener
     defaultColumn: 'overview',
     defaultScreen: 'general',
     showToolbar: true,
-    colorTheme: 'dark',
+    colorTheme: 'light',
   }),
 )}`;
 

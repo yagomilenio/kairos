@@ -1,19 +1,52 @@
 /** Mezcla en el buscador los pares de Binance y las acciones. */
 import type { Market } from './search';
-import { STOCK_PREFIX, type StockMatch } from './twelvedata';
+import { STOCK_PREFIX, type StockMatch } from './stockSymbol';
 
-const stock = (ticker: string, name: string): StockMatch => ({ symbol: `${STOCK_PREFIX}${ticker}`, ticker, name, exchange: 'NASDAQ' });
+const stock = (ticker: string, name: string): StockMatch => ({ symbol: `${STOCK_PREFIX}${ticker}`, ticker, name });
 
-/** Se muestran sin escribir nada, sin gastar peticiones. */
-export const POPULAR_STOCKS: StockMatch[] = [
-  stock('AAPL', 'Apple Inc.'),
-  stock('MSFT', 'Microsoft Corporation'),
-  stock('NVDA', 'NVIDIA Corporation'),
+/** Lista fija: sin clave no hay buscador de acciones. Las tres primeras se muestran sin escribir nada. */
+export const STOCKS: StockMatch[] = [
+  stock('AAPL', 'Apple'),
+  stock('MSFT', 'Microsoft'),
+  stock('NVDA', 'NVIDIA'),
+  stock('GOOGL', 'Alphabet (Google)'),
+  stock('AMZN', 'Amazon'),
+  stock('META', 'Meta Platforms'),
+  stock('TSLA', 'Tesla'),
+  stock('AMD', 'Advanced Micro Devices'),
+  stock('PLTR', 'Palantir'),
+  stock('NFLX', 'Netflix'),
+  stock('INTC', 'Intel'),
+  stock('JPM', 'JPMorgan Chase'),
+  stock('V', 'Visa'),
+  stock('KO', 'Coca-Cola'),
+  stock('DIS', 'Walt Disney'),
+  stock('SPY', 'SPDR S&P 500 ETF'),
+  stock('QQQ', 'Invesco QQQ (Nasdaq 100)'),
 ];
 
-/** Las acciones van primero solo si el texto es exactamente uno de sus tickers. */
+export const POPULAR_STOCKS = STOCKS.slice(0, 3);
+
+const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** Cierto si el texto empieza alguna palabra del nombre, sin contar espacios ni signos. */
+function matchesName(name: string, query: string): boolean {
+  const q = compact(query);
+  const words = name.split(/[^A-Za-z0-9]+/);
+  return q !== '' && words.some((_, i) => compact(words.slice(i).join('')).startsWith(q));
+}
+
+/** Por principio de ticker o de nombre. Si el ticker no está en la lista, se ofrece tal cual. */
+export function findStocks(query: string, offerUnknown: boolean): StockMatch[] {
+  const q = query.trim().toUpperCase();
+  if (!q) return POPULAR_STOCKS;
+  const hits = STOCKS.filter((s) => s.ticker.startsWith(q) || matchesName(s.name, q)).slice(0, 5);
+  if (offerUnknown && /^[A-Z]{1,5}([.][A-Z])?$/.test(q) && !hits.some((s) => s.ticker === q)) hits.push(stock(q, 'Buscar como acción'));
+  return hits;
+}
+
+/** Las acciones van primero solo si el texto es exactamente uno de sus tickers y está en la lista. */
 export function mergeResults(markets: readonly Market[], stocks: readonly StockMatch[], query: string): (Market | StockMatch)[] {
   const q = query.toUpperCase();
-  const top = stocks.slice(0, 5);
-  return top.some((s) => s.ticker === q) ? [...top, ...markets] : [...markets, ...top];
+  return stocks.some((s) => s.ticker === q && STOCKS.some((k) => k.ticker === q)) ? [...stocks, ...markets] : [...markets, ...stocks];
 }

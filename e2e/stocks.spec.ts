@@ -33,7 +33,8 @@ test('el mercado español carga el screener de TradingView sin pedir clave', asy
   await expect(panel.getByLabel('Clave de Finnhub')).toHaveCount(0);
 });
 
-test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page }) => {
+test('una acción en el gráfico usa TradingView sin pedir clave', async ({ page }) => {
+  await page.route('https://www.tradingview-widget.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>grafico</p>' }));
   await page.goto('/');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
@@ -41,14 +42,11 @@ test('una acción en el gráfico pide la clave, deja corregirla y carga', async 
   await search.press('Enter');
   await expect(search).toHaveValue('US:AAPL');
 
-  const key = page.getByLabel('Clave de Twelve Data');
-  await key.fill('mala');
-  await key.press('Enter');
-  await expect(page.locator('.error').filter({ hasText: 'no válida' })).not.toHaveCount(0);
+  const frame = page.locator('iframe[title="Gráfico de US:AAPL"]');
+  await expect(frame).toHaveAttribute('src', /advanced-chart/);
+  await expect(page.locator('.tools')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Replay' })).toHaveCount(0);
 
-  await key.fill('buena');
-  await key.press('Enter');
-  await expect(key).toHaveCount(0);
-  await expect(page.locator('.error')).toHaveCount(0);
-  await expect(page.locator('.status')).toHaveText('cada minuto');
+  await page.getByRole('button', { name: '1d', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', /%22interval%22%3A%22D%22/);
 });
