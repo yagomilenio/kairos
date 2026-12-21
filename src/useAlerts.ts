@@ -7,10 +7,6 @@ export interface AlertNotice {
   text: string;
 }
 
-export type NotifPermission = NotificationPermission | 'unsupported';
-
-const readPerm = (): NotifPermission => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
-
 export const alertText = (a: PriceAlert): string =>
   `${a.symbol}: el precio ${a.dir === 'above' ? 'ha subido hasta' : 'ha bajado hasta'} ${a.price}`;
 
@@ -28,7 +24,6 @@ export function useAlerts(symbol: string, live: Candle[]) {
   alertsRef.current = alerts;
 
   const [notices, setNotices] = useState<AlertNotice[]>([]);
-  const [perm, setPerm] = useState<NotifPermission>(readPerm);
   const track = useRef<{ symbol: string; prev: number | null; armed: boolean }>({
     symbol,
     prev: null,
@@ -63,32 +58,13 @@ export function useAlerts(symbol: string, live: Candle[]) {
     const r = evaluateAlerts(alertsRef.current, symbol, prev, price, Date.now());
     if (!r.fired.length) return;
     commit(r.alerts);
-    const shown: AlertNotice[] = [];
-    for (const a of r.fired) {
-      const text = alertText(a);
-      let native = false;
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try {
-          new Notification('Alerta de precio', { body: text });
-          native = true;
-        } catch {
-          native = false;
-        }
-      }
-      if (!native) shown.push({ id: a.id, text });
-    }
-    if (shown.length) setNotices((n) => [...n, ...shown]);
+    const shown: AlertNotice[] = r.fired.map((a) => ({ id: a.id, text: alertText(a) }));
+    setNotices((n) => [...n, ...shown]);
   }, [symbol, price, commit]);
 
-  /** Debe llamarse desde un gesto del usuario (clic): ahí se pide el permiso. */
   const add = useCallback(
     (level: number): boolean => {
       if (price === null || !Number.isFinite(level) || level <= 0) return false;
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        void Notification.requestPermission()
-          .then(() => setPerm(readPerm()))
-          .catch(() => setPerm(readPerm()));
-      }
       commit([...alertsRef.current, newAlert(symbol, inferDir(level, price), level, Date.now(), makeAlertId())]);
       return true;
     },
@@ -98,7 +74,7 @@ export function useAlerts(symbol: string, live: Candle[]) {
   const remove = useCallback((id: string) => commit(alertsRef.current.filter((a) => a.id !== id)), [commit]);
   const dismiss = useCallback((id: string) => setNotices((n) => n.filter((x) => x.id !== id)), []);
 
-  return { alerts, price, perm, notices, add, remove, dismiss };
+  return { alerts, price, notices, add, remove, dismiss };
 }
 
 export type AlertsApi = ReturnType<typeof useAlerts>;
