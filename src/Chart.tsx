@@ -77,7 +77,7 @@ interface DragState {
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
-/** Tinta del tema claro: velas y línea principal en blanco y negro. */
+/** Tinta del tema claro: línea y área en negro; velas, barras y volumen van en verde/rojo. */
 const INK = '#111111';
 const PAPER = '#ffffff';
 const LINE = INK;
@@ -86,7 +86,7 @@ const LINE = INK;
 function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
   switch (type) {
     case 'bars':
-      return chart.addSeries(BarSeries, { upColor: '#9a9a9a', downColor: INK });
+      return chart.addSeries(BarSeries, { upColor: UP, downColor: DOWN });
     case 'line':
       return chart.addSeries(LineSeries, { color: LINE, lineWidth: 2 });
     case 'area':
@@ -107,13 +107,11 @@ function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
     case 'candles':
     case 'heikin':
       return chart.addSeries(CandlestickSeries, {
-        upColor: PAPER,
-        downColor: INK,
-        wickUpColor: INK,
-        wickDownColor: INK,
-        borderVisible: true,
-        borderUpColor: INK,
-        borderDownColor: INK,
+        upColor: UP,
+        downColor: DOWN,
+        wickUpColor: UP,
+        wickDownColor: DOWN,
+        borderVisible: false,
       });
   }
 }
@@ -526,7 +524,7 @@ export function Chart(props: Props) {
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
       fns.push((b) =>
         s.setData(
-          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#11111122' : '#11111155' })),
+          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#26a69a66' : '#ef535066' })),
         ),
       );
     }
