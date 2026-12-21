@@ -40,10 +40,8 @@ jobs:
       - run: npm run e2e
         env:
           CI: true
-      - run: mkdir -p test-results && echo probe > test-results/probe.txt
-        if: always()
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: playwright-report
           path: |
