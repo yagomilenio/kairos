@@ -103,3 +103,18 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .search-results .pos { color: var(--up); }
 .search-results .neg { color: var(--down); }
 @media (max-width: 480px) { .search-results .name { display: none; } .search-results li { grid-template-columns: 1fr 90px 70px; } }
+
+/* ---------- pantallas estrechas ---------- */
+@media (max-width: 720px) {
+  .app { height: auto; min-height: 100%; }
+  .bar, .replay { gap: 10px; padding: 10px 12px; }
+  .search, .sym { width: 100%; }
+  .main { flex: none; flex-direction: column; }
+  .chart { flex: none; height: 65vh; min-height: 360px; order: -1; }
+  .tools { width: auto; flex-direction: row; padding: 8px 12px; overflow-x: auto; border-right: 0; border-top: 1px solid var(--border); }
+  .tools button { flex: none; }
+  .tools hr { display: none; }
+  .watch { width: auto; overflow: visible; padding: 16px 12px; border-left: 0; border-top: 1px solid var(--border); }
+  .screener { max-height: 60vh; }
+  .attribution { margin-left: 0; }
+}
