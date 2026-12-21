@@ -32,3 +32,23 @@ test('el mercado español carga el screener de TradingView sin pedir clave', asy
   await expect(panel.locator('iframe[title="Screener de España"]')).toHaveAttribute('src', /spain/);
   await expect(panel.getByLabel('Clave de Finnhub')).toHaveCount(0);
 });
+
+test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('AAPL');
+  await search.press('Enter');
+  await expect(search).toHaveValue('US:AAPL');
+
+  const key = page.getByLabel('Clave de Twelve Data');
+  await key.fill('mala');
+  await key.press('Enter');
+  await expect(page.locator('.error').filter({ hasText: 'no válida' })).not.toHaveCount(0);
+
+  await key.fill('buena');
+  await key.press('Enter');
+  await expect(key).toHaveCount(0);
+  await expect(page.locator('.error')).toHaveCount(0);
+  await expect(page.locator('.status')).toHaveText('cada minuto');
+});

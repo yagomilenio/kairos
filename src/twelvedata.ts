@@ -1,0 +1,112 @@
+/** Acciones de EE. UU. con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
+import type { Interval } from './binance';
+import type { Candle } from './indicators';
+
+export const TWELVE_REST = 'https://api.twelvedata.com';
+export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
+export const STOCK_PREFIX = 'US:';
+
+const TICKER_RE = /^[A-Z][A-Z0-9.]{0,9}$/;
+
+export const isStockSymbol = (s: string) => s.startsWith(STOCK_PREFIX) && TICKER_RE.test(s.slice(STOCK_PREFIX.length));
+const ticker = (s: string) => s.slice(STOCK_PREFIX.length);
+
+const TD_INTERVALS: Record<Interval, string> = {
+  '1m': '1min',
+  '5m': '5min',
+  '15m': '15min',
+  '1h': '1h',
+  '4h': '4h',
+  '1d': '1day',
+  '1w': '1week',
+};
+
+export interface StockMatch {
+  symbol: string;
+  ticker: string;
+  name: string;
+  exchange: string;
+}
+
+interface SearchRow {
+  symbol: string;
+  instrument_name: string;
+  exchange: string;
+  country: string;
+}
+
+/** Solo cotizaciones de EE. UU.: es lo que cubre el plan gratuito. */
+export function parseStockSearch(body: unknown): StockMatch[] {
+  const data = (body as { data?: SearchRow[] } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  const seen = new Set<string>();
+  const out: StockMatch[] = [];
+  for (const r of data) {
+    const symbol = `${STOCK_PREFIX}${r.symbol}`;
+    if (r.country !== 'United States' || !isStockSymbol(symbol) || seen.has(symbol)) continue;
+    seen.add(symbol);
+    out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange });
+  }
+  return out;
+}
+
+export async function searchStocks(query: string, signal?: AbortSignal): Promise<StockMatch[]> {
+  const p = new URLSearchParams({ symbol: query, outputsize: '30' });
+  const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal });
+  if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
+  return parseStockSearch(await res.json());
+}
+
+interface Series {
+  status?: string;
+  code?: number;
+  message?: string;
+  values?: { datetime: string; open: string; high: string; low: string; close: string; volume?: string }[];
+}
+
+/** La API devuelve las velas de la más nueva a la más antigua, y los errores en el cuerpo. */
+export function parseSeries(body: unknown): Candle[] {
+  const s = (body ?? {}) as Series;
+  if (s.status === 'error' || !Array.isArray(s.values)) {
+    if (s.code === 401) throw new Error('Clave de Twelve Data no válida');
+    if (s.code === 429) throw new Error('Límite de Twelve Data alcanzado (8 por minuto, 800 al día)');
+    throw new Error(s.message ?? 'Respuesta no válida de Twelve Data');
+  }
+  return s.values
+    .map((v) => ({
+      // Se pide en UTC: «2026-12-21 14:30:00» o solo la fecha en diario y semanal.
+      time: Date.parse(v.datetime.includes(' ') ? `${v.datetime.replace(' ', 'T')}Z` : `${v.datetime}T00:00:00Z`),
+      open: Number(v.open),
+      high: Number(v.high),
+      low: Number(v.low),
+      close: Number(v.close),
+      volume: Number(v.volume ?? 0),
+    }))
+    .reverse();
+}
+
+export function seriesUrl(symbol: string, interval: Interval, key: string, limit = 1000, endTime?: number): string {
+  const p = new URLSearchParams({
+    symbol: ticker(symbol),
+    country: 'United States',
+    interval: TD_INTERVALS[interval],
+    outputsize: String(Math.min(Math.max(limit, 1), 5000)),
+    timezone: 'UTC',
+    apikey: key,
+  });
+  if (endTime !== undefined) p.set('end_date', new Date(endTime).toISOString().slice(0, 19).replace('T', ' '));
+  return `${TWELVE_REST}/time_series?${p.toString()}`;
+}
+
+export async function fetchStockCandles(
+  symbol: string,
+  interval: Interval,
+  key: string,
+  limit = 1000,
+  endTime?: number,
+  signal?: AbortSignal,
+): Promise<Candle[]> {
+  if (!key) throw new Error('Falta tu clave de Twelve Data');
+  const res = await fetch(seriesUrl(symbol, interval, key, limit, endTime), { signal });
+  return parseSeries(await res.json());
+}
