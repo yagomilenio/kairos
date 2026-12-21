@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchKlines, INTERVAL_MS, type Interval } from './binance';
-import { baseAsset, getMarkets, type CoinMarket } from './coingecko';
+import { baseAsset, getMarkets, memoryStore, type CoinMarket } from './coingecko';
 import {
   CATEGORY_LABEL,
   COLUMN_BY_KEY,
@@ -106,7 +106,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     }
     if (req.markets && list.length > 0) {
       const bases = list.map(baseAsset).filter((b): b is string => b !== null);
-      getMarkets(localStorage, bases, Date.now(), undefined, ac.signal)
+      getMarkets(memoryStore, bases, Date.now(), undefined, ac.signal)
         .then((r) => {
           if (!live()) return;
           setMarkets(r.data);
@@ -216,6 +216,9 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
         <span className="muted note">
           El rating y la tendencia son heurísticas orientativas; no son una recomendación de inversión.
         </span>
+        <a className="muted note" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">
+          Powered by CoinGecko
+        </a>
       </div>
       {notes.length > 0 && (
         <div className="err" style={{ padding: '0 10px 6px' }}>

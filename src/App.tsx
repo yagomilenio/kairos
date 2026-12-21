@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
@@ -6,12 +6,13 @@ import { useAlerts } from './useAlerts';
 import {
   backfillLimit,
   fetchKlines,
-  fetchOlder,
   INTERVAL_MS,
   INTERVALS,
   mergeCandles,
-  openKlineStream,
 } from './binance';
+import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
+import { StockKeyForm } from './StockKeyForm';
+import { isStockSymbol } from './twelvedata';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
@@ -42,6 +43,9 @@ import {
   type Settings,
 } from './settings';
 import { Screener } from './Screener';
+import { SymbolSearch } from './SymbolSearch';
+import { Stocks } from './Stocks';
+import { rebaseToMain } from './compare';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -64,6 +68,14 @@ const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] =
   ['kdj', 'KDJ'],
 ];
 
+const STATUS_LABELS: Record<string, string> = {
+  connecting: 'conectando',
+  open: 'en vivo',
+  reconnecting: 'reconectando',
+  closed: 'sin conexión',
+  polling: 'cada minuto',
+};
+
 export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
   const [live, setLive] = useState<Candle[]>([]);
@@ -73,9 +85,15 @@ export function App() {
   const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(localStorage, settings.symbol));
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cursor');
-  const [symInput, setSymInput] = useState(settings.symbol);
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
+  const [showStocks, setShowStocks] = useState(false);
+  const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
+  const [compareLive, setCompareLive] = useState<Candle[]>([]);
+  const [compareError, setCompareError] = useState<string | null>(null);
+
+  /** Cambia al guardar la clave de acciones, para volver a cargar. */
+  const [keyVersion, setKeyVersion] = useState(0);
 
   const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
@@ -84,6 +102,12 @@ export function App() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const loadingOlder = useRef(false);
+  const compareLiveRef = useRef(compareLive);
+  compareLiveRef.current = compareLive;
+  const loadingOlderCmp = useRef(false);
+  /** Vela de referencia del rebase: se fija una vez cargado el histórico y se reinicia al cambiar comparación o intervalo. */
+  const compareAnchor = useRef<number | undefined>(undefined);
+  const compareReady = useRef(false);
 
   const ivMs = INTERVAL_MS[settings.interval];
   const bars = visibleBars(replay, live);
@@ -103,12 +127,12 @@ export function App() {
     setLive([]);
     setReplay(exitReplay());
     setError(null);
-    fetchKlines(settings.symbol, settings.interval, 1000, undefined, ac.signal)
+    fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
       .then((rows) => setLive((b) => mergeCandles(rows, b)))
       .catch((e: unknown) => {
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
       });
-    const stream = openKlineStream(settings.symbol, settings.interval, {
+    const stream = openCandleStream(settings.symbol, settings.interval, {
       onEvent: (e) => {
         setLive((b) => mergeCandles(b, [e.candle]));
         setReplay((r) => pushLive(r, e.candle));
@@ -133,14 +157,52 @@ export function App() {
       ac.abort();
       stream.close();
     };
-  }, [settings.symbol, settings.interval]);
+  }, [settings.symbol, settings.interval, keyVersion]);
+
+  /* ---------- símbolo comparado: histórico + stream propio ---------- */
+
+  useEffect(() => {
+    const sym = settings.compareSymbol;
+    setCompareLive([]);
+    setCompareError(null);
+    compareAnchor.current = undefined;
+    compareReady.current = false;
+    loadingOlderCmp.current = false;
+    if (!sym) return;
+    const ac = new AbortController();
+    fetchCandles(sym, settings.interval, 1000, ac.signal)
+      .then((rows) => {
+        compareReady.current = true;
+        setCompareLive((b) => mergeCandles(rows, b));
+      })
+      .catch((e: unknown) => {
+        if (!ac.signal.aborted) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    const stream = openCandleStream(sym, settings.interval, {
+      onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
+      onStatus: () => {},
+    });
+    return () => {
+      ac.abort();
+      stream.close();
+    };
+  }, [settings.compareSymbol, settings.interval, keyVersion]);
+
+  const compare = useMemo(() => {
+    if (!settings.compareSymbol) return undefined;
+    if (compareReady.current && compareAnchor.current === undefined) {
+      const have = new Set(bars.map((b) => b.time));
+      compareAnchor.current = compareLive.find((o) => have.has(o.time))?.time;
+    }
+    return rebaseToMain(bars, compareLive, compareAnchor.current);
+  }, [settings.compareSymbol, bars, compareLive]);
 
   const needOlder = useCallback(() => {
     const first = liveRef.current[0];
     if (loadingOlder.current || !first) return;
     const { symbol, interval } = settingsRef.current;
     loadingOlder.current = true;
-    fetchOlder(symbol, interval, first.time)
+    fetchOlderCandles(symbol, interval, first.time)
       .then((rows) => {
         const s = settingsRef.current;
         if (rows.length > 0 && s.symbol === symbol && s.interval === interval) {
@@ -151,6 +213,24 @@ export function App() {
       .finally(() => {
         loadingOlder.current = false;
       });
+
+    // la comparación pagina a la vez, para que la línea no se quede sin datos a la izquierda
+    const cmp = settingsRef.current.compareSymbol;
+    const firstCmp = compareLiveRef.current[0];
+    if (cmp && firstCmp && !loadingOlderCmp.current) {
+      loadingOlderCmp.current = true;
+      fetchOlderCandles(cmp, interval, firstCmp.time)
+        .then((rows) => {
+          const s = settingsRef.current;
+          if (rows.length > 0 && s.compareSymbol === cmp && s.interval === interval) {
+            setCompareLive((b) => mergeCandles(rows, b));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          loadingOlderCmp.current = false;
+        });
+    }
   }, []);
 
   /* ---------- dibujos ---------- */
@@ -237,8 +317,21 @@ export function App() {
   const changeSymbol = (raw: string) => {
     const s = normalizeSymbol(raw);
     if (!isValidSymbol(s)) return;
-    setSettings((v) => ({ ...v, symbol: s }));
-    setSymInput(s);
+    setSettings((v) => ({ ...v, symbol: s, compareSymbol: v.compareSymbol === s ? null : v.compareSymbol }));
+    if (settings.compareSymbol === s) setCmpInput('');
+  };
+
+  /** null quita la comparación. No se compara un símbolo consigo mismo. */
+  const changeCompare = (raw: string | null) => {
+    if (raw === null || raw.trim() === '') {
+      setSettings((v) => ({ ...v, compareSymbol: null }));
+      setCmpInput('');
+      return;
+    }
+    const s = normalizeSymbol(raw);
+    if (!isValidSymbol(s) || s === settings.symbol) return;
+    setSettings((v) => ({ ...v, compareSymbol: s }));
+    setCmpInput(s);
   };
 
   const toggleIndicator = (k: keyof IndicatorToggles) =>
@@ -251,7 +344,7 @@ export function App() {
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       const s = loadSettings(localStorage);
       setSettings(s);
-      setSymInput(s.symbol);
+      setCmpInput(s.compareSymbol ?? '');
       setDrawings(loadDrawings(localStorage, s.symbol));
       setSelected(null);
       history.clear();
@@ -279,14 +372,7 @@ export function App() {
   return (
     <div className="app">
       <header className="bar">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            changeSymbol(symInput);
-          }}
-        >
-          <input className="sym" value={symInput} onChange={(e) => setSymInput(e.target.value)} aria-label="Símbolo" />
-        </form>
+        <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {INTERVALS.map((iv) => (
             <button
@@ -313,13 +399,29 @@ export function App() {
           ))}
         </select>
         <div className="group">
+          <input
+            aria-label="Comparar con"
+            placeholder="Comparar con…"
+            value={cmpInput}
+            onChange={(e) => setCmpInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') changeCompare(cmpInput);
+            }}
+          />
+          <button onClick={() => changeCompare(cmpInput)}>Comparar</button>
+          {settings.compareSymbol && <button onClick={() => changeCompare(null)}>Quitar {settings.compareSymbol}</button>}
+        </div>
+        <details className="menu">
+          <summary>Indicadores</summary>
+          <div className="menu-body">
           {INDICATOR_LABELS.map(([k, label]) => (
             <label key={k} className="chk">
               <input type="checkbox" checked={settings.indicators[k]} onChange={() => toggleIndicator(k)} />
               {label}
             </label>
           ))}
-        </div>
+          </div>
+        </details>
         <div className="group">
           <button onClick={exportCsv} disabled={bars.length === 0}>
             CSV
@@ -336,10 +438,13 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
+        <button className={showStocks ? 'on' : ''} onClick={() => setShowStocks((v) => !v)}>
+          Acciones
+        </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
-        <span className={`status ${status}`}>{status}</span>
+        <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
       </header>
 
       <div className="main">
@@ -362,7 +467,12 @@ export function App() {
         </aside>
 
         <section className="chart">
+          {[settings.symbol, settings.compareSymbol ?? ''].some(isStockSymbol) &&
+            (!stockKey() || `${error} ${compareError}`.includes('Clave de Twelve Data no válida')) && (
+            <StockKeyForm onSaved={() => setKeyVersion((v) => v + 1)} />
+          )}
           {error && <div className="error">{error}</div>}
+          {compareError && <div className="error">{compareError}</div>}
           <Chart
             bars={bars}
             ivMs={ivMs}
@@ -377,6 +487,7 @@ export function App() {
             onEdit={onEdit}
             onNeedOlder={needOlder}
             captureRef={captureRef}
+            compare={compare}
           />
         </section>
 
@@ -412,9 +523,10 @@ export function App() {
         </aside>
       </div>
 
+      {showStocks && <Stocks onClose={() => setShowStocks(false)} />}
       {showScreener && (
         <Screener
-          symbols={settings.watchlist}
+          symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
           interval={settings.interval}
           current={settings.symbol}
           columns={settings.screenerColumns}
@@ -445,6 +557,13 @@ export function App() {
             <button onClick={() => setReplay(exitReplay())}>Salir</button>
           </>
         )}
+        {/* Aviso del archivo NOTICE de lightweight-charts: su licencia pide mostrarlo. */}
+        <span className="muted attribution">
+          TradingView Lightweight Charts™ · Copyright (с) 2025{' '}
+          <a href="https://www.tradingview.com/" target="_blank" rel="noopener">
+            TradingView, Inc.
+          </a>
+        </span>
       </footer>
     </div>
   );

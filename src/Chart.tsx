@@ -20,6 +20,7 @@ import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, ty
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
+import type { ComparePoint } from './compare';
 import {
   fibPrices,
   indexToTime,
@@ -52,6 +53,8 @@ interface Props {
   onNeedOlder: () => void;
   /** Si se pasa, Chart deja aquí una función que devuelve el gráfico con sus dibujos como un canvas (null si aún no está listo). */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
+  /** Línea de un segundo símbolo ya reescalada al precio del principal; undefined = sin comparar. */
+  compare?: ComparePoint[];
 }
 
 const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
@@ -74,7 +77,10 @@ interface DragState {
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
-const LINE = '#42a5f5';
+/** Tinta del tema claro: línea y área en negro; velas, barras y volumen van en verde/rojo. */
+const INK = '#111111';
+const PAPER = '#ffffff';
+const LINE = INK;
 
 /** Crea la serie principal que corresponde al tipo de gráfico. */
 function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
@@ -86,8 +92,8 @@ function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
     case 'area':
       return chart.addSeries(AreaSeries, {
         lineColor: LINE,
-        topColor: 'rgba(66, 165, 245, 0.4)',
-        bottomColor: 'rgba(66, 165, 245, 0)',
+        topColor: 'rgba(17, 17, 17, 0.14)',
+        bottomColor: 'rgba(17, 17, 17, 0)',
       });
     case 'baseline':
       return chart.addSeries(BaselineSeries, {
@@ -127,6 +133,7 @@ export function Chart(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const compareRef = useRef<ISeriesApi<'Line'> | null>(null);
   const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
   const timesRef = useRef<number[]>([]);
   const firstRef = useRef<number | null>(null);
@@ -245,7 +252,7 @@ export function Chart(props: Props) {
         break;
     }
     if (selected) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = PAPER;
       for (const q of P) {
         ctx.beginPath();
         ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
@@ -313,9 +320,11 @@ export function Chart(props: Props) {
     if (!host) return;
     const chart = createChart(host, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: '#0f141b' }, textColor: '#9aa4b2' },
-      grid: { vertLines: { color: '#1a212b' }, horzLines: { color: '#1a212b' } },
-      timeScale: { timeVisible: true, rightOffset: 5 },
+      // Sin el logo: el aviso NOTICE y el enlace a tradingview.com van en el pie (App.tsx). No quitar uno sin el otro.
+      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: PAPER }, textColor: '#6b6b6b' },
+      grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } },
+      timeScale: { timeVisible: true, rightOffset: 5, borderColor: '#e6e6e6' },
+      rightPriceScale: { borderColor: '#e6e6e6' },
     });
     chartRef.current = chart;
 
@@ -603,6 +612,29 @@ export function Chart(props: Props) {
     firstRef.current = bars.length > 0 ? bars[0].time : null;
     redrawRef.current();
   }, [props.bars, props.ivMs, props.chartType]);
+
+  /* ---------- símbolo comparado (línea en el mismo eje de precio que la serie principal) ---------- */
+
+  const hasCompare = props.compare !== undefined;
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !hasCompare) return;
+    const s = chart.addSeries(LineSeries, { color: '#ffb300', lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, 0);
+    compareRef.current = s;
+    return () => {
+      compareRef.current = null;
+      try {
+        chart.removeSeries(s);
+      } catch {
+        /* el gráfico ya se ha destruido */
+      }
+    };
+  }, [hasCompare]);
+
+  useEffect(() => {
+    compareRef.current?.setData((props.compare ?? []).map((p) => ({ time: toSec(p.time), value: p.value })));
+  }, [props.compare, hasCompare]);
 
   /* ---------- líneas de alerta (price lines nativas de la serie de velas) ---------- */
 

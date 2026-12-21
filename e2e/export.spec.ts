@@ -8,7 +8,7 @@ const overlay = (page: Page) => page.locator('.chart > div > canvas');
 async function ready(page: Page, mock: { requests: URL[] }) {
   await page.goto('/');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
 async function download(page: Page, label: 'CSV' | 'PNG') {
