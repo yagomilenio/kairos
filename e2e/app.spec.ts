@@ -154,9 +154,12 @@ test('arrastrar un dibujo no mueve el gráfico, arrastrar en vacío sí', async 
   if (!box) throw new Error('canvas de dibujo sin caja');
 
   const t0 = (await storedDrawings(page))[0].points[0].t;
-  const base = await candles();
   const mx = box.x + box.width * 0.475;
   const my = box.y + box.height * 0.35;
+  // el cursor queda donde se hizo el segundo clic y afecta al canvas: se coloca en el punto de agarre antes de tomar la referencia
+  await page.mouse.move(mx, my);
+  await page.waitForTimeout(300);
+  const base = await candles();
   await page.mouse.move(mx, my);
   await page.mouse.down();
   await page.mouse.move(mx + 60, my + 20, { steps: 8 });

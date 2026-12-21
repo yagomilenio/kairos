@@ -46,7 +46,20 @@ export function displayBars(type: ChartType, bars: readonly Candle[]): Candle[] 
   return type === 'heikin' ? heikinAshi(bars) : bars.slice();
 }
 
-/** Precio base de la serie baseline: el cierre de la primera barra, o 0 si no hay datos. */
-export function baselinePrice(bars: readonly Candle[]): number {
-  return bars.length > 0 ? bars[0].close : 0;
+/** Márgenes de la escala de precio: con volumen activo se reserva el 25 % inferior para el histograma. */
+export function priceScaleMargins(volumeOn: boolean): { top: number; bottom: number } {
+  return volumeOn ? { top: 0.1, bottom: 0.25 } : { top: 0.1, bottom: 0.1 };
+}
+
+/** Barras que se muestran al cargar el gráfico. */
+export const INITIAL_VISIBLE_BARS = 150;
+
+/**
+ * Precio base de la serie baseline: el cierre de la primera barra de la ventana inicial
+ * (las últimas `window`), o 0 si no hay datos. Anclarlo a esa ventana lo mantiene estable
+ * cuando se antepone histórico.
+ */
+export function baselinePrice(bars: readonly Candle[], window: number = INITIAL_VISIBLE_BARS): number {
+  if (bars.length === 0) return 0;
+  return bars[Math.max(bars.length - window, 0)].close;
 }
