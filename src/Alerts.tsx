@@ -35,7 +35,7 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
         <input
           value={text}
           inputMode="decimal"
-          placeholder={api.price === null ? 'Esperando precio…' : `Precio (ahora ${api.price})`}
+          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${api.price}`}
           aria-label="Precio de la alerta"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

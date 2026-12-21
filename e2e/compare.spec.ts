@@ -7,7 +7,7 @@ const SETTINGS_KEY = 'kairos:settings';
 async function ready(page: Page, mock: { requests: URL[] }) {
   await page.goto('/');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
 async function compareWith(page: Page, symbol: string) {

@@ -42,6 +42,7 @@ import {
   type Settings,
 } from './settings';
 import { Screener } from './Screener';
+import { SymbolSearch } from './SymbolSearch';
 import { Stocks } from './Stocks';
 import { rebaseToMain } from './compare';
 
@@ -66,6 +67,13 @@ const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] =
   ['kdj', 'KDJ'],
 ];
 
+const STATUS_LABELS: Record<string, string> = {
+  connecting: 'conectando',
+  open: 'en vivo',
+  reconnecting: 'reconectando',
+  closed: 'sin conexión',
+};
+
 export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
   const [live, setLive] = useState<Candle[]>([]);
@@ -75,7 +83,6 @@ export function App() {
   const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(localStorage, settings.symbol));
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cursor');
-  const [symInput, setSymInput] = useState(settings.symbol);
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
   const [showStocks, setShowStocks] = useState(false);
@@ -306,7 +313,6 @@ export function App() {
     const s = normalizeSymbol(raw);
     if (!isValidSymbol(s)) return;
     setSettings((v) => ({ ...v, symbol: s, compareSymbol: v.compareSymbol === s ? null : v.compareSymbol }));
-    setSymInput(s);
     if (settings.compareSymbol === s) setCmpInput('');
   };
 
@@ -333,7 +339,6 @@ export function App() {
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       const s = loadSettings(localStorage);
       setSettings(s);
-      setSymInput(s.symbol);
       setCmpInput(s.compareSymbol ?? '');
       setDrawings(loadDrawings(localStorage, s.symbol));
       setSelected(null);
@@ -362,14 +367,7 @@ export function App() {
   return (
     <div className="app">
       <header className="bar">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            changeSymbol(symInput);
-          }}
-        >
-          <input className="sym" value={symInput} onChange={(e) => setSymInput(e.target.value)} aria-label="Símbolo" />
-        </form>
+        <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {INTERVALS.map((iv) => (
             <button
@@ -408,14 +406,17 @@ export function App() {
           <button onClick={() => changeCompare(cmpInput)}>Comparar</button>
           {settings.compareSymbol && <button onClick={() => changeCompare(null)}>Quitar {settings.compareSymbol}</button>}
         </div>
-        <div className="group">
+        <details className="menu">
+          <summary>Indicadores</summary>
+          <div className="menu-body">
           {INDICATOR_LABELS.map(([k, label]) => (
             <label key={k} className="chk">
               <input type="checkbox" checked={settings.indicators[k]} onChange={() => toggleIndicator(k)} />
               {label}
             </label>
           ))}
-        </div>
+          </div>
+        </details>
         <div className="group">
           <button onClick={exportCsv} disabled={bars.length === 0}>
             CSV
@@ -438,7 +439,7 @@ export function App() {
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
-        <span className={`status ${status}`}>{status}</span>
+        <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
       </header>
 
       <div className="main">
