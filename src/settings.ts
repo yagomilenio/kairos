@@ -18,6 +18,8 @@ export interface Settings {
   indicators: IndicatorToggles;
   watchlist: string[];
   chartType: ChartType;
+  /** Segundo símbolo superpuesto al principal, o null si no se compara nada. */
+  compareSymbol: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false },
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
   chartType: DEFAULT_CHART_TYPE,
+  compareSymbol: null,
 };
 
 const KEY = 'kairos:settings';
@@ -50,7 +53,9 @@ export function sanitize(raw: unknown): Settings {
     watchlist = [...new Set(r.watchlist.filter((x): x is string => typeof x === 'string' && isValidSymbol(x)).map(normalizeSymbol))];
   }
   const chartType = isChartType(r.chartType) ? r.chartType : d.chartType;
-  return { symbol, interval, indicators, watchlist, chartType };
+  const compareSymbol =
+    typeof r.compareSymbol === 'string' && isValidSymbol(r.compareSymbol) ? normalizeSymbol(r.compareSymbol) : null;
+  return { symbol, interval, indicators, watchlist, chartType, compareSymbol };
 }
 
 export function loadSettings(store: KV): Settings {
