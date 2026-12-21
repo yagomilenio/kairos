@@ -6,6 +6,19 @@ export const CACHE_TTL_MS = 10 * 60_000;
 export const MARKETS_CHUNK = 50;
 const CACHE_KEY = 'kairos:coingecko-cache';
 
+/** Caché solo en memoria: las condiciones de CoinGecko piden cifrar lo que se almacene. */
+const mem = new Map<string, string>();
+export const memoryStore: KV = {
+  getItem: (k) => mem.get(k) ?? null,
+  setItem: (k, v) => void mem.set(k, v),
+  removeItem: (k) => void mem.delete(k),
+};
+
+/** Borra la caché que versiones anteriores dejaron en el navegador. */
+export function purgeStoredCache(store: { removeItem(k: string): void }): void {
+  store.removeItem(CACHE_KEY);
+}
+
 /** Activos de cotización de Binance, de más largo a más corto para que FDUSD gane a USD, etc. */
 const QUOTES = ['FDUSD', 'USDT', 'USDC', 'BUSD', 'TUSD', 'USDP', 'DAI', 'EUR', 'TRY', 'BRL', 'GBP', 'BTC', 'ETH', 'BNB'].sort(
   (a, b) => b.length - a.length,

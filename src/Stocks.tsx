@@ -23,7 +23,22 @@ function cell(key: StockKey, v: string | number | null): string {
   return key === 'marketCap' ? compact.format(v) : fmt.format(v);
 }
 
+// Iframe directo y no el <script> de TradingView: el script correría en nuestro origen y podría leer la clave de Finnhub.
+// El formato de esta URL no está documentado; si el panel sale vacío, revisarlo aquí.
+const SPAIN_SCREENER = `https://www.tradingview-widget.com/embed-widget/screener/?locale=es#${encodeURIComponent(
+  JSON.stringify({
+    width: '100%',
+    height: '100%',
+    market: 'spain',
+    defaultColumn: 'overview',
+    defaultScreen: 'general',
+    showToolbar: true,
+    colorTheme: 'dark',
+  }),
+)}`;
+
 export function Stocks({ onClose }: { onClose: () => void }) {
+  const [market, setMarket] = useState<'us' | 'es'>('us');
   const [key, setKey] = useState(() => localStorage.getItem(KEY_STORAGE) ?? '');
   const [draft, setDraft] = useState(key);
   const [rows, setRows] = useState<StockRow[]>([]);
@@ -58,25 +73,52 @@ export function Stocks({ onClose }: { onClose: () => void }) {
   return (
     <section className="screener" aria-label="Acciones">
       <div className="screener-head">
-        <strong>Acciones EE. UU.</strong>
-        <input
-          type="password"
-          aria-label="Clave de Finnhub"
-          placeholder="Tu clave de Finnhub"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && save()}
-        />
-        <button onClick={save}>Guardar y cargar</button>
+        <strong>Acciones</strong>
+        <button aria-pressed={market === 'us'} onClick={() => setMarket('us')}>
+          EE. UU.
+        </button>
+        <button aria-pressed={market === 'es'} onClick={() => setMarket('es')}>
+          España
+        </button>
+        {market === 'us' && (
+          <>
+            <input
+              type="password"
+              aria-label="Clave de Finnhub"
+              placeholder="Tu clave de Finnhub"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && save()}
+            />
+            <button onClick={save}>Guardar y cargar</button>
+          </>
+        )}
         <button onClick={onClose}>Cerrar</button>
-        <span className="muted note">Datos de Finnhub, uso personal. La clave se guarda solo en este navegador.</span>
+        {market === 'us' ? (
+          <span className="muted note">Datos de Finnhub, uso personal. La clave se guarda solo en este navegador.</span>
+        ) : (
+          <span className="muted note">
+            Datos con retraso de{' '}
+            <a href="https://www.tradingview.com/" target="_blank" rel="noopener nofollow" style={{ color: 'inherit' }}>
+              TradingView
+            </a>
+          </span>
+        )}
       </div>
-      {error && (
+      {market === 'es' && (
+        <iframe
+          title="Screener de España"
+          src={SPAIN_SCREENER}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          style={{ width: '100%', height: '60vh', border: 0 }}
+        />
+      )}
+      {market === 'us' && error && (
         <div className="err" style={{ padding: '0 10px 6px' }}>
           {error}
         </div>
       )}
-      <div className="screener-scroll">
+      <div className="screener-scroll" hidden={market !== 'us'}>
         <table>
           <thead>
             <tr>

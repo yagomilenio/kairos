@@ -317,8 +317,9 @@ export function Chart(props: Props) {
     if (!host) return;
     const chart = createChart(host, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: '#0f141b' }, textColor: '#9aa4b2' },
-      grid: { vertLines: { color: '#1a212b' }, horzLines: { color: '#1a212b' } },
+      // Sin el logo: el aviso NOTICE y el enlace a tradingview.com van en el pie (App.tsx). No quitar uno sin el otro.
+      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: '#0f0f0f' }, textColor: '#8c8c8c' },
+      grid: { vertLines: { color: '#1f1f1f' }, horzLines: { color: '#1f1f1f' } },
       timeScale: { timeVisible: true, rightOffset: 5 },
     });
     chartRef.current = chart;

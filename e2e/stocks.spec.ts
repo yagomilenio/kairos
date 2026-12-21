@@ -20,3 +20,15 @@ test('el analizador de acciones pide la clave y muestra la tabla', async ({ page
   await expect(panel.locator('tbody tr')).toHaveCount(10);
   await expect(panel.getByRole('cell', { name: 'Empresa AAPL' })).toBeVisible();
 });
+
+test('el mercado español carga el screener de TradingView sin pedir clave', async ({ page }) => {
+  await page.route('https://www.tradingview-widget.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>screener</p>' }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Acciones', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Acciones' });
+  await panel.getByRole('button', { name: 'España' }).click();
+  await expect(panel.locator('iframe[title="Screener de España"]')).toHaveAttribute('src', /spain/);
+  await expect(panel.getByLabel('Clave de Finnhub')).toHaveCount(0);
+});
