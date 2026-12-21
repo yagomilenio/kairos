@@ -12,6 +12,7 @@ import {
   fetchOlder,
   openKlineStream,
 } from './binance';
+import { Pane } from './Pane';
 import { StockChart } from './StockChart';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
@@ -38,6 +39,7 @@ import {
   addToWatchlist,
   isValidSymbol,
   loadSettings,
+  MAX_EXTRA_PANES,
   normalizeSymbol,
   removeFromWatchlist,
   type IndicatorToggles,
@@ -364,6 +366,10 @@ export function App() {
     }
   };
 
+  // En replay se ocultan: con datos en vivo enseñarían lo que pasa después del corte.
+  const extras = isStock || replay.active ? [] : settings.extraIntervals;
+  const setExtras = (next: Settings['extraIntervals']) => setSettings((v) => ({ ...v, extraIntervals: next }));
+
   const inWatch = settings.watchlist.includes(settings.symbol);
 
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
@@ -389,6 +395,14 @@ export function App() {
             </button>
           ))}
         </div>
+        {!isStock && !replay.active && (
+          <button
+            disabled={settings.extraIntervals.length >= MAX_EXTRA_PANES}
+            onClick={() => setExtras([...settings.extraIntervals, settings.interval === '1d' ? '1h' : '1d'])}
+          >
+            + Gráfica
+          </button>
+        )}
         {!isStock && (
           <>
         <select
@@ -479,7 +493,9 @@ export function App() {
           {isStock ? (
             <StockChart symbol={settings.symbol} interval={settings.interval} />
           ) : (
-            <>
+            <div className={`panes n${extras.length + 1}`}>
+              <div className="pane">
+                <div className="pane-plot">
               {error && <div className="error">{error}</div>}
               {compareError && <div className="error">{compareError}</div>}
               <Chart
@@ -498,7 +514,21 @@ export function App() {
                 captureRef={captureRef}
                 compare={compare}
               />
-            </>
+                </div>
+              </div>
+              {extras.map((iv, i) => (
+                <Pane
+                  key={`${i}-${settings.symbol}-${iv}`}
+                  symbol={settings.symbol}
+                  interval={iv}
+                  indicators={settings.indicators}
+                  chartType={settings.chartType}
+                  drawings={drawings}
+                  onInterval={(next) => setExtras(extras.map((x, j) => (j === i ? next : x)))}
+                  onClose={() => setExtras(extras.filter((_, j) => j !== i))}
+                />
+              ))}
+            </div>
           )}
         </section>
 

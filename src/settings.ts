@@ -22,9 +22,13 @@ export interface Settings {
   chartType: ChartType;
   /** Segundo símbolo superpuesto al principal, o null si no se compara nada. */
   compareSymbol: string | null;
+  /** Temporalidades de los paneles adicionales, además del principal. */
+  extraIntervals: Interval[];
   /** Claves de columna visibles en el screener, en orden. Vacío = solo el símbolo. */
   screenerColumns: string[];
 }
+
+export const MAX_EXTRA_PANES = 3;
 
 export const DEFAULT_SETTINGS: Settings = {
   symbol: 'BTCUSDT',
@@ -33,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
   chartType: DEFAULT_CHART_TYPE,
   compareSymbol: null,
+  extraIntervals: [],
   screenerColumns: [...DEFAULT_COLUMN_KEYS],
 };
 
@@ -66,7 +71,10 @@ export function sanitize(raw: unknown): Settings {
   const screenerColumns = Array.isArray(r.screenerColumns)
     ? [...new Set(r.screenerColumns.filter(isColumnKey))]
     : [...d.screenerColumns];
-  return { symbol, interval, indicators, watchlist, chartType, compareSymbol, screenerColumns };
+  const extraIntervals = Array.isArray(r.extraIntervals)
+    ? r.extraIntervals.filter((x): x is Interval => (INTERVALS as readonly unknown[]).includes(x)).slice(0, MAX_EXTRA_PANES)
+    : [];
+  return { extraIntervals, symbol, interval, indicators, watchlist, chartType, compareSymbol, screenerColumns };
 }
 
 export function loadSettings(store: KV): Settings {

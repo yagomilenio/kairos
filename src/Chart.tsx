@@ -46,6 +46,8 @@ interface Props {
   alerts?: PriceAlert[];
   selectedId: string | null;
   tool: Tool;
+  /** Los dibujos se ven, pero no se pueden arrastrar. */
+  readOnly?: boolean;
   onCreate: (d: Drawing) => void;
   onSelect: (id: string | null) => void;
   /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
@@ -438,7 +440,7 @@ export function Chart(props: Props) {
 
     const onDown = (e: PointerEvent) => {
       const p = propsRef.current;
-      if (e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
+      if (p.readOnly || e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
       const pt = local(e);
       if (!inPlot(pt)) return;
 
