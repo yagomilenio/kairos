@@ -3,10 +3,19 @@ import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
-import { fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream } from './binance';
+import {
+  backfillLimit,
+  fetchKlines,
+  fetchOlder,
+  INTERVAL_MS,
+  INTERVALS,
+  mergeCandles,
+  openKlineStream,
+} from './binance';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
+import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { History, loadDrawings, type Drawing } from './drawings';
 import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
 import {
@@ -105,6 +114,20 @@ export function App() {
         setReplay((r) => pushLive(r, e.candle));
       },
       onStatus: setStatus,
+      onReconnect: () => {
+        // El stream solo trae la vela en curso: se piden por REST las del corte.
+        const last = liveRef.current[liveRef.current.length - 1];
+        const limit = backfillLimit(last?.time, Date.now(), INTERVAL_MS[settings.interval]);
+        fetchKlines(settings.symbol, settings.interval, limit, undefined, ac.signal)
+          .then((rows) => {
+            if (ac.signal.aborted) return;
+            setLive((b) => mergeCandles(b, rows));
+            setReplay((r) => rows.reduce(pushLive, r));
+          })
+          .catch(() => {
+            /* sin red otra vez: el siguiente corte volverá a intentarlo */
+          });
+      },
     });
     return () => {
       ac.abort();
@@ -245,6 +268,14 @@ export function App() {
 
   const inWatch = settings.watchlist.includes(settings.symbol);
 
+  const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  const exportCsv = () => downloadCsv(bars, exportFileName(settings.symbol, settings.interval, 'csv'));
+  const exportPng = () => {
+    const canvas = captureRef.current?.();
+    if (!canvas) return;
+    void downloadCanvasPng(canvas, exportFileName(settings.symbol, settings.interval, 'png'));
+  };
+
   return (
     <div className="app">
       <header className="bar">
@@ -288,6 +319,14 @@ export function App() {
               {label}
             </label>
           ))}
+        </div>
+        <div className="group">
+          <button onClick={exportCsv} disabled={bars.length === 0}>
+            CSV
+          </button>
+          <button onClick={exportPng} disabled={bars.length === 0}>
+            PNG
+          </button>
         </div>
         {syncAvailable() && (
           <div className="group">
@@ -337,6 +376,7 @@ export function App() {
             onSelect={setSelected}
             onEdit={onEdit}
             onNeedOlder={needOlder}
+            captureRef={captureRef}
           />
         </section>
 
@@ -377,6 +417,8 @@ export function App() {
           symbols={settings.watchlist}
           interval={settings.interval}
           current={settings.symbol}
+          columns={settings.screenerColumns}
+          onColumnsChange={(cols) => setSettings((v) => ({ ...v, screenerColumns: cols }))}
           onSelect={changeSymbol}
           onClose={() => setShowScreener(false)}
         />

@@ -19,6 +19,7 @@ import {
 import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
+import { mergeLayers } from './export';
 import {
   fibPrices,
   indexToTime,
@@ -49,6 +50,8 @@ interface Props {
   /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
   onEdit: (d: Drawing) => void;
   onNeedOlder: () => void;
+  /** Si se pasa, Chart deja aquí una función que devuelve el gráfico con sus dibujos como un canvas (null si aún no está listo). */
+  captureRef?: { current: (() => HTMLCanvasElement | null) | null };
 }
 
 const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
@@ -293,6 +296,16 @@ export function Chart(props: Props) {
   };
   redrawRef.current = draw;
 
+  if (props.captureRef) {
+    props.captureRef.current = () => {
+      const chart = chartRef.current;
+      const overlay = canvasRef.current;
+      if (!chart || !overlay) return null;
+      draw(); // asegura que el canvas de dibujos está al día
+      return mergeLayers([chart.takeScreenshot(), overlay]);
+    };
+  }
+
   /* ---------- creación del gráfico ---------- */
 
   useEffect(() => {
@@ -495,7 +508,7 @@ export function Chart(props: Props) {
         l.setData(lineData(t, r.lower));
       });
     }
-    // el volumen ocupa el 20 % inferior: la escala de precio reserva ese espacio solo si está activo
+    // el histograma de volumen ocupa el 20 % inferior (top 0.8); la escala de precio reserva el 25 % solo si está activo, y los 5 puntos extra dejan un hueco entre velas y volumen
     chart.priceScale('right').applyOptions({ scaleMargins: priceScaleMargins(!!ind.volume) });
     if (ind.volume) {
       const s = addHist(0, true);

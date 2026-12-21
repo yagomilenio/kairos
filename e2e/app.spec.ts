@@ -156,11 +156,20 @@ test('arrastrar un dibujo no mueve el gráfico, arrastrar en vacío sí', async 
   const t0 = (await storedDrawings(page))[0].points[0].t;
   const mx = box.x + box.width * 0.475;
   const my = box.y + box.height * 0.35;
-  // el cursor queda donde se hizo el segundo clic y afecta al canvas: se coloca en el punto de agarre antes de tomar la referencia
+  // Calentamiento. Con volumen activo (margen inferior 0.25), si el puntero ya estuvo dentro del gráfico
+  // (los clics de drawTrend), el siguiente movimiento cambia una sola vez ~21 px de antialiasing de la
+  // SMA20 sobre las velas, y después el canvas queda estable. Medido: ocurre sin dibujo y no depende del
+  // tiempo; no ocurre si el puntero no había entrado antes, ni con margen inferior 0.1. Se espera a que
+  // se estabilice para que `base` no capture el fotograma previo. Por qué cambia esa capa: sin explicar.
   await page.mouse.move(mx, my);
-  await page.waitForTimeout(300);
+  await expect
+    .poll(async () => {
+      const a = await candles();
+      await page.waitForTimeout(100);
+      return a === (await candles());
+    })
+    .toBe(true);
   const base = await candles();
-  await page.mouse.move(mx, my);
   await page.mouse.down();
   await page.mouse.move(mx + 60, my + 20, { steps: 8 });
   await page.mouse.up();
