@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Candle } from './indicators';
-import { baselinePrice, CHART_TYPES, displayBars, heikinAshi, isChartType } from './chartTypes';
+import { baselinePrice, CHART_TYPES, displayBars, heikinAshi, isChartType, priceScaleMargins } from './chartTypes';
 
 const c = (time: number, open: number, high: number, low: number, close: number, volume = 1): Candle => ({
   time,
@@ -74,13 +74,35 @@ describe('displayBars', () => {
 });
 
 describe('baselinePrice / isChartType', () => {
-  it('usa el cierre de la primera barra', () => {
+  it('usa el cierre de la primera barra cuando la ventana cubre todo el conjunto', () => {
     expect(baselinePrice([c(1, 1, 2, 0.5, 1.5), c(2, 1.5, 3, 1, 2)])).toBe(1.5);
     expect(baselinePrice([])).toBe(0);
+  });
+  it('ancla la base a la primera barra de la ventana final', () => {
+    const bars = [c(1, 1, 2, 0.5, 10), c(2, 1, 2, 0.5, 20), c(3, 1, 2, 0.5, 30), c(4, 1, 2, 0.5, 40)];
+    expect(baselinePrice(bars, 2)).toBe(30);
+    expect(baselinePrice(bars, 4)).toBe(10);
+    expect(baselinePrice(bars, 99)).toBe(10);
+  });
+  it('no cambia al anteponer histórico fuera de la ventana', () => {
+    const bars = [c(3, 1, 2, 0.5, 30), c(4, 1, 2, 0.5, 40), c(5, 1, 2, 0.5, 50)];
+    const older = [c(1, 1, 2, 0.5, 10), c(2, 1, 2, 0.5, 20)];
+    expect(baselinePrice([...older, ...bars], 3)).toBe(baselinePrice(bars, 3));
   });
   it('valida tipos', () => {
     expect(isChartType('heikin')).toBe(true);
     expect(isChartType('renko')).toBe(false);
     expect(isChartType(undefined)).toBe(false);
+  });
+});
+
+describe('priceScaleMargins', () => {
+  it('reserva espacio inferior solo con volumen activo', () => {
+    expect(priceScaleMargins(true)).toEqual({ top: 0.1, bottom: 0.25 });
+    expect(priceScaleMargins(false)).toEqual({ top: 0.1, bottom: 0.1 });
+  });
+  it('el margen con volumen cubre el 20 % que ocupa el histograma', () => {
+    // el histograma usa top: 0.8, es decir, el 20 % inferior
+    expect(priceScaleMargins(true).bottom).toBeGreaterThanOrEqual(0.2);
   });
 });

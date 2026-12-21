@@ -16,7 +16,7 @@ import {
   type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { baselinePrice, displayBars, type ChartType } from './chartTypes';
+import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, type ChartType } from './chartTypes';
 import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
@@ -512,6 +512,8 @@ export function Chart(props: Props) {
         l.setData(lineData(t, r.lower));
       });
     }
+    // el histograma de volumen ocupa el 20 % inferior (top 0.8); la escala de precio reserva el 25 % solo si está activo, y los 5 puntos extra dejan un hueco entre velas y volumen
+    chart.priceScale('right').applyOptions({ scaleMargins: priceScaleMargins(!!ind.volume) });
     if (ind.volume) {
       const s = addHist(0, true);
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
@@ -595,7 +597,7 @@ export function Chart(props: Props) {
 
     if (bars.length > 0) {
       if (prevFirst === null) {
-        ts.setVisibleLogicalRange({ from: Math.max(bars.length - 150, 0), to: bars.length + 5 });
+        ts.setVisibleLogicalRange({ from: Math.max(bars.length - INITIAL_VISIBLE_BARS, 0), to: bars.length + 5 });
       } else if (bars[0].time < prevFirst && range) {
         // se han antepuesto barras: desplazar la vista para que no salte
         const added = Math.round(timeToIndex(timesRef.current, props.ivMs, prevFirst));
