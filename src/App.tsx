@@ -6,12 +6,13 @@ import { useAlerts } from './useAlerts';
 import {
   backfillLimit,
   fetchKlines,
-  fetchOlder,
   INTERVAL_MS,
   INTERVALS,
   mergeCandles,
-  openKlineStream,
 } from './binance';
+import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
+import { StockKeyForm } from './StockKeyForm';
+import { isStockSymbol } from './twelvedata';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
@@ -72,6 +73,7 @@ const STATUS_LABELS: Record<string, string> = {
   open: 'en vivo',
   reconnecting: 'reconectando',
   closed: 'sin conexión',
+  polling: 'cada minuto',
 };
 
 export function App() {
@@ -89,6 +91,9 @@ export function App() {
   const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
   const [compareLive, setCompareLive] = useState<Candle[]>([]);
   const [compareError, setCompareError] = useState<string | null>(null);
+
+  /** Cambia al guardar la clave de acciones, para volver a cargar. */
+  const [keyVersion, setKeyVersion] = useState(0);
 
   const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
@@ -122,12 +127,12 @@ export function App() {
     setLive([]);
     setReplay(exitReplay());
     setError(null);
-    fetchKlines(settings.symbol, settings.interval, 1000, undefined, ac.signal)
+    fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
       .then((rows) => setLive((b) => mergeCandles(rows, b)))
       .catch((e: unknown) => {
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
       });
-    const stream = openKlineStream(settings.symbol, settings.interval, {
+    const stream = openCandleStream(settings.symbol, settings.interval, {
       onEvent: (e) => {
         setLive((b) => mergeCandles(b, [e.candle]));
         setReplay((r) => pushLive(r, e.candle));
@@ -152,7 +157,7 @@ export function App() {
       ac.abort();
       stream.close();
     };
-  }, [settings.symbol, settings.interval]);
+  }, [settings.symbol, settings.interval, keyVersion]);
 
   /* ---------- símbolo comparado: histórico + stream propio ---------- */
 
@@ -165,7 +170,7 @@ export function App() {
     loadingOlderCmp.current = false;
     if (!sym) return;
     const ac = new AbortController();
-    fetchKlines(sym, settings.interval, 1000, undefined, ac.signal)
+    fetchCandles(sym, settings.interval, 1000, ac.signal)
       .then((rows) => {
         compareReady.current = true;
         setCompareLive((b) => mergeCandles(rows, b));
@@ -173,7 +178,7 @@ export function App() {
       .catch((e: unknown) => {
         if (!ac.signal.aborted) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
       });
-    const stream = openKlineStream(sym, settings.interval, {
+    const stream = openCandleStream(sym, settings.interval, {
       onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
       onStatus: () => {},
     });
@@ -181,7 +186,7 @@ export function App() {
       ac.abort();
       stream.close();
     };
-  }, [settings.compareSymbol, settings.interval]);
+  }, [settings.compareSymbol, settings.interval, keyVersion]);
 
   const compare = useMemo(() => {
     if (!settings.compareSymbol) return undefined;
@@ -197,7 +202,7 @@ export function App() {
     if (loadingOlder.current || !first) return;
     const { symbol, interval } = settingsRef.current;
     loadingOlder.current = true;
-    fetchOlder(symbol, interval, first.time)
+    fetchOlderCandles(symbol, interval, first.time)
       .then((rows) => {
         const s = settingsRef.current;
         if (rows.length > 0 && s.symbol === symbol && s.interval === interval) {
@@ -214,7 +219,7 @@ export function App() {
     const firstCmp = compareLiveRef.current[0];
     if (cmp && firstCmp && !loadingOlderCmp.current) {
       loadingOlderCmp.current = true;
-      fetchOlder(cmp, interval, firstCmp.time)
+      fetchOlderCandles(cmp, interval, firstCmp.time)
         .then((rows) => {
           const s = settingsRef.current;
           if (rows.length > 0 && s.compareSymbol === cmp && s.interval === interval) {
@@ -462,6 +467,10 @@ export function App() {
         </aside>
 
         <section className="chart">
+          {[settings.symbol, settings.compareSymbol ?? ''].some(isStockSymbol) &&
+            (!stockKey() || `${error} ${compareError}`.includes('Clave de Twelve Data no válida')) && (
+            <StockKeyForm onSaved={() => setKeyVersion((v) => v + 1)} />
+          )}
           {error && <div className="error">{error}</div>}
           {compareError && <div className="error">{compareError}</div>}
           <Chart
@@ -517,7 +526,7 @@ export function App() {
       {showStocks && <Stocks onClose={() => setShowStocks(false)} />}
       {showScreener && (
         <Screener
-          symbols={settings.watchlist}
+          symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
           interval={settings.interval}
           current={settings.symbol}
           columns={settings.screenerColumns}
