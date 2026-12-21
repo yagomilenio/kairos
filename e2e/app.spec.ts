@@ -26,7 +26,7 @@ const storedDrawings = (page: Page) =>
 async function ready(page: Page, mock: { requests: URL[] }) {
   await page.goto('/');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
 async function drawTrend(page: Page) {
@@ -65,7 +65,7 @@ test('el dibujo sobrevive a una recarga', async ({ page, mock }) => {
   await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect.poll(() => paintedPixels(page)).toBeGreaterThan(0);
   expect(await storedDrawings(page)).toHaveLength(1);
 });
@@ -113,7 +113,7 @@ test('el selector de tipo de gráfico cambia sin errores y persiste tras recarga
     .toBe('heikin');
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect(page.getByLabel('Tipo de gráfico')).toHaveValue('heikin');
   await expect(page.locator('.error')).toHaveCount(0);
   expect(pageErrors).toEqual([]);

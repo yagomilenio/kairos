@@ -51,6 +51,17 @@ export async function mockBinance(page: Page): Promise<Mock> {
       body: JSON.stringify(klines(interval, limit, end ? Number(end) : undefined)),
     });
   });
+  // Lista de mercados del buscador.
+  await page.route(`${REST}/api/v3/ticker/24hr*`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(
+        ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((symbol, i) => ({ symbol, openPrice: '100', lastPrice: '101', quoteVolume: String(1000 - i) })),
+      ),
+    }),
+  );
   // El WebSocket se acepta y se deja en silencio: no hay tráfico real.
   await page.routeWebSocket(WS, () => {});
   return mock;

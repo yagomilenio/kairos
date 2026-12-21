@@ -13,7 +13,7 @@ const stored = (page: Page) =>
 async function ready(page: Page, mock: { requests: URL[] }) {
   await page.goto('/');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
 test('las alertas avisan de que solo funcionan con la pestaña abierta', async ({ page, mock }) => {
@@ -37,7 +37,7 @@ test('crea una alerta, la persiste, sobrevive a una recarga y se borra', async (
   await expect(input).toHaveValue('');
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect(page.locator('.alert-list li')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Borrar alerta 90000' }).click();

@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { fetchMarkets, marketName, searchMarkets, type Market } from './search';
+
+const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
+const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
+
+/** Los precios caducan: pasado este tiempo se vuelve a pedir la lista al abrir. */
+const STALE_MS = 60_000;
+
+interface Props {
+  value: string;
+  onSelect: (symbol: string) => void;
+}
+
+export function SymbolSearch({ value, onSelect }: Props) {
+  /** null = sin editar: el campo muestra el símbolo actual. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [failed, setFailed] = useState(false);
+  const fetchedAt = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+
+  const results = useMemo(() => searchMarkets(markets, draft ?? ''), [markets, draft]);
+
+  const load = () => {
+    if (Date.now() - fetchedAt.current < STALE_MS) return;
+    fetchedAt.current = Date.now();
+    setFailed(false);
+    fetchMarkets()
+      .then(setMarkets)
+      .catch(() => {
+        fetchedAt.current = 0;
+        setFailed(true);
+      });
+  };
+
+  const close = () => {
+    setOpen(false);
+    setDraft(null);
+    setActive(0);
+  };
+
+  const pick = (symbol: string) => {
+    onSelect(symbol);
+    close();
+    input.current?.blur();
+  };
+
+  // «/» o Ctrl/Cmd+K llevan al buscador desde cualquier sitio.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      const slash = e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA';
+      if (slash || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="search">
+      <input
+        ref={input}
+        className="sym"
+        role="combobox"
+        aria-label="Símbolo"
+        aria-expanded={open}
+        aria-controls="search-results"
+        aria-activedescendant={open && results[active] ? `search-${results[active].symbol}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={draft ?? value}
+        onFocus={(e) => {
+          e.target.select();
+          setOpen(true);
+          load();
+        }}
+        onBlur={close}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            setOpen(true);
+            if (results.length > 0) setActive((i) => (i + step + results.length) % results.length);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            // sin resultados (o sin lista) se acepta lo escrito, como antes
+            const symbol = draft === '' ? undefined : (results[active]?.symbol ?? draft);
+            if (symbol) pick(symbol);
+          } else if (e.key === 'Escape') {
+            close();
+            input.current?.blur();
+          }
+        }}
+      />
+      {open && (
+        <ul id="search-results" className="search-results" role="listbox" aria-label="Resultados">
+          {results.map((m, i) => (
+            <li
+              key={m.symbol}
+              id={`search-${m.symbol}`}
+              role="option"
+              aria-selected={i === active}
+              // mousedown y no click: el blur del campo cerraría la lista antes
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pick(m.symbol);
+              }}
+              onMouseMove={() => setActive(i)}
+            >
+              <span>
+                <strong>{m.base}</strong>
+                <span className="muted">/{m.quote}</span>
+              </span>
+              <span className="muted name">{marketName(m.base)}</span>
+              <span className="num">{price.format(m.price)}</span>
+              <span className={`num ${m.changePct >= 0 ? 'pos' : 'neg'}`}>{pct.format(m.changePct)} %</span>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="muted empty">
+              {failed ? 'No se pudo cargar la lista. Escribe el símbolo y pulsa Intro.' : markets.length === 0 ? 'Cargando…' : 'Sin resultados'}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}

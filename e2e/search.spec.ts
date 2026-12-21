@@ -1,0 +1,22 @@
+import { test, expect } from './fixtures';
+
+test('busca por nombre y cambia de símbolo con el teclado', async ({ page, mock }) => {
+  await page.goto('/');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await expect(search).toBeFocused();
+  await search.fill('ethereum');
+  await expect(page.getByRole('option').first()).toContainText('ETH');
+  await search.press('Enter');
+  await expect(search).toHaveValue('ETHUSDT');
+  await expect.poll(() => mock.requests.some((u) => u.searchParams.get('symbol') === 'ETHUSDT')).toBe(true);
+});
+
+test('elige un resultado con el ratón', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.click();
+  await page.getByRole('option', { name: /SOL/ }).click();
+  await expect(search).toHaveValue('SOLUSDT');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+});

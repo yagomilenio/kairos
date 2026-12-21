@@ -77,20 +77,23 @@ interface DragState {
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
-const LINE = '#42a5f5';
+/** Tinta del tema claro: velas y línea principal en blanco y negro. */
+const INK = '#111111';
+const PAPER = '#ffffff';
+const LINE = INK;
 
 /** Crea la serie principal que corresponde al tipo de gráfico. */
 function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
   switch (type) {
     case 'bars':
-      return chart.addSeries(BarSeries, { upColor: UP, downColor: DOWN });
+      return chart.addSeries(BarSeries, { upColor: '#9a9a9a', downColor: INK });
     case 'line':
       return chart.addSeries(LineSeries, { color: LINE, lineWidth: 2 });
     case 'area':
       return chart.addSeries(AreaSeries, {
         lineColor: LINE,
-        topColor: 'rgba(66, 165, 245, 0.4)',
-        bottomColor: 'rgba(66, 165, 245, 0)',
+        topColor: 'rgba(17, 17, 17, 0.14)',
+        bottomColor: 'rgba(17, 17, 17, 0)',
       });
     case 'baseline':
       return chart.addSeries(BaselineSeries, {
@@ -104,11 +107,13 @@ function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
     case 'candles':
     case 'heikin':
       return chart.addSeries(CandlestickSeries, {
-        upColor: UP,
-        downColor: DOWN,
-        wickUpColor: UP,
-        wickDownColor: DOWN,
-        borderVisible: false,
+        upColor: PAPER,
+        downColor: INK,
+        wickUpColor: INK,
+        wickDownColor: INK,
+        borderVisible: true,
+        borderUpColor: INK,
+        borderDownColor: INK,
       });
   }
 }
@@ -249,7 +254,7 @@ export function Chart(props: Props) {
         break;
     }
     if (selected) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = PAPER;
       for (const q of P) {
         ctx.beginPath();
         ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
@@ -318,9 +323,10 @@ export function Chart(props: Props) {
     const chart = createChart(host, {
       autoSize: true,
       // Sin el logo: el aviso NOTICE y el enlace a tradingview.com van en el pie (App.tsx). No quitar uno sin el otro.
-      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: '#0f0f0f' }, textColor: '#8c8c8c' },
-      grid: { vertLines: { color: '#1f1f1f' }, horzLines: { color: '#1f1f1f' } },
-      timeScale: { timeVisible: true, rightOffset: 5 },
+      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: PAPER }, textColor: '#6b6b6b' },
+      grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } },
+      timeScale: { timeVisible: true, rightOffset: 5, borderColor: '#e6e6e6' },
+      rightPriceScale: { borderColor: '#e6e6e6' },
     });
     chartRef.current = chart;
 
@@ -520,7 +526,7 @@ export function Chart(props: Props) {
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
       fns.push((b) =>
         s.setData(
-          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#26a69a66' : '#ef535066' })),
+          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#11111122' : '#11111155' })),
         ),
       );
     }
