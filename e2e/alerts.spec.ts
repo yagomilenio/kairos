@@ -16,9 +16,14 @@ async function ready(page: Page, mock: { requests: URL[] }) {
   await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
-test('las alertas avisan de que solo funcionan con la pestaña abierta', async ({ page, mock }) => {
+test('la pantalla de próximamente en móvil se abre y se cierra', async ({ page, mock }) => {
   await ready(page, mock);
-  await expect(page.locator('.alerts-warn')).toContainText('pestaña abierta');
+  const soon = page.getByRole('dialog', { name: 'Próximamente en móvil' });
+  await expect(soon).toBeHidden();
+  await page.getByRole('button', { name: 'Avisos en el móvil' }).click();
+  await expect(soon).toBeVisible();
+  await soon.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(soon).toBeHidden();
 });
 
 test('crea una alerta, la persiste, sobrevive a una recarga y se borra', async ({ page, mock }) => {

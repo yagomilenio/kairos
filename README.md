@@ -71,13 +71,13 @@ Cómo funciona:
 
 ## Alertas de precio
 
-**Solo funcionan con la pestaña abierta.** No hay backend que vigile el precio: si cierras la pestaña o el navegador, las alertas no se evalúan y no avisan. La interfaz lo indica en el propio panel.
+**Solo funcionan con la pestaña abierta.** No hay backend que vigile el precio: si cierras la pestaña o el navegador, las alertas no se evalúan y no avisan.
 
 - Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
 - Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
 - Cada alerta se dispara una sola vez y queda marcada como disparada; su línea pasa a punteada gris.
 - La primera lectura de precio tras abrir la página, cambiar de símbolo o de intervalo no dispara nada: solo cuenta un cruce entre dos lecturas consecutivas. Llegar exactamente al nivel cuenta como cruce; partir exactamente del nivel, no.
-- El aviso nativo (`Notification`) pide permiso solo al crear una alerta, nunca al cargar la página. Si el permiso se deniega, o el navegador no lo admite, el aviso sale dentro de la página.
+- El aviso sale solo dentro de la página; no se usan las notificaciones del navegador. Las del móvil dependen de una app que aún no está disponible.
 - Persistencia en `localStorage` con clave `kairos:alerts:<SIMBOLO>`. No entran en la copia de seguridad de Drive.
 - Como el precio llega por WebSocket, un movimiento rápido entre dos mensajes puede saltarse un nivel sin ser leído; la comparación es entre lecturas, no entre máximos y mínimos de la vela.
 
