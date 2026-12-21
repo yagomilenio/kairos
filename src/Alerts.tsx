@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import type { AlertsApi } from './useAlerts';
 
+const PERM_TEXT: Record<AlertsApi['perm'], string> = {
+  default: 'Los avisos del navegador se pedirán al crear la primera alerta.',
+  granted: 'Avisos del navegador activados.',
+  denied: 'Avisos del navegador bloqueados: verás el aviso dentro de esta página.',
+  unsupported: 'Este navegador no admite avisos: verás el aviso dentro de esta página.',
+};
+
 export function AlertsPanel({ api }: { api: AlertsApi }) {
   const [text, setText] = useState('');
   const level = Number(text.replace(',', '.'));
@@ -52,10 +59,7 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
           </li>
         ))}
       </ul>
-      <p className="alerts-perm">
-        Para recibir notificaciones tendrás que descargar la app móvil (aún no disponible). Mientras tanto, el aviso
-        aparece solo dentro de esta página.
-      </p>
+      <p className="alerts-perm">{PERM_TEXT[api.perm]}</p>
     </section>
   );
 }
