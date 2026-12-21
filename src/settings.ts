@@ -12,6 +12,12 @@ export interface IndicatorToggles {
   rsi: boolean;
   macd: boolean;
   kdj: boolean;
+  atr: boolean;
+  stoch: boolean;
+  cci: boolean;
+  willr: boolean;
+  momentum: boolean;
+  adx: boolean;
 }
 
 export interface Settings {
@@ -33,7 +39,7 @@ export const MAX_EXTRA_PANES = 3;
 export const DEFAULT_SETTINGS: Settings = {
   symbol: 'BTCUSDT',
   interval: '1h',
-  indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false },
+  indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false, atr: false, stoch: false, cci: false, willr: false, momentum: false, adx: false },
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
   chartType: DEFAULT_CHART_TYPE,
   compareSymbol: null,
