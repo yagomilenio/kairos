@@ -50,7 +50,8 @@ test('una acción en el gráfico pide la clave, deja corregirla y carga', async 
   await key.press('Enter');
   await expect(key).toHaveCount(0);
   await expect(page.locator('.error')).toHaveCount(0);
-  await expect(page.locator('.status')).toHaveText('cada minuto');
+  // En acciones los datos se consultan periódicamente y no se muestra etiqueta de estado.
+  await expect(page.locator('.status')).toHaveCount(0);
 });
 
 test('sin clave sale el aviso inicial y se puede posponer', async ({ page }) => {

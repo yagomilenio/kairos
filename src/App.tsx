@@ -1,4 +1,5 @@
 import { Logo } from './Logo';
+import { ExportMenu } from './ExportMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
@@ -84,7 +85,6 @@ const STATUS_LABELS: Record<string, string> = {
   open: 'en vivo',
   reconnecting: 'reconectando',
   closed: 'sin conexión',
-  polling: 'cada minuto',
 };
 
 export function App() {
@@ -456,14 +456,7 @@ export function App() {
           ))}
           </div>
         </details>
-        <div className="group">
-          <button onClick={exportCsv} disabled={bars.length === 0}>
-            CSV
-          </button>
-          <button onClick={exportPng} disabled={bars.length === 0}>
-            PNG
-          </button>
-        </div>
+        <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
         {syncAvailable() && (
           <div className="group">
             <button onClick={doSync} disabled={sync.busy}>
@@ -478,7 +471,7 @@ export function App() {
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
-        {(!isStock || hasKey) && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
       {keyNotice && !hasKey && !isStock && (
         <StockKeyForm

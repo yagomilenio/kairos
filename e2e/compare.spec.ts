@@ -28,6 +28,7 @@ const removeCompare = (page: Page) =>
 const requestedSymbols = (mock: { requests: URL[] }) => mock.requests.map((u) => u.searchParams.get('symbol'));
 
 async function downloadPng(page: Page) {
+  await page.locator('summary', { hasText: 'Exportar' }).click();
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'PNG', exact: true }).click(),
