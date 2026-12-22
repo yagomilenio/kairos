@@ -122,7 +122,7 @@ async function openLimitedStock(page: Page, answer: (call: number) => object) {
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.fill('AAPL');
   await search.press('Enter');
-  await expect(page.locator('.status')).toHaveText('cada minuto');
+  await expect(page.locator('.status')).toHaveCount(0);
   await expect.poll(() => calls.n).toBe(1);
   return calls;
 }
