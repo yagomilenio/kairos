@@ -55,7 +55,7 @@ export function Intro() {
       <div className="intro-stage">
         <div className="brand intro-logo">
           <svg viewBox="7.5 6.5 19.5 19">
-            <g className="chart">
+            <g className="intro-chart">
               {CHART.map(([x, top, bottom, up, delay]) => (
                 <g key={x} className={up ? 'pop rise' : 'pop fall'} style={at(delay)}>
                   <path d={`M${x} ${top - 2}V${bottom + 2}`} strokeWidth="1.2" />
