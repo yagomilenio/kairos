@@ -1,6 +1,6 @@
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
@@ -49,7 +49,6 @@ import {
 } from './settings';
 import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
-import { rebaseToMain } from './compare';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -99,10 +98,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
-  const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
-  const [compareLive, setCompareLive] = useState<Candle[]>([]);
-  const [compareError, setCompareError] = useState<string | null>(null);
-
   const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
   const liveRef = useRef(live);
@@ -110,13 +105,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const loadingOlder = useRef(false);
-  const compareLiveRef = useRef(compareLive);
-  compareLiveRef.current = compareLive;
-  const loadingOlderCmp = useRef(false);
-  /** Vela de referencia del rebase: se fija una vez cargado el histórico y se reinicia al cambiar comparación o intervalo. */
-  const compareAnchor = useRef<number | undefined>(undefined);
-  const compareReady = useRef(false);
-
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
   const [hasKey, setHasKey] = useState(() => stockKey() !== '');
@@ -183,44 +171,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
     };
   }, [settings.symbol, settings.interval, keyVersion]);
 
-  /* ---------- símbolo comparado: histórico + stream propio ---------- */
-
-  useEffect(() => {
-    const sym = settings.compareSymbol;
-    setCompareLive([]);
-    setCompareError(null);
-    compareAnchor.current = undefined;
-    compareReady.current = false;
-    loadingOlderCmp.current = false;
-    if (!sym) return;
-    const ac = new AbortController();
-    fetchCandles(sym, settings.interval, 1000, ac.signal)
-      .then((rows) => {
-        compareReady.current = true;
-        setCompareLive((b) => mergeCandles(rows, b));
-      })
-      .catch((e: unknown) => {
-        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
-      });
-    const stream = openCandleStream(sym, settings.interval, {
-      onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
-      onStatus: () => {},
-    });
-    return () => {
-      ac.abort();
-      stream.close();
-    };
-  }, [settings.symbol, settings.compareSymbol, settings.interval, keyVersion]);
-
-  const compare = useMemo(() => {
-    if (!settings.compareSymbol) return undefined;
-    if (compareReady.current && compareAnchor.current === undefined) {
-      const have = new Set(bars.map((b) => b.time));
-      compareAnchor.current = compareLive.find((o) => have.has(o.time))?.time;
-    }
-    return rebaseToMain(bars, compareLive, compareAnchor.current);
-  }, [settings.compareSymbol, bars, compareLive]);
-
   const needOlder = useCallback(() => {
     const first = liveRef.current[0];
     if (loadingOlder.current || !first) return;
@@ -237,24 +187,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
       .finally(() => {
         loadingOlder.current = false;
       });
-
-    // la comparación pagina a la vez, para que la línea no se quede sin datos a la izquierda
-    const cmp = settingsRef.current.compareSymbol;
-    const firstCmp = compareLiveRef.current[0];
-    if (cmp && firstCmp && !loadingOlderCmp.current) {
-      loadingOlderCmp.current = true;
-      fetchOlderCandles(cmp, interval, firstCmp.time)
-        .then((rows) => {
-          const s = settingsRef.current;
-          if (rows.length > 0 && s.compareSymbol === cmp && s.interval === interval) {
-            setCompareLive((b) => mergeCandles(rows, b));
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          loadingOlderCmp.current = false;
-        });
-    }
   }, []);
 
   /* ---------- dibujos ---------- */
@@ -344,24 +276,9 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
     setSettings((v) => ({
       ...v,
       symbol: s,
-      compareSymbol: v.compareSymbol === s ? null : v.compareSymbol,
       interval: fitInterval(s, v.interval),
       extraIntervals: v.extraIntervals.map((iv) => fitInterval(s, iv)),
     }));
-    if (settings.compareSymbol === s) setCmpInput('');
-  };
-
-  /** null quita la comparación. No se compara un símbolo consigo mismo. */
-  const changeCompare = (raw: string | null) => {
-    if (raw === null || raw.trim() === '') {
-      setSettings((v) => ({ ...v, compareSymbol: null }));
-      setCmpInput('');
-      return;
-    }
-    const s = normalizeSymbol(raw);
-    if (!isValidSymbol(s) || s === settings.symbol) return;
-    setSettings((v) => ({ ...v, compareSymbol: s }));
-    setCmpInput(s);
   };
 
   const toggleIndicator = (k: keyof IndicatorToggles) =>
@@ -374,7 +291,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       const s = loadSettings(localStorage);
       setSettings(s);
-      setCmpInput(s.compareSymbol ?? '');
       setDrawings(loadDrawings(localStorage, s.symbol));
       setSelected(null);
       history.clear();
@@ -443,19 +359,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
             </option>
           ))}
         </select>
-        <div className="group">
-          <input
-            aria-label="Comparar con"
-            placeholder="Comparar con…"
-            value={cmpInput}
-            onChange={(e) => setCmpInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') changeCompare(cmpInput);
-            }}
-          />
-          <button onClick={() => changeCompare(cmpInput)}>Comparar</button>
-          {settings.compareSymbol && <button onClick={() => changeCompare(null)}>Quitar {settings.compareSymbol}</button>}
-        </div>
         <details className="menu">
           <summary>Indicadores</summary>
           <div className="menu-body">
@@ -524,8 +427,7 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
               ) : (
                 error && <div className="error">{error}</div>
               )}
-              {compareError && <div className="error">{compareError}</div>}
-              {(isStock || isStockSymbol(settings.compareSymbol ?? '')) && <LimitNotice />}
+              {isStock && <LimitNotice />}
               <Chart
                 bars={bars}
                 ivMs={ivMs}
@@ -540,7 +442,6 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
                 onEdit={onEdit}
                 onNeedOlder={needOlder}
                 captureRef={captureRef}
-                compare={compare}
               />
                 </div>
               </div>
