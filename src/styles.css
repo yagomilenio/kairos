@@ -109,6 +109,8 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .tools button, .watch > button, .bar > button, .menu summary, .watch h3, .screener th button { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
 .menu { position: relative; }
 .export-menu summary { color: var(--muted); }
+/* suele caer al borde derecho de la barra: se abre hacia dentro */
+.export-menu .menu-body { left: auto; right: 0; }
 .menu summary { cursor: pointer; list-style: none; }
 .menu-body { position: absolute; z-index: 30; top: calc(100% + 10px); left: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; background: var(--bg); border: 1px solid var(--text); white-space: nowrap; }
 .search { position: relative; }

@@ -47,6 +47,7 @@ import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
 import { QuoteSelect } from './QuoteSelect';
 import { errMsg } from './errMsg';
+import { useBackClose } from './native-back';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -110,6 +111,8 @@ export function App() {
     setKeyVersion((v) => v + 1);
   };
   const [showSettings, setShowSettings] = useState(false);
+  useBackClose(showScreener, () => setShowScreener(false));
+  useBackClose(showSettings, () => setShowSettings(false));
   const bars = visibleBars(replay, live);
 
   useEffect(() => {
@@ -248,11 +251,14 @@ export function App() {
   const inWatch = settings.watchlist.includes(settings.symbol);
 
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
-  const exportCsv = () => downloadCsv(bars, exportFileName(settings.symbol, settings.interval, 'csv'));
+  const exportFailed = (e: unknown) => window.alert(`No se pudo exportar: ${errMsg(e)}`);
+  const exportCsv = () => {
+    downloadCsv(bars, exportFileName(settings.symbol, settings.interval, 'csv')).catch(exportFailed);
+  };
   const exportPng = () => {
     const canvas = captureRef.current?.();
     if (!canvas) return;
-    void downloadCanvasPng(canvas, exportFileName(settings.symbol, settings.interval, 'png'));
+    downloadCanvasPng(canvas, exportFileName(settings.symbol, settings.interval, 'png')).catch(exportFailed);
   };
 
   return (
