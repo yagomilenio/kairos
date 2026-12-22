@@ -1,4 +1,5 @@
 import { Logo } from './Logo';
+import { ExportMenu } from './ExportMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
@@ -46,9 +47,8 @@ import {
   type IndicatorToggles,
   type Settings,
 } from './settings';
-import { Screener } from './Screener';
+import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
-import { Stocks } from './Stocks';
 import { rebaseToMain } from './compare';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
@@ -86,7 +86,6 @@ const STATUS_LABELS: Record<string, string> = {
   open: 'en vivo',
   reconnecting: 'reconectando',
   closed: 'sin conexión',
-  polling: 'cada minuto',
 };
 
 export function App() {
@@ -100,7 +99,6 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
-  const [showStocks, setShowStocks] = useState(false);
   const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
   const [compareLive, setCompareLive] = useState<Candle[]>([]);
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -465,14 +463,7 @@ export function App() {
           ))}
           </div>
         </details>
-        <div className="group">
-          <button onClick={exportCsv} disabled={bars.length === 0}>
-            CSV
-          </button>
-          <button onClick={exportPng} disabled={bars.length === 0}>
-            PNG
-          </button>
-        </div>
+        <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
         {syncAvailable() && (
           <div className="group">
             <button onClick={doSync} disabled={sync.busy}>
@@ -481,13 +472,10 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
-        <button className={showStocks ? 'on' : ''} onClick={() => setShowStocks((v) => !v)}>
-          Acciones
-        </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
-        {(!isStock || hasKey) && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
       {keyNotice && !hasKey && !isStock && (
         <StockKeyForm
@@ -595,9 +583,8 @@ export function App() {
         </aside>
       </div>
 
-      {showStocks && <Stocks onClose={() => setShowStocks(false)} />}
       {showScreener && (
-        <Screener
+        <ScreenerView
           symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
           interval={settings.interval}
           current={settings.symbol}
