@@ -27,7 +27,28 @@ export function fetchCandles(symbol: string, interval: Interval, limit = 1000, s
     : fetchKlines(symbol, interval, limit, undefined, signal);
 }
 
+/** Espera antes de volver a pedir un tramo que falló. */
+export const OLDER_RETRY_MS = 60_000;
+
+const olderCache = new Map<string, Promise<Candle[]>>();
+
+/**
+ * Cada tramo antiguo se pide una sola vez, aunque la gráfica lo reclame en cada movimiento
+ * (también si vino vacío: no hay más histórico). Un fallo se recuerda durante OLDER_RETRY_MS.
+ */
 export function fetchOlderCandles(symbol: string, interval: Interval, firstTime: number): Promise<Candle[]> {
+  // Con otra clave de acciones se vuelve a intentar.
+  const id = JSON.stringify([symbol, interval, firstTime, isStockSymbol(symbol) ? stockKey() : '']);
+  let rows = olderCache.get(id);
+  if (!rows) {
+    rows = requestOlder(symbol, interval, firstTime);
+    olderCache.set(id, rows);
+    rows.catch(() => setTimeout(() => olderCache.delete(id), OLDER_RETRY_MS));
+  }
+  return rows;
+}
+
+function requestOlder(symbol: string, interval: Interval, firstTime: number): Promise<Candle[]> {
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
