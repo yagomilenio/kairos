@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchMarkets, marketName, searchMarkets, type Market } from './search';
+import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } from './search';
 import { findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
@@ -49,9 +49,9 @@ export function SymbolSearch({ value, onSelect }: Props) {
       const found = remote.query === query ? remote.hits : [];
       // lo que devuelve el buscador sustituye a la entrada genérica «Buscar como acción»
       const known = local.filter((s) => !found.some((f) => f.symbol === s.symbol));
-      return mergeResults(searchMarkets(markets, query, query ? 8 : 5), [...known, ...found.slice(0, 5)], query);
+      return mergeResults(searchMarkets(markets, query, query ? 8 : 5, splitSymbol(value)?.quote), [...known, ...found.slice(0, 5)], query);
     },
-    [markets, query, remote],
+    [markets, query, remote, value],
   );
 
   const load = () => {

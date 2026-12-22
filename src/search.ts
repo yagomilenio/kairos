@@ -10,7 +10,7 @@ export interface Market {
 }
 
 /** Monedas de cotización reconocidas, en orden de preferencia al desempatar. */
-const QUOTES = ['USDT', 'USDC', 'EUR', 'BTC', 'FDUSD', 'ETH', 'BNB', 'TRY', 'BRL', 'JPY'] as const;
+export const QUOTES = ['USDT', 'USDC', 'EUR', 'BTC', 'FDUSD', 'ETH', 'BNB', 'TRY', 'BRL', 'JPY'] as const;
 
 /** Nombres habituales, para poder buscar «bitcoin» en lugar de «BTC». */
 const NAMES: Record<string, string> = {
@@ -47,19 +47,24 @@ interface MiniTicker {
   quoteVolume: string;
 }
 
+/** Separa un par en base y cotización; null si la cotización no se reconoce (p. ej. una acción). */
+export function splitSymbol(symbol: string): { base: string; quote: string } | null {
+  const quote = QUOTES.find((q) => symbol.length > q.length && symbol.endsWith(q));
+  return quote ? { base: symbol.slice(0, -quote.length), quote } : null;
+}
+
 /** Descarta pares sin volumen (retirados) o con cotización no reconocida. */
 export function parseMarkets(rows: readonly MiniTicker[]): Market[] {
   const out: Market[] = [];
   for (const r of rows) {
-    const quote = QUOTES.find((q) => r.symbol.length > q.length && r.symbol.endsWith(q));
+    const pair = splitSymbol(r.symbol);
     const quoteVolume = Number(r.quoteVolume);
-    if (!quote || !(quoteVolume > 0)) continue;
+    if (!pair || !(quoteVolume > 0)) continue;
     const price = Number(r.lastPrice);
     const open = Number(r.openPrice);
     out.push({
       symbol: r.symbol,
-      base: r.symbol.slice(0, -quote.length),
-      quote,
+      ...pair,
       price,
       changePct: open > 0 ? ((price - open) / open) * 100 : 0,
       quoteVolume,
@@ -91,15 +96,16 @@ const quoteRank = (quote: string) => (QUOTES as readonly string[]).indexOf(quote
 /**
  * Ordena por calidad de coincidencia, después por cotización preferida y por volumen.
  * El volumen solo se compara dentro de una misma cotización: las unidades difieren.
- * Sin texto devuelve los pares USDT con más volumen.
+ * Sin texto devuelve los pares con más volumen en la cotización `preferred`, que además va primero.
  */
-export function searchMarkets(markets: readonly Market[], query: string, limit = 8): Market[] {
+export function searchMarkets(markets: readonly Market[], query: string, limit = 8, preferred = 'USDT'): Market[] {
+  const rank = (quote: string) => (quote === preferred ? -1 : quoteRank(quote));
   const q = query.toUpperCase().replace(/[\s/\-_]/g, '');
   const hits: { m: Market; s: number }[] = [];
   for (const m of markets) {
-    const s = q === '' ? (m.quote === 'USDT' ? 0 : null) : score(m, q);
+    const s = q === '' ? (m.quote === preferred ? 0 : null) : score(m, q);
     if (s !== null) hits.push({ m, s });
   }
-  hits.sort((a, b) => a.s - b.s || quoteRank(a.m.quote) - quoteRank(b.m.quote) || b.m.quoteVolume - a.m.quoteVolume);
+  hits.sort((a, b) => a.s - b.s || rank(a.m.quote) - rank(b.m.quote) || b.m.quoteVolume - a.m.quoteVolume);
   return hits.slice(0, limit).map((h) => h.m);
 }

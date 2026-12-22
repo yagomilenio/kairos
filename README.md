@@ -49,7 +49,7 @@ npm run e2e      # tests de navegador (Playwright)
 
 ## Sincronización con Google Drive (opcional)
 
-Sin configurar nada, la app funciona igual y el botón "Sincronizar Drive" no aparece. Para activarlo:
+Sin configurar nada, la app funciona igual: en «Ajustes», el apartado «Cuenta de Google» indica que falta `VITE_GOOGLE_CLIENT_ID` y no ofrece el acceso. Para activarlo:
 
 1. En Google Cloud, crea un ID de cliente OAuth de tipo "Aplicación web" y habilita la API de Google Drive.
 2. Añade en "Orígenes de JavaScript autorizados" cada origen desde el que se sirva la app (por ejemplo `http://localhost:5173` y tu dominio de despliegue).
