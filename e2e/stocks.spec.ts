@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 test('el analizador de acciones pide la clave y muestra la tabla', async ({ page }) => {
@@ -59,4 +60,56 @@ test('sin clave sale el aviso inicial y se puede posponer', async ({ page }) => 
   await expect(notice).toContainText('API keys');
   await notice.getByRole('button', { name: 'Ahora no' }).click();
   await expect(notice).toHaveCount(0);
+});
+
+const series = {
+  values: [3, 2, 1].map((d) => ({ datetime: `2025-12-0${d}`, open: '100', high: '110', low: '90', close: '105', volume: '1000' })),
+};
+
+async function openLimitedStock(page: Page, answer: (call: number) => object) {
+  const calls = { n: 0 };
+  await page.route('https://api.twelvedata.com/time_series*', (route) => {
+    // La paginación del histórico (end_date) no cuenta: aquí se miden las consultas de velas recientes.
+    const older = new URL(route.request().url()).searchParams.has('end_date');
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: older ? series : answer(++calls.n) });
+  });
+  await page.clock.install({ time: new Date('2026-12-22T10:00:00Z') });
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('AAPL');
+  await search.press('Enter');
+  await expect(page.locator('.status')).toHaveText('cada minuto');
+  await expect.poll(() => calls.n).toBe(1);
+  return calls;
+}
+
+test('el límite por minuto muestra la cuenta atrás y reintenta solo', async ({ page }) => {
+  const calls = await openLimitedStock(page, (n) =>
+    n === 2 ? { status: 'error', code: 429, message: 'You have run out of API credits for the current minute.' } : series,
+  );
+  await page.clock.runFor(60_000);
+  const notice = page.locator('.limit');
+  await expect(notice).toHaveText(/^Demasiadas consultas seguidas\. Reintentando en \d+ s$/);
+  await expect(notice.locator('svg')).toBeVisible();
+  const before = await notice.textContent();
+  await page.clock.runFor(5000);
+  await expect(notice).not.toHaveText(before ?? '');
+  expect(calls.n).toBe(2);
+  await page.clock.runFor(60_000);
+  await expect(notice).toHaveCount(0);
+  expect(calls.n).toBe(3);
+});
+
+test('el límite diario avisa y no reintenta', async ({ page }) => {
+  const calls = await openLimitedStock(page, (n) =>
+    n === 1 ? series : { status: 'error', code: 429, message: 'You have run out of API credits for the day.' },
+  );
+  await page.clock.runFor(60_000);
+  await expect(page.locator('.limit')).toHaveText('Has alcanzado el límite de hoy. Vuelve a intentarlo mañana');
+  await page.clock.runFor(300_000);
+  await expect(page.locator('.status')).toHaveText('sin conexión');
+  await expect(page.locator('.error')).toHaveCount(1);
+  expect(calls.n).toBe(2);
 });
