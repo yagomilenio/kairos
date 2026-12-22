@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { DEFAULT_SETTINGS } from '../src/settings';
 import { expect, test } from './fixtures';
 
-const overlay = (page: Page) => page.locator('.chart > div > canvas');
+const overlay = (page: Page) => page.locator('.chart .pane:first-child .pane-plot > div > canvas');
 
 async function ready(page: Page, mock: { requests: URL[] }) {
   await page.goto('/');

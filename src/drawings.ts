@@ -1,4 +1,4 @@
-export type DrawingKind = 'trend' | 'ray' | 'hline' | 'vline' | 'rect' | 'fib' | 'text';
+export type DrawingKind = 'trend' | 'ray' | 'hline' | 'vline' | 'rect' | 'fib' | 'text' | 'extended' | 'arrow' | 'measure';
 
 /** Punto anclado a tiempo (ms del open de una barra, o cualquier instante) y precio. */
 export interface Anchor {
@@ -28,6 +28,9 @@ export const POINTS_NEEDED: Record<DrawingKind, number> = {
   rect: 2,
   fib: 2,
   text: 1,
+  extended: 2,
+  arrow: 2,
+  measure: 2,
 };
 
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
@@ -94,6 +97,14 @@ export function distToSegment(p: Pt, a: Pt, b: Pt, ray = false): number {
 }
 
 /** Precio de cada nivel de Fibonacci entre dos anclas (0 en la primera, 1 en la segunda). */
+/** Variación de `a` a `b`: diferencia de precio y porcentaje sobre `a`. */
+export function measureLabel(a: Anchor, b: Anchor): string {
+  const diff = b.p - a.p;
+  const sign = diff > 0 ? '+' : '';
+  const pct = a.p === 0 ? '' : ` (${sign}${((diff / a.p) * 100).toFixed(2)}%)`;
+  return `${sign}${diff.toFixed(2)}${pct}`;
+}
+
 export function fibPrices(a: Anchor, b: Anchor): { level: number; price: number }[] {
   return FIB_LEVELS.map((level) => ({ level, price: a.p + (b.p - a.p) * level }));
 }

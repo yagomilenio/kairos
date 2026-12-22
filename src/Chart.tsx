@@ -17,7 +17,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, type ChartType } from './chartTypes';
-import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
+import { adx, atr, bollinger, cci, ema, kdj, macd, momentum, rsi, sma, stochastic, williamsR, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
 import type { ComparePoint } from './compare';
@@ -25,6 +25,7 @@ import {
   fibPrices,
   indexToTime,
   newDrawing,
+  measureLabel,
   POINTS_NEEDED,
   timeToIndex,
   type Anchor,
@@ -46,6 +47,8 @@ interface Props {
   alerts?: PriceAlert[];
   selectedId: string | null;
   tool: Tool;
+  /** Los dibujos se ven, pero no se pueden arrastrar. */
+  readOnly?: boolean;
   onCreate: (d: Drawing) => void;
   onSelect: (id: string | null) => void;
   /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
@@ -199,6 +202,42 @@ export function Chart(props: Props) {
         ctx.lineTo(P[1].x, P[1].y);
         ctx.stroke();
         break;
+      case 'arrow': {
+        const ang = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x);
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[1].x, P[1].y);
+        for (const side of [-1, 1]) {
+          ctx.moveTo(P[1].x, P[1].y);
+          ctx.lineTo(P[1].x - 10 * Math.cos(ang + side * 0.45), P[1].y - 10 * Math.sin(ang + side * 0.45));
+        }
+        ctx.stroke();
+        break;
+      }
+      case 'extended': {
+        const dx = P[1].x - P[0].x;
+        const dy = P[1].y - P[0].y;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) break;
+        // debe cubrir el lienzo aunque los anclajes queden fuera de la vista
+        const k = (w + h + Math.abs(P[0].x) + Math.abs(P[0].y)) / len;
+        ctx.moveTo(P[0].x - dx * k, P[0].y - dy * k);
+        ctx.lineTo(P[0].x + dx * k, P[0].y + dy * k);
+        ctx.stroke();
+        break;
+      }
+      case 'measure': {
+        const x = Math.min(P[0].x, P[1].x);
+        const y = Math.min(P[0].y, P[1].y);
+        ctx.globalAlpha = 0.12;
+        ctx.fillRect(x, y, Math.abs(P[1].x - P[0].x), Math.abs(P[1].y - P[0].y));
+        ctx.globalAlpha = 1;
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[1].x, P[1].y);
+        ctx.stroke();
+        ctx.font = '11px sans-serif';
+        ctx.fillText(measureLabel(d.points[0], d.points[1]), x + 4, y - 4);
+        break;
+      }
       case 'ray': {
         const dx = P[1].x - P[0].x;
         const dy = P[1].y - P[0].y;
@@ -438,7 +477,7 @@ export function Chart(props: Props) {
 
     const onDown = (e: PointerEvent) => {
       const p = propsRef.current;
-      if (e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
+      if (p.readOnly || e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
       const pt = local(e);
       if (!inPlot(pt)) return;
 
@@ -561,6 +600,40 @@ export function Chart(props: Props) {
         k.setData(lineData(t, r.k));
         d.setData(lineData(t, r.d));
         j.setData(lineData(t, r.j));
+      });
+    }
+
+    const single = (on: boolean, color: string, calc: (b: Candle[]) => Series) => {
+      if (!on) return;
+      const s = addLine(color, pane++, 2);
+      fns.push((b) => s.setData(lineData(b.map((x) => x.time), calc(b))));
+    };
+    single(ind.atr, '#8d6e63', (b) => atr(b, 14));
+    single(ind.cci, '#26c6da', (b) => cci(b, 20));
+    single(ind.willr, '#ec407a', (b) => williamsR(b, 14));
+    single(ind.momentum, '#9ccc65', (b) => momentum(b.map((x) => x.close), 10));
+    if (ind.stoch) {
+      const p = pane++;
+      const k = addLine('#42a5f5', p);
+      const d = addLine('#f5a623', p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = stochastic(b, 14, 3, 3);
+        k.setData(lineData(t, r.k));
+        d.setData(lineData(t, r.d));
+      });
+    }
+    if (ind.adx) {
+      const p = pane++;
+      const a = addLine('#f5a623', p, 2);
+      const up = addLine('#26a69a', p);
+      const down = addLine('#ef5350', p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = adx(b, 14);
+        a.setData(lineData(t, r.adx));
+        up.setData(lineData(t, r.plusDi));
+        down.setData(lineData(t, r.minusDi));
       });
     }
 
