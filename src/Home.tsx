@@ -6,6 +6,7 @@ import { getToken, isSignedIn, preloadGis, signIn, syncAvailable } from './googl
 import { Intro, useScrollEffects } from './Intro';
 import { Journey } from './Journey';
 import { Logo } from './Logo';
+import { errMsg } from './errMsg';
 
 export const CHARTS_HASH = '#/graficas';
 
@@ -34,7 +35,7 @@ export function Home() {
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       setSync({ busy: false, msg: 'Sincronizado' });
     } catch (e) {
-      setSync({ busy: false, msg: e instanceof Error ? e.message : String(e) });
+      setSync({ busy: false, msg: errMsg(e) });
     }
   };
 

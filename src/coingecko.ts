@@ -1,4 +1,5 @@
 import type { KV } from './drawings';
+import { errMsg } from './errMsg';
 
 export const COINGECKO_REST = 'https://api.coingecko.com/api/v3';
 /** Los datos de capitalización cambian despacio y el plan gratuito limita las peticiones. */
@@ -158,7 +159,7 @@ export async function getMarkets(
       const picked = pickBySymbol(await fetcher(chunk, signal));
       for (const b of chunk) cache[b] = { at: now, coin: picked[b.toLowerCase()] ?? null };
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errMsg(e);
       if (signal?.aborted) break;
     }
   }

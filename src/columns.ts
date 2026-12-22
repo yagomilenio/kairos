@@ -1,5 +1,5 @@
 import type { CoinMarket } from './coingecko';
-import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, type Series } from './indicators';
+import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, lastOf } from './indicators';
 import {
   avgVolume,
   beta,
@@ -84,7 +84,6 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 const finite = (v: number | null | undefined): number | null => (v !== null && v !== undefined && Number.isFinite(v) ? v : null);
-const lastOf = (s: Series): number | null => finite(s.length > 0 ? s[s.length - 1] : null);
 const closed = (ctx: RowContext): Candle[] => ctx.candles ?? [];
 
 /** Precio vivo si hay ticker; si no, el cierre de la última vela diaria. */

@@ -46,6 +46,7 @@ import {
 import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
 import { QuoteSelect } from './QuoteSelect';
+import { errMsg } from './errMsg';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -231,7 +232,7 @@ export function App() {
         setSync({ busy: false, msg: 'La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.' });
         return;
       }
-      setSync({ busy: false, msg: e instanceof Error ? e.message : String(e) });
+      setSync({ busy: false, msg: errMsg(e) });
     }
   };
 

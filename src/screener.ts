@@ -1,5 +1,5 @@
 import { candleCloseTime, type Interval } from './binance';
-import { bollinger, ema, macd, rsi, type Candle, type Series } from './indicators';
+import { bollinger, ema, macd, rsi, type Candle, lastOf } from './indicators';
 
 /**
  * Lógica pura del screener de la watchlist (sin red, sin React).
@@ -40,11 +40,6 @@ export interface ScreenerMetrics {
   percentB: number | null;
   rating: RatingResult | null;
 }
-
-const lastOf = (s: Series): number | null => {
-  const v = s.length > 0 ? s[s.length - 1] : null;
-  return v !== null && Number.isFinite(v) ? v : null;
-};
 
 /**
  * %B de Bollinger: (precio - inferior) / (superior - inferior).
@@ -144,7 +139,7 @@ export function dropOpenCandle(candles: Candle[], interval: Interval, now: numbe
   return candles;
 }
 
-/* ---------- filas y ordenación ---------- */
+/* ---------- filas ---------- */
 
 export type RowResult =
   | { status: 'loading' }
@@ -152,47 +147,6 @@ export type RowResult =
   | { status: 'ok'; metrics: ScreenerMetrics };
 
 export type ScreenerRow = { symbol: string } & RowResult;
-
-export type SortKey = 'symbol' | 'price' | 'rsi' | 'macdHist' | 'trend' | 'rvol' | 'percentB' | 'rating';
-export type SortDir = 'asc' | 'desc';
-
-const TREND_ORDER: Record<Trend, number> = { up: 1, flat: 0, down: -1 };
-
-export function sortValue(row: ScreenerRow, key: SortKey): number | string | null {
-  if (key === 'symbol') return row.symbol;
-  if (row.status !== 'ok') return null;
-  const m = row.metrics;
-  switch (key) {
-    case 'price':
-      return m.price;
-    case 'rsi':
-      return m.rsi;
-    case 'macdHist':
-      return m.macdHist;
-    case 'trend':
-      return m.trend === null ? null : TREND_ORDER[m.trend];
-    case 'rvol':
-      return m.rvol;
-    case 'percentB':
-      return m.percentB;
-    case 'rating':
-      return m.rating === null ? null : m.rating.score;
-  }
-}
-
-/** Ordena sin mutar. Los valores ausentes (null, cargando, error) van siempre al final. */
-export function sortRows(rows: readonly ScreenerRow[], key: SortKey, dir: SortDir): ScreenerRow[] {
-  const sign = dir === 'asc' ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const va = sortValue(a, key);
-    const vb = sortValue(b, key);
-    if (va === null && vb === null) return 0;
-    if (va === null) return 1;
-    if (vb === null) return -1;
-    if (typeof va === 'string' && typeof vb === 'string') return sign * va.localeCompare(vb);
-    return sign * ((va as number) - (vb as number));
-  });
-}
 
 /* ---------- concurrencia ---------- */
 

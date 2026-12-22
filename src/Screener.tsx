@@ -22,6 +22,7 @@ import type { Candle } from './indicators';
 import { analyze, dropOpenCandle, mapPool, SCREENER_CONCURRENCY, SCREENER_LIMIT, type ScreenerMetrics } from './screener';
 import type { Ticker24h } from './ticker';
 import { fetchTickers } from './ticker';
+import { errMsg } from './errMsg';
 
 type RowData =
   | { status: 'loading' }
@@ -33,7 +34,6 @@ type SortState = { key: string; dir: 'asc' | 'desc' };
 const NON_NUMERIC = new Set(['trend', 'rating']);
 const isNum = (c: ColumnDef) => !NON_NUMERIC.has(c.format);
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Props {
   symbols: string[];
