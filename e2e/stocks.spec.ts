@@ -131,21 +131,20 @@ async function openLimitedStock(page: Page, answer: (call: number) => object) {
   return calls;
 }
 
-test('el límite por minuto muestra la cuenta atrás y reintenta solo', async ({ page }) => {
+test('el límite por minuto solo pone la rueda en la gráfica sin velas, avisa si tarda y reintenta', async ({ page }) => {
   const calls = await openLimitedStock(page, (n) =>
     n === 2 ? { status: 'error', code: 429, message: 'You have run out of API credits for the current minute.' } : series,
   );
+  await page.getByRole('button', { name: '+ Gráfica' }).click();
+  const loader = page.locator('.loader');
+  await expect.poll(() => calls.n).toBe(2);
+  await expect(loader).toHaveCount(1);
+  await expect(page.locator('.pane').nth(1).locator('.spinner')).toBeVisible();
+  await expect(page.getByText('Demasiadas consultas')).toHaveCount(0);
+  await page.clock.runFor(16_000);
+  await expect(loader).toHaveText('Ten paciencia, está tardando más de lo normal.');
   await page.clock.runFor(60_000);
-  const notice = page.locator('.limit');
-  await expect(notice).toHaveText(/^Demasiadas consultas seguidas\. Reintentando en \d+ s$/);
-  await expect(notice.locator('svg')).toBeVisible();
-  const before = await notice.textContent();
-  await page.clock.runFor(5000);
-  await expect(notice).not.toHaveText(before ?? '');
-  expect(calls.n).toBe(2);
-  await page.clock.runFor(60_000);
-  await expect(notice).toHaveCount(0);
-  expect(calls.n).toBe(3);
+  await expect(loader).toHaveCount(0);
 });
 
 test('el límite diario avisa y no reintenta', async ({ page }) => {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart } from './Chart';
+import { ChartLoader } from './ChartLoader';
 import type { ChartType } from './chartTypes';
 import { backfillLimit, INTERVAL_MS, mergeCandles, minIntervalMs, type Interval } from './binance';
 import { fetchCandles, fetchOlderCandles, openCandleStream, intervalsFor } from './market';
+import { isStockSymbol } from './stockSymbol';
 import { RateLimitError } from './rateLimit';
 import type { Drawing } from './drawings';
 import type { Candle } from './indicators';
@@ -79,6 +81,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
       </div>
       <div className="pane-plot">
         {error && <div className="error">{error}</div>}
+        {!error && <ChartLoader empty={bars.length === 0} isStock={isStockSymbol(symbol)} />}
         <Chart
           bars={bars}
           ivMs={INTERVAL_MS[interval]}
