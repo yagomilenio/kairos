@@ -8,6 +8,9 @@ test('el editor busca, reordena, persiste y restaura las columnas', async ({ pag
   await expect(headers.nth(1)).toHaveText('Precio');
   const picker = page.locator('.col-picker summary');
   await picker.click();
+  const menu = (await page.locator('.col-menu').boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.getByRole('button', { name: 'Bajar Precio' }).click();
   await expect(headers.nth(1)).toHaveText('RSI 14');
   await page.getByLabel('Buscar columna').fill('adx');

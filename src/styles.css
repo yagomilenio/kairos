@@ -130,3 +130,5 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 
 .col-order { display: flex; align-items: center; gap: 4px; }
 .col-order span { flex: 1; }
+.screener .col-menu { width: 220px; }
+.screener .col-menu > input, .screener .col-menu > button { display: block; box-sizing: border-box; width: 100%; margin-bottom: 8px; }
