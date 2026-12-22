@@ -1,25 +1,19 @@
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
-import {
-  backfillLimit,
-  INTERVAL_MS,
-  minIntervalMs,
-  mergeCandles,
-} from './binance';
+import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
-import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey, fitInterval, intervalsFor } from './market';
+import { stockKey, fitInterval, intervalsFor } from './market';
 import { SettingsPanel } from './SettingsPanel';
 import { StockKeyForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
-import { RateLimitError } from './rateLimit';
+import { useCandles } from './useCandles';
 import { isStockSymbol } from './stockSymbol';
-import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
@@ -92,27 +86,23 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
-  const [live, setLive] = useState<Candle[]>([]);
   const [replay, setReplay] = useState<ReplayState>(idleReplay);
-  const [status, setStatus] = useState('connecting');
-  const [error, setError] = useState<string | null>(null);
   const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(localStorage, settings.symbol));
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
+  /** Cambia al guardar una clave para volver a pedir las velas. */
+  const [keyVersion, setKeyVersion] = useState(0);
+  const { bars: live, error, status, needOlder } = useCandles(settings.symbol, settings.interval, keyVersion, {
+    onReset: () => setReplay(exitReplay()),
+    onCandle: (c) => setReplay((r) => pushLive(r, c)),
+  });
   const alertsApi = useAlerts(settings.symbol, live);
   const history = useRef(new History()).current;
-  const liveRef = useRef(live);
-  liveRef.current = live;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const loadingOlder = useRef(false);
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
   const [hasKey, setHasKey] = useState(() => stockKey() !== '');
-  /** Cambia al guardar una clave para volver a pedir las velas. */
-  const [keyVersion, setKeyVersion] = useState(0);
   const onKeySaved = () => {
     setHasKey(true);
     setShowSettings(false);
@@ -127,68 +117,6 @@ export function App() {
 
   useEffect(() => {
     preloadGis();
-  }, []);
-
-  /* ---------- carga de datos y stream ---------- */
-
-  useEffect(() => {
-    const ac = new AbortController();
-    setLive([]);
-    setReplay(exitReplay());
-    setError(null);
-    fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
-      .then((rows) => setLive((b) => mergeCandles(rows, b)))
-      .catch((e: unknown) => {
-        // El límite de consultas tiene su propio aviso (LimitNotice).
-        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setError(e instanceof Error ? e.message : String(e));
-      });
-    const stream = openCandleStream(settings.symbol, settings.interval, {
-      onEvent: (e) => {
-        setLive((b) => mergeCandles(b, [e.candle]));
-        setReplay((r) => pushLive(r, e.candle));
-      },
-      onStatus: (st) => {
-        setStatus(st);
-        // En acciones «polling» llega tras cada consulta correcta: el error anterior ya no vale.
-        if (st === 'polling') setError(null);
-      },
-      onReconnect: () => {
-        // El stream solo trae la vela en curso: se piden por REST las del corte.
-        const last = liveRef.current[liveRef.current.length - 1];
-        const limit = backfillLimit(last?.time, Date.now(), minIntervalMs(settings.interval));
-        fetchCandles(settings.symbol, settings.interval, limit, ac.signal)
-          .then((rows) => {
-            if (ac.signal.aborted) return;
-            setLive((b) => mergeCandles(b, rows));
-            setReplay((r) => rows.reduce(pushLive, r));
-          })
-          .catch(() => {
-            /* sin red otra vez: el siguiente corte volverá a intentarlo */
-          });
-      },
-    });
-    return () => {
-      ac.abort();
-      stream.close();
-    };
-  }, [settings.symbol, settings.interval, keyVersion]);
-
-  const needOlder = useCallback(() => {
-    const first = liveRef.current[0];
-    if (loadingOlder.current || !first) return;
-    const { symbol, interval } = settingsRef.current;
-    loadingOlder.current = true;
-    fetchOlderCandles(symbol, interval, first.time)
-      .then((rows) => {
-        const s = settingsRef.current;
-        if (rows.length > 0 && s.symbol === symbol && s.interval === interval) {
-          setLive((b) => mergeCandles(rows, b));
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        loadingOlder.current = false;
-      });
   }, []);
 
   /* ---------- dibujos ---------- */

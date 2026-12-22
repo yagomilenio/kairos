@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StreamOptions } from './binance';
+import { openCandleFeed } from './candleFeed';
+import { fetchCandles, fetchOlderCandles } from './market';
+import { RateLimitError } from './rateLimit';
+
+let stream: StreamOptions;
+const close = vi.fn();
+
+vi.mock('./market', () => ({
+  fetchCandles: vi.fn(),
+  fetchOlderCandles: vi.fn(),
+  openCandleStream: vi.fn((_s: string, _i: string, opts: StreamOptions) => {
+    stream = opts;
+    return { close };
+  }),
+}));
+
+const candle = (time: number) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 1 });
+const handlers = () => ({ onHistory: vi.fn(), onUpdate: vi.fn(), onError: vi.fn(), onStatus: vi.fn() });
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe('openCandleFeed', () => {
+  beforeEach(() => {
+    vi.mocked(fetchCandles).mockReset().mockResolvedValue([candle(60)]);
+    vi.mocked(fetchOlderCandles).mockReset().mockResolvedValue([candle(0)]);
+    close.mockClear();
+  });
+
+  it('tras un corte pide las velas perdidas y las entrega como nuevas', async () => {
+    const h = handlers();
+    openCandleFeed('BTCUSDT', '1m', h);
+    await flush();
+    vi.mocked(fetchCandles).mockResolvedValue([candle(120)]);
+    stream.onReconnect?.();
+    await flush();
+    expect(fetchCandles).toHaveBeenCalledTimes(2);
+    expect(h.onUpdate).toHaveBeenCalledWith([candle(120)]);
+  });
+
+  it('cerrado (otro símbolo o clave) ignora las respuestas pendientes', async () => {
+    const h = handlers();
+    const feed = openCandleFeed('BTCUSDT', '1m', h);
+    feed.loadOlder(60);
+    stream.onReconnect?.();
+    feed.close();
+    await flush();
+    expect(close).toHaveBeenCalled();
+    expect(h.onHistory).not.toHaveBeenCalled();
+    expect(h.onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('muestra el error inicial y lo borra cuando el sondeo vuelve a funcionar', async () => {
+    vi.mocked(fetchCandles).mockRejectedValue(new Error('fallo'));
+    const h = handlers();
+    openCandleFeed('AAPL', '1d', h);
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith('fallo');
+    stream.onStatus?.('polling' as never);
+    expect(h.onError).toHaveBeenLastCalledWith(null);
+  });
+
+  it('no muestra el límite de consultas como error', async () => {
+    vi.mocked(fetchCandles).mockRejectedValue(Object.create(RateLimitError.prototype));
+    const h = handlers();
+    openCandleFeed('AAPL', '1d', h);
+    await flush();
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it('no pide dos tramos antiguos a la vez', async () => {
+    const feed = openCandleFeed('BTCUSDT', '1m', handlers());
+    feed.loadOlder(60);
+    feed.loadOlder(60);
+    expect(fetchOlderCandles).toHaveBeenCalledTimes(1);
+    await flush();
+    feed.loadOlder(0);
+    expect(fetchOlderCandles).toHaveBeenCalledTimes(2);
+  });
+});
