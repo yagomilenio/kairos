@@ -15,6 +15,8 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.02em; }
 .app { display: flex; flex-direction: column; height: 100%; }
+.brand { display: flex; align-items: baseline; gap: 1px; font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+.brand svg { height: 0.74em; width: auto; overflow: visible; }
 .bar, .replay { display: flex; align-items: center; gap: 24px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .replay { border-bottom: 0; border-top: 1px solid var(--border); }
 .group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }

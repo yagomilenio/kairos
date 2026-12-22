@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
@@ -372,6 +373,7 @@ export function App() {
   return (
     <div className="app">
       <header className="bar">
+        <Logo />
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {INTERVALS.map((iv) => (
