@@ -1,6 +1,7 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import type { Candle } from './indicators';
+import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
 import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelvedata';
 
@@ -36,18 +37,26 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
 export function openCandleStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   if (!isStockSymbol(symbol)) return openKlineStream(symbol, interval, opts);
   const ac = new AbortController();
+  // Con el límite por minuto la consulta queda en espera: no se apila otra encima.
+  let busy = false;
   const poll = () => {
+    if (busy) return;
     const key = stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
+    busy = true;
     fetchStockCandles(symbol, interval, key, 500, undefined, ac.signal)
       .then((rows) => {
         if (ac.signal.aborted) return;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
         opts.onStatus?.('polling');
       })
-      .catch(() => {
-        if (!ac.signal.aborted) opts.onStatus?.('reconnecting');
+      .catch((e: unknown) => {
+        // Con el límite diario agotado no hay reintentos: no se anuncia «reconectando».
+        if (!ac.signal.aborted) opts.onStatus?.(e instanceof RateLimitError ? 'closed' : 'reconnecting');
+      })
+      .finally(() => {
+        busy = false;
       });
   };
   opts.onStatus?.(stockKey() ? 'polling' : 'closed');

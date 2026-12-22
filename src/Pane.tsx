@@ -3,6 +3,7 @@ import { Chart } from './Chart';
 import type { ChartType } from './chartTypes';
 import { backfillLimit, INTERVAL_MS, mergeCandles, minIntervalMs, type Interval } from './binance';
 import { fetchCandles, fetchOlderCandles, openCandleStream, intervalsFor } from './market';
+import { RateLimitError } from './rateLimit';
 import type { Drawing } from './drawings';
 import type { Candle } from './indicators';
 import type { IndicatorToggles } from './settings';
@@ -34,7 +35,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
         if (!ac.signal.aborted) setBars((b) => mergeCandles(rows, b));
       });
     load(1000).catch((e: unknown) => {
-      if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      if (!ac.signal.aborted && !(e instanceof RateLimitError)) setError(e instanceof Error ? e.message : String(e));
     });
     const stream = openCandleStream(symbol, interval, {
       onEvent: (e) => setBars((b) => mergeCandles(b, [e.candle])),
