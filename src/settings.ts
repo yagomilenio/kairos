@@ -2,6 +2,7 @@ import { INTERVALS, type Interval } from './binance';
 import type { KV } from './drawings';
 import { DEFAULT_CHART_TYPE, isChartType, type ChartType } from './chartTypes';
 import { DEFAULT_COLUMN_KEYS, isColumnKey } from './columns';
+import { fitInterval } from './market';
 import { isStockSymbol } from './stockSymbol';
 
 export interface IndicatorToggles {
@@ -80,7 +81,7 @@ export function sanitize(raw: unknown): Settings {
   const extraIntervals = Array.isArray(r.extraIntervals)
     ? r.extraIntervals.filter((x): x is Interval => (INTERVALS as readonly unknown[]).includes(x)).slice(0, MAX_EXTRA_PANES)
     : [];
-  return { extraIntervals, symbol, interval, indicators, watchlist, chartType, compareSymbol, screenerColumns };
+  return { extraIntervals: extraIntervals.map((iv) => fitInterval(symbol, iv)), symbol, interval: fitInterval(symbol, interval), indicators, watchlist, chartType, compareSymbol, screenerColumns };
 }
 
 export function loadSettings(store: KV): Settings {

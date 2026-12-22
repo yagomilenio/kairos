@@ -165,6 +165,18 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await expect(tools.locator('button.on')).toHaveText('Cursor');
 });
 
+test('cambiar de pestaña con el teclado cierra el selector de columnas', async ({ page }) => {
+  await mockBinance(page);
+  const screener = await openScreener(page);
+  const picker = screener.locator('details.col-picker');
+  await screener.getByText('Columnas', { exact: true }).click();
+  await expect(picker).toHaveJSProperty('open', true);
+
+  await screener.getByRole('tab', { name: 'Cripto' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(picker).toHaveJSProperty('open', false);
+});
+
 test('un clic fuera cierra el selector de columnas y uno dentro no', async ({ page }) => {
   await mockBinance(page);
   await mockTicker(page);
@@ -178,6 +190,6 @@ test('un clic fuera cierra el selector de columnas y uno dentro no', async ({ pa
   await screener.getByLabel('Vol. 24h', { exact: true }).check();
   await expect(picker).toHaveJSProperty('open', true);
 
-  await screener.getByText('Screener', { exact: true }).click();
+  await screener.getByText(/El rating y la tendencia/).click();
   await expect(picker).toHaveJSProperty('open', false);
 });

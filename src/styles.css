@@ -53,11 +53,17 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .status.open { color: var(--up); }
 .status.reconnecting { color: #f5a623; }
 .error { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; padding: 6px 10px; background: #fff; color: var(--down); border: 1px solid var(--down); }
+.limit { display: flex; align-items: center; gap: 8px; }
+.limit svg { flex: none; }
 .replay input[type=range] { flex: 1; min-width: 120px; }
 .screener { flex: 0 1 auto; max-height: 40%; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .screener-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .screener-head .note { margin-left: auto; font-size: 11px; }
 .screener-scroll { overflow: auto; }
+.screener-tabs { display: flex; gap: 4px; }
+.screener-close { margin-left: auto; }
+.screener-panel { display: flex; flex-direction: column; min-height: 0; }
+.screener-panel[hidden] { display: none; }
 .screener table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .screener th, .screener td { padding: 9px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
 .screener th { position: sticky; top: 0; z-index: 1; background: var(--bg); }
@@ -102,6 +108,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .tools button { text-align: left; }
 .tools button, .watch > button, .bar > button, .menu summary, .watch h3, .screener th button { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
 .menu { position: relative; }
+.export-menu summary { color: var(--muted); }
 .menu summary { cursor: pointer; list-style: none; }
 .menu-body { position: absolute; z-index: 30; top: calc(100% + 10px); left: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; background: var(--bg); border: 1px solid var(--text); white-space: nowrap; }
 .search { position: relative; }

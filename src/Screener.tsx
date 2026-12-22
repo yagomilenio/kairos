@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchKlines, INTERVAL_MS, type Interval } from './binance';
+import { fetchKlines, type Interval } from './binance';
 import { baseAsset, getMarkets, memoryStore, type CoinMarket } from './coingecko';
 import {
   CATEGORY_LABEL,
@@ -42,7 +42,6 @@ interface Props {
   columns: string[];
   onColumnsChange: (keys: string[]) => void;
   onSelect: (symbol: string) => void;
-  onClose: () => void;
 }
 
 /**
@@ -51,7 +50,7 @@ interface Props {
  * fuente compartida (ticker, CoinGecko, BTC) deja esas celdas en blanco y se avisa arriba.
  * El rating y la tendencia son heurísticas descriptivas, no recomendaciones.
  */
-export function Screener({ symbols, interval, current, columns, onColumnsChange, onSelect, onClose }: Props) {
+export function Screener({ symbols, interval, current, columns, onColumnsChange, onSelect }: Props) {
   const [rows, setRows] = useState<Record<string, RowData>>({});
   const [tickers, setTickers] = useState<Record<string, Ticker24h> | null>(null);
   const [markets, setMarkets] = useState<Record<string, CoinMarket | null> | null>(null);
@@ -131,7 +130,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           req.interval ? fetchKlines(symbol, interval, SCREENER_LIMIT, undefined, ac.signal) : Promise.resolve(null),
           req.dailyDays > 0 ? fetchDailyHistory(symbol, req.dailyDays, ac.signal) : Promise.resolve(null),
         ]);
-        const closed = candles ? dropOpenCandle(candles, INTERVAL_MS[interval], Date.now()) : null;
+        const closed = candles ? dropOpenCandle(candles, interval, Date.now()) : null;
         next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily };
       } catch (e) {
         next = { status: 'error', error: errMsg(e) };
@@ -196,9 +195,8 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
   const span = Math.max(visible.length, 1);
 
   return (
-    <section className="screener" aria-label="Screener">
+    <>
       <div className="screener-head">
-        <strong>Screener</strong>
         <span className="muted">
           {interval} · {symbols.length} símbolos · {visible.length} columnas
         </span>
@@ -237,7 +235,6 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           </div>
         </details>
         <button onClick={() => setTick((t) => t + 1)}>Actualizar</button>
-        <button onClick={onClose}>Cerrar</button>
         <span className="muted note">
           El rating y la tendencia son heurísticas orientativas; no son una recomendación de inversión.
         </span>
@@ -316,6 +313,6 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           </table>
         </div>
       )}
-    </section>
+    </>
   );
 }

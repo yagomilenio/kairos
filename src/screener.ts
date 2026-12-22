@@ -1,3 +1,4 @@
+import { candleCloseTime, type Interval } from './binance';
 import { bollinger, ema, macd, rsi, type Candle, type Series } from './indicators';
 
 /**
@@ -136,10 +137,10 @@ export function analyze(candles: Candle[]): ScreenerMetrics {
   return { price, rsi: rsiV, macdHist, emaFast, emaSlow, trend, rvol, percentB: pB, rating };
 }
 
-/** Descarta la última vela si todavía no ha cerrado (open + intervalo > now). */
-export function dropOpenCandle(candles: Candle[], intervalMs: number, now: number): Candle[] {
+/** Descarta la última vela si todavía no ha cerrado (su cierre es posterior a `now`). */
+export function dropOpenCandle(candles: Candle[], interval: Interval, now: number): Candle[] {
   const last = candles[candles.length - 1];
-  if (last && last.time + intervalMs > now) return candles.slice(0, -1);
+  if (last && candleCloseTime(last.time, interval) > now) return candles.slice(0, -1);
   return candles;
 }
 

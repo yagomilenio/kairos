@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart } from './Chart';
 import type { ChartType } from './chartTypes';
-import { backfillLimit, fetchKlines, fetchOlder, INTERVAL_MS, INTERVALS, mergeCandles, openKlineStream, type Interval } from './binance';
+import { backfillLimit, INTERVAL_MS, mergeCandles, minIntervalMs, type Interval } from './binance';
+import { fetchCandles, fetchOlderCandles, openCandleStream, intervalsFor } from './market';
+import { RateLimitError } from './rateLimit';
 import type { Drawing } from './drawings';
 import type { Candle } from './indicators';
 import type { IndicatorToggles } from './settings';
@@ -29,18 +31,18 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
   useEffect(() => {
     const ac = new AbortController();
     const load = (limit: number) =>
-      fetchKlines(symbol, interval, limit, undefined, ac.signal).then((rows) => {
+      fetchCandles(symbol, interval, limit, ac.signal).then((rows) => {
         if (!ac.signal.aborted) setBars((b) => mergeCandles(rows, b));
       });
     load(1000).catch((e: unknown) => {
-      if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      if (!ac.signal.aborted && !(e instanceof RateLimitError)) setError(e instanceof Error ? e.message : String(e));
     });
-    const stream = openKlineStream(symbol, interval, {
+    const stream = openCandleStream(symbol, interval, {
       onEvent: (e) => setBars((b) => mergeCandles(b, [e.candle])),
       onStatus: noop,
       onReconnect: () => {
         const last = barsRef.current[barsRef.current.length - 1];
-        fetchKlines(symbol, interval, backfillLimit(last?.time, Date.now(), INTERVAL_MS[interval]), undefined, ac.signal)
+        fetchCandles(symbol, interval, backfillLimit(last?.time, Date.now(), minIntervalMs(interval)), ac.signal)
           .then((rows) => setBars((b) => mergeCandles(b, rows)))
           .catch(noop);
       },
@@ -55,7 +57,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
     const first = barsRef.current[0];
     if (loadingOlder.current || !first) return;
     loadingOlder.current = true;
-    fetchOlder(symbol, interval, first.time)
+    fetchOlderCandles(symbol, interval, first.time)
       .then((rows) => setBars((b) => mergeCandles(rows, b)))
       .catch(noop)
       .finally(() => {
@@ -67,7 +69,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
     <div className="pane">
       <div className="pane-bar">
         <select aria-label="Temporalidad del panel" value={interval} onChange={(e) => onInterval(e.target.value as Interval)}>
-          {INTERVALS.map((iv) => (
+          {intervalsFor(symbol).map((iv) => (
             <option key={iv}>{iv}</option>
           ))}
         </select>
