@@ -22,7 +22,7 @@ const TD_INTERVALS: Partial<Record<Interval, string>> = {
   '1M': '1month',
 };
 
-export const isStockInterval = (interval: Interval): boolean => TD_INTERVALS[interval] !== undefined;
+export const isStockInterval = (interval: Interval): boolean => interval === '1y' || TD_INTERVALS[interval] !== undefined;
 
 export interface StockMatch extends BaseMatch {
   exchange: string;

@@ -3,7 +3,7 @@ import type { Candle } from './indicators';
 export const BINANCE_REST = 'https://data-api.binance.vision';
 export const BINANCE_WS = 'wss://data-stream.binance.vision';
 
-export const INTERVALS = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d', '1w', '1M'] as const;
+export const INTERVALS = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d', '1w', '1M', '1y'] as const;
 export type Interval = (typeof INTERVALS)[number];
 
 export const MAX_KLINES = 1000;
@@ -24,6 +24,7 @@ export const INTERVAL_MS: Record<Interval, number> = {
   '1d': 86_400_000,
   '1w': 604_800_000,
   '1M': 2_592_000_000,
+  '1y': 31_536_000_000,
 };
 
 /** Duración mínima de una vela (el mes más corto, 28 días): así el backfill nunca pide de menos. */
@@ -31,8 +32,9 @@ export const minIntervalMs = (interval: Interval): number => (interval === '1M' 
 
 /** Instante en que cierra la vela abierta en `openTime`. Los meses se cuentan por calendario (UTC). */
 export function candleCloseTime(openTime: number, interval: Interval): number {
-  if (interval !== '1M') return openTime + INTERVAL_MS[interval];
   const d = new Date(openTime);
+  if (interval === '1y') return Date.UTC(d.getUTCFullYear() + 1, 0, 1);
+  if (interval !== '1M') return openTime + INTERVAL_MS[interval];
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
 }
 

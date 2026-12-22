@@ -1,5 +1,6 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
+import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
 import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
@@ -22,6 +23,8 @@ export function stockKey(): string {
 }
 
 export function fetchCandles(symbol: string, interval: Interval, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
+  // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
+  if (interval === '1y') return fetchCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
   return isStockSymbol(symbol)
     ? fetchStockCandles(symbol, interval, stockKey(), limit, undefined, signal)
     : fetchKlines(symbol, interval, limit, undefined, signal);
@@ -49,6 +52,8 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
 }
 
 function requestOlder(symbol: string, interval: Interval, firstTime: number): Promise<Candle[]> {
+  // La primera carga anual ya trae todos los meses disponibles.
+  if (interval === '1y') return Promise.resolve([]);
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
@@ -56,7 +61,7 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
 
 /** Las acciones no tienen stream: se piden las últimas 500 velas (cubre los huecos) cada minuto, solo con la pestaña visible. */
 export function openCandleStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
-  if (!isStockSymbol(symbol)) return openKlineStream(symbol, interval, opts);
+  if (!isStockSymbol(symbol)) return interval === '1y' ? openYearStream(symbol, opts) : openKlineStream(symbol, interval, opts);
   const ac = new AbortController();
   // Con el límite por minuto la consulta queda en espera: no se apila otra encima.
   let busy = false;
@@ -66,7 +71,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     busy = true;
-    fetchStockCandles(symbol, interval, key, 500, undefined, ac.signal)
+    fetchCandles(symbol, interval, 500, ac.signal)
       .then((rows) => {
         if (ac.signal.aborted) return;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
