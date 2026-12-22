@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMarkets, marketName, searchMarkets, type Market } from './search';
 import { findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
+import { searchStocks } from './twelvedata';
+import type { StockMatch } from './stockSymbol';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
@@ -25,9 +27,31 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null);
 
   const query = (draft ?? '').trim();
+  const [remote, setRemote] = useState<{ query: string; hits: StockMatch[] }>({ query: '', hits: [] });
+
+  // La lista fija no cubre todo el mercado: se completa con el buscador de Twelve Data.
+  useEffect(() => {
+    if (query.length < 2) return;
+    const ac = new AbortController();
+    const id = setTimeout(() => {
+      searchStocks(query, ac.signal)
+        .then((hits) => setRemote({ query, hits }))
+        .catch(() => {});
+    }, 400);
+    return () => {
+      clearTimeout(id);
+      ac.abort();
+    };
+  }, [query]);
   const results = useMemo(
-    () => mergeResults(searchMarkets(markets, query, query ? 8 : 5), findStocks(query, markets.length > 0), query),
-    [markets, query],
+    () => {
+      const local = findStocks(query, markets.length > 0);
+      const found = remote.query === query ? remote.hits : [];
+      // lo que devuelve el buscador sustituye a la entrada genérica «Buscar como acción»
+      const known = local.filter((s) => !found.some((f) => f.symbol === s.symbol));
+      return mergeResults(searchMarkets(markets, query, query ? 8 : 5), [...known, ...found.slice(0, 5)], query);
+    },
+    [markets, query, remote],
   );
 
   const load = () => {

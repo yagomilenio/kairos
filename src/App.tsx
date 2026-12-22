@@ -6,15 +6,13 @@ import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
 import {
   backfillLimit,
-  fetchKlines,
   INTERVAL_MS,
   INTERVALS,
   mergeCandles,
-  fetchOlder,
-  openKlineStream,
 } from './binance';
 import { Pane } from './Pane';
-import { StockChart } from './StockChart';
+import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
+import { StockKeyForm } from './StockKeyForm';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -86,6 +84,7 @@ const STATUS_LABELS: Record<string, string> = {
   open: 'en vivo',
   reconnecting: 'reconectando',
   closed: 'sin conexión',
+  polling: 'cada minuto',
 };
 
 export function App() {
@@ -119,18 +118,20 @@ export function App() {
   const compareReady = useRef(false);
 
   const ivMs = INTERVAL_MS[settings.interval];
-  /** Las acciones se ven con el widget de TradingView: nuestras velas y herramientas no se aplican. */
   const isStock = isStockSymbol(settings.symbol);
+  const [hasKey, setHasKey] = useState(() => stockKey() !== '');
+  /** Cambia al guardar una clave para volver a pedir las velas. */
+  const [keyVersion, setKeyVersion] = useState(0);
+  const onKeySaved = () => {
+    setHasKey(true);
+    setKeyVersion((v) => v + 1);
+  };
+  const [keyNotice, setKeyNotice] = useState(!hasKey);
   const bars = visibleBars(replay, live);
 
   useEffect(() => {
     saveSettingsTracked(localStorage, settings, Date.now());
   }, [settings]);
-
-  // La clave de Twelve Data que quedara guardada ya no se usa.
-  useEffect(() => {
-    localStorage.removeItem('kairos:twelvedata:key');
-  }, []);
 
   useEffect(() => {
     preloadGis();
@@ -143,23 +144,26 @@ export function App() {
     setLive([]);
     setReplay(exitReplay());
     setError(null);
-    if (isStockSymbol(settings.symbol)) return;
-    fetchKlines(settings.symbol, settings.interval, 1000, undefined, ac.signal)
+    fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
       .then((rows) => setLive((b) => mergeCandles(rows, b)))
       .catch((e: unknown) => {
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
       });
-    const stream = openKlineStream(settings.symbol, settings.interval, {
+    const stream = openCandleStream(settings.symbol, settings.interval, {
       onEvent: (e) => {
         setLive((b) => mergeCandles(b, [e.candle]));
         setReplay((r) => pushLive(r, e.candle));
       },
-      onStatus: setStatus,
+      onStatus: (st) => {
+        setStatus(st);
+        // En acciones «polling» llega tras cada consulta correcta: el error anterior ya no vale.
+        if (st === 'polling') setError(null);
+      },
       onReconnect: () => {
         // El stream solo trae la vela en curso: se piden por REST las del corte.
         const last = liveRef.current[liveRef.current.length - 1];
         const limit = backfillLimit(last?.time, Date.now(), INTERVAL_MS[settings.interval]);
-        fetchKlines(settings.symbol, settings.interval, limit, undefined, ac.signal)
+        fetchCandles(settings.symbol, settings.interval, limit, ac.signal)
           .then((rows) => {
             if (ac.signal.aborted) return;
             setLive((b) => mergeCandles(b, rows));
@@ -174,7 +178,7 @@ export function App() {
       ac.abort();
       stream.close();
     };
-  }, [settings.symbol, settings.interval]);
+  }, [settings.symbol, settings.interval, keyVersion]);
 
   /* ---------- símbolo comparado: histórico + stream propio ---------- */
 
@@ -185,9 +189,9 @@ export function App() {
     compareAnchor.current = undefined;
     compareReady.current = false;
     loadingOlderCmp.current = false;
-    if (!sym || isStockSymbol(settings.symbol)) return;
+    if (!sym) return;
     const ac = new AbortController();
-    fetchKlines(sym, settings.interval, 1000, undefined, ac.signal)
+    fetchCandles(sym, settings.interval, 1000, ac.signal)
       .then((rows) => {
         compareReady.current = true;
         setCompareLive((b) => mergeCandles(rows, b));
@@ -195,7 +199,7 @@ export function App() {
       .catch((e: unknown) => {
         if (!ac.signal.aborted) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
       });
-    const stream = openKlineStream(sym, settings.interval, {
+    const stream = openCandleStream(sym, settings.interval, {
       onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
       onStatus: () => {},
     });
@@ -203,7 +207,7 @@ export function App() {
       ac.abort();
       stream.close();
     };
-  }, [settings.symbol, settings.compareSymbol, settings.interval]);
+  }, [settings.symbol, settings.compareSymbol, settings.interval, keyVersion]);
 
   const compare = useMemo(() => {
     if (!settings.compareSymbol) return undefined;
@@ -219,7 +223,7 @@ export function App() {
     if (loadingOlder.current || !first) return;
     const { symbol, interval } = settingsRef.current;
     loadingOlder.current = true;
-    fetchOlder(symbol, interval, first.time)
+    fetchOlderCandles(symbol, interval, first.time)
       .then((rows) => {
         const s = settingsRef.current;
         if (rows.length > 0 && s.symbol === symbol && s.interval === interval) {
@@ -236,7 +240,7 @@ export function App() {
     const firstCmp = compareLiveRef.current[0];
     if (cmp && firstCmp && !loadingOlderCmp.current) {
       loadingOlderCmp.current = true;
-      fetchOlder(cmp, interval, firstCmp.time)
+      fetchOlderCandles(cmp, interval, firstCmp.time)
         .then((rows) => {
           const s = settingsRef.current;
           if (rows.length > 0 && s.compareSymbol === cmp && s.interval === interval) {
@@ -346,7 +350,7 @@ export function App() {
       return;
     }
     const s = normalizeSymbol(raw);
-    if (!isValidSymbol(s) || isStockSymbol(s) || s === settings.symbol) return;
+    if (!isValidSymbol(s) || s === settings.symbol) return;
     setSettings((v) => ({ ...v, compareSymbol: s }));
     setCmpInput(s);
   };
@@ -377,7 +381,7 @@ export function App() {
   };
 
   // En replay se ocultan: con datos en vivo enseñarían lo que pasa después del corte.
-  const extras = isStock || replay.active ? [] : settings.extraIntervals;
+  const extras = replay.active ? [] : settings.extraIntervals;
   const setExtras = (next: Settings['extraIntervals']) => setSettings((v) => ({ ...v, extraIntervals: next }));
 
   const inWatch = settings.watchlist.includes(settings.symbol);
@@ -406,7 +410,7 @@ export function App() {
             </button>
           ))}
         </div>
-        {!isStock && !replay.active && (
+        {!replay.active && (
           <button
             disabled={settings.extraIntervals.length >= MAX_EXTRA_PANES}
             onClick={() => setExtras([...settings.extraIntervals, settings.interval === '1d' ? '1h' : '1d'])}
@@ -414,8 +418,6 @@ export function App() {
             + Gráfica
           </button>
         )}
-        {!isStock && (
-          <>
         <select
           aria-label="Tipo de gráfico"
           value={settings.chartType}
@@ -462,8 +464,6 @@ export function App() {
             PNG
           </button>
         </div>
-          </>
-        )}
         {syncAvailable() && (
           <div className="group">
             <button onClick={doSync} disabled={sync.busy}>
@@ -478,11 +478,18 @@ export function App() {
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
-        {!isStock && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {(!isStock || hasKey) && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
+      {keyNotice && !hasKey && !isStock && (
+        <StockKeyForm
+          banner
+          onSaved={onKeySaved}
+          onDismiss={() => setKeyNotice(false)}
+        />
+      )}
 
       <div className="main">
-        <aside className="tools" hidden={isStock}>
+        <aside className="tools">
           {TOOLS.map(([t, label]) => (
             <button key={t} className={t === tool ? 'on' : ''} onClick={() => setTool(t)}>
               {label}
@@ -501,13 +508,17 @@ export function App() {
         </aside>
 
         <section className="chart">
-          {isStock ? (
-            <StockChart symbol={settings.symbol} interval={settings.interval} />
-          ) : (
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
-              {error && <div className="error">{error}</div>}
+              {isStock && (!hasKey || error?.includes('no válida')) ? (
+                <>
+                  {error && <div className="error">{error}</div>}
+                  <StockKeyForm onSaved={onKeySaved} />
+                </>
+              ) : (
+                error && <div className="error">{error}</div>
+              )}
               {compareError && <div className="error">{compareError}</div>}
               <Chart
                 bars={bars}
@@ -529,7 +540,7 @@ export function App() {
               </div>
               {extras.map((iv, i) => (
                 <Pane
-                  key={`${i}-${settings.symbol}-${iv}`}
+                  key={`${i}-${settings.symbol}-${iv}-${keyVersion}`}
                   symbol={settings.symbol}
                   interval={iv}
                   indicators={settings.indicators}
@@ -540,7 +551,6 @@ export function App() {
                 />
               ))}
             </div>
-          )}
         </section>
 
         <aside className="watch">
@@ -571,7 +581,7 @@ export function App() {
               </li>
             ))}
           </ul>
-          {!isStock && <AlertsPanel api={alertsApi} />}
+          <AlertsPanel api={alertsApi} />
         </aside>
       </div>
 
@@ -589,7 +599,7 @@ export function App() {
       )}
 
       <footer className="replay">
-        {isStock ? null : !replay.active ? (
+        {!replay.active ? (
           <button onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
             Replay
           </button>
