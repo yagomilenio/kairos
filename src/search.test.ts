@@ -48,6 +48,11 @@ describe('searchMarkets', () => {
     expect(symbols('')).toEqual(['ETHUSDT', 'BTCUSDT', 'SOLUSDT', 'WBTCUSDT']);
   });
 
+  it('respeta la cotización preferida', () => {
+    expect(searchMarkets(markets, 'btc', 8, 'EUR')[0]?.symbol).toBe('BTCEUR');
+    expect(searchMarkets(markets, '', 8, 'EUR').map((m) => m.symbol)).toEqual(['BTCEUR']);
+  });
+
   it('no devuelve nada si no hay coincidencias', () => {
     expect(symbols('zzz')).toEqual([]);
   });
