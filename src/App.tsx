@@ -24,7 +24,7 @@ import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { History, loadDrawings, type Drawing } from './drawings';
-import { getToken, invalidateToken, isSignedIn, preloadGis, signIn } from './google-auth';
+import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, signOut } from './google-auth';
 import {
   cycleSpeed,
   exitReplay,
@@ -307,6 +307,11 @@ export function App() {
     }
   };
 
+  const doSignOut = () => {
+    signOut();
+    setSync({ busy: false, msg: 'Sesión cerrada. Tus datos siguen en este navegador.' });
+  };
+
   // En replay se ocultan: con datos en vivo enseñarían lo que pasa después del corte.
   const extras = replay.active ? [] : settings.extraIntervals;
   const setExtras = (next: Settings['extraIntervals']) => setSettings((v) => ({ ...v, extraIntervals: next }));
@@ -383,7 +388,7 @@ export function App() {
         {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
       {showSettings && (
-        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} sync={sync} onSync={doSync} onClose={() => setShowSettings(false)} />
+        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <div className="main">
