@@ -50,6 +50,7 @@ import {
 } from './settings';
 import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
+import { QuoteSelect } from './QuoteSelect';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -326,6 +327,7 @@ export function App() {
           <Logo />
         </a>
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
+        <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {intervalsFor(settings.symbol).map((iv) => (
             <button
