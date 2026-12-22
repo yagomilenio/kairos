@@ -406,7 +406,9 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
   return (
     <div className="app">
       <header className="bar">
-        <Logo />
+        <a className="home-link" href="#/" title="Ir a la página principal">
+          <Logo />
+        </a>
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {intervalsFor(settings.symbol).map((iv) => (

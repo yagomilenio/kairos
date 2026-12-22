@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 
 test('añade una gráfica con otra temporalidad, persiste y se cierra', async ({ page, mock }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect(page.locator('.status')).toHaveText('en vivo');
   await page.getByRole('button', { name: '+ Gráfica' }).click();
   await expect(page.locator('.pane')).toHaveCount(2);

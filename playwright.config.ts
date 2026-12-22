@@ -13,8 +13,6 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 800 },
-    // La pantalla de bienvenida se da por vista; welcome.spec.ts empieza sin nada.
-    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'kairos:welcome:seen', value: '1' }] }] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

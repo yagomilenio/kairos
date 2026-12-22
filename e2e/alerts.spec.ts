@@ -11,7 +11,7 @@ const stored = (page: Page) =>
   );
 
 async function ready(page: Page, mock: { requests: URL[] }) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
   await expect(page.locator('.status')).toHaveText('en vivo');
 }

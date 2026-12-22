@@ -19,7 +19,7 @@ test('el analizador de acciones pide la clave y muestra la tabla', async ({ page
           : [];
     return route.fulfill({ json: body });
   });
-  await page.goto('/');
+  await page.goto('/#/graficas');
   const panel = await openStocks(page);
   await panel.getByLabel('Clave de Finnhub').fill('clave-de-prueba');
   await panel.getByRole('button', { name: 'Guardar y cargar' }).click();
@@ -31,7 +31,7 @@ test('el mercado español carga el screener de TradingView sin pedir clave', asy
   await page.route('https://www.tradingview-widget.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<p>screener</p>' }),
   );
-  await page.goto('/');
+  await page.goto('/#/graficas');
   const panel = await openStocks(page);
   await panel.getByRole('button', { name: 'España' }).click();
   await expect(panel.locator('iframe[title="Screener de España"]')).toHaveAttribute('src', /spain/);
@@ -39,7 +39,7 @@ test('el mercado español carga el screener de TradingView sin pedir clave', asy
 });
 
 test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.fill('AAPL');
@@ -60,7 +60,7 @@ test('una acción en el gráfico pide la clave, deja corregirla y carga', async 
 });
 
 test('sin clave sale el aviso inicial y se puede posponer', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   const notice = page.getByRole('dialog', { name: 'Configurar acciones' });
   await expect(notice).toContainText('API keys');
   await notice.getByRole('button', { name: 'Ahora no' }).click();
@@ -74,7 +74,7 @@ test('Screener reúne cripto y acciones en pestañas y conserva lo cargado al ca
     return route.fulfill({ json: { c: 100, dp: 1.5 } });
   });
   await page.addInitScript(() => localStorage.setItem('kairos:stocks:key', 'clave-de-prueba'));
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect(page.getByRole('button', { name: 'Acciones', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
 
@@ -117,7 +117,7 @@ async function openLimitedStock(page: Page, answer: (call: number) => object) {
   });
   await page.clock.install({ time: new Date('2026-12-22T10:00:00Z') });
   await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.fill('AAPL');

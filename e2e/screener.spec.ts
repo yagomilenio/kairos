@@ -71,7 +71,7 @@ async function mockCoinGecko(page: Page): Promise<URL[]> {
 }
 
 async function openScreener(page: Page) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
   const screener = page.getByRole('region', { name: 'Screener' });
   await expect(screener).toBeVisible();

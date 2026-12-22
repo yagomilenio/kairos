@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { mockBinance } from './fixtures';
 
-test.use({ storageState: { cookies: [], origins: [] } });
-
-test('la bienvenida sale solo la primera vez y la clave se puede cambiar dentro', async ({ page }) => {
+test('"/" presenta la app, el logo vuelve a ella y la clave se cambia dentro', async ({ page }) => {
   await mockBinance(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Entrar a las gráficas' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Abrir las gráficas' }).click();
   await expect(page.getByRole('button', { name: 'Screener' })).toBeVisible();
   await expect(page.getByLabel('Clave de Twelve Data')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clave de acciones' }).click();
@@ -15,4 +14,6 @@ test('la bienvenida sale solo la primera vez y la clave se puede cambiar dentro'
   await expect(page.getByLabel('Clave de Twelve Data')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Screener' })).toBeVisible();
+  await page.getByRole('link', { name: 'Kairos' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
