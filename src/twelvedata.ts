@@ -1,21 +1,28 @@
 /** Acciones de EE. UU. con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
+import { limitKind, withLimit } from './rateLimit';
 import { isStockSymbol, STOCK_PREFIX, type StockMatch as BaseMatch } from './stockSymbol';
 
 export const TWELVE_REST = 'https://api.twelvedata.com';
 export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
 const ticker = (s: string) => s.slice(STOCK_PREFIX.length);
 
-const TD_INTERVALS: Record<Interval, string> = {
+/** Twelve Data no ofrece 12h. */
+const TD_INTERVALS: Partial<Record<Interval, string>> = {
   '1m': '1min',
   '5m': '5min',
   '15m': '15min',
+  '30m': '30min',
   '1h': '1h',
+  '2h': '2h',
   '4h': '4h',
   '1d': '1day',
   '1w': '1week',
+  '1M': '1month',
 };
+
+export const isStockInterval = (interval: Interval): boolean => TD_INTERVALS[interval] !== undefined;
 
 export interface StockMatch extends BaseMatch {
   exchange: string;
@@ -62,12 +69,11 @@ export function parseSeries(body: unknown): Candle[] {
   const s = (body ?? {}) as Series;
   if (s.status === 'error' || !Array.isArray(s.values)) {
     if (s.code === 401) throw new Error('Clave de Twelve Data no válida');
-    if (s.code === 429) throw new Error('Límite de Twelve Data alcanzado (8 por minuto, 800 al día)');
     throw new Error(s.message ?? 'Respuesta no válida de Twelve Data');
   }
   return s.values
     .map((v) => ({
-      // Se pide en UTC: «2026-12-21 14:30:00» o solo la fecha en diario y semanal.
+      // Se pide en UTC: «2026-12-21 14:30:00» o solo la fecha en diario, semanal y mensual.
       time: Date.parse(v.datetime.includes(' ') ? `${v.datetime.replace(' ', 'T')}Z` : `${v.datetime}T00:00:00Z`),
       open: Number(v.open),
       high: Number(v.high),
@@ -79,10 +85,12 @@ export function parseSeries(body: unknown): Candle[] {
 }
 
 export function seriesUrl(symbol: string, interval: Interval, key: string, limit = 1000, endTime?: number): string {
+  const tdInterval = TD_INTERVALS[interval];
+  if (!tdInterval) throw new Error(`Twelve Data no ofrece velas de ${interval}`);
   const p = new URLSearchParams({
     symbol: ticker(symbol),
     country: 'United States',
-    interval: TD_INTERVALS[interval],
+    interval: tdInterval,
     outputsize: String(Math.min(Math.max(limit, 1), 5000)),
     timezone: 'UTC',
     apikey: key,
@@ -100,6 +108,16 @@ export async function fetchStockCandles(
   signal?: AbortSignal,
 ): Promise<Candle[]> {
   if (!key) throw new Error('Falta tu clave de Twelve Data');
-  const res = await fetch(seriesUrl(symbol, interval, key, limit, endTime), { signal });
-  return parseSeries(await res.json());
+  const url = seriesUrl(symbol, interval, key, limit, endTime);
+  return withLimit<Candle[]>(
+    key,
+    async () => {
+      // Las consultas van en cola: una colgada no puede retener a las demás.
+      const timeout = AbortSignal.timeout(20_000);
+      const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+      const body = (await res.json()) as Series | null;
+      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
+    },
+    signal,
+  );
 }

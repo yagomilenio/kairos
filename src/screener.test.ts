@@ -170,16 +170,21 @@ describe('analyze', () => {
 });
 
 describe('dropOpenCandle', () => {
-  const cs = [candle(0, 1), candle(1, 2), candle(2, 3)]; // abren en 0, 1000, 2000
+  const cs = [candle(0, 1), { ...candle(1, 2), time: 60_000 }, { ...candle(2, 3), time: 120_000 }];
   it('descarta la última vela si aún no ha cerrado', () => {
-    expect(dropOpenCandle(cs, 1000, 2500)).toHaveLength(2);
+    expect(dropOpenCandle(cs, '1m', 150_000)).toHaveLength(2);
   });
   it('conserva la última vela si ya cerró', () => {
-    expect(dropOpenCandle(cs, 1000, 3000)).toHaveLength(3);
+    expect(dropOpenCandle(cs, '1m', 180_000)).toHaveLength(3);
+  });
+  it('en 1M respeta el mes natural: a 31 de diciembre sigue abierta', () => {
+    const dec = [{ ...candle(0, 1), time: Date.UTC(2026, 11, 1) }];
+    expect(dropOpenCandle(dec, '1M', Date.UTC(2026, 11, 31, 12))).toHaveLength(0);
+    expect(dropOpenCandle(dec, '1M', Date.UTC(2027, 0, 1))).toHaveLength(1);
   });
   it('no falla con lista vacía ni muta la entrada', () => {
-    expect(dropOpenCandle([], 1000, 0)).toEqual([]);
-    dropOpenCandle(cs, 1000, 2500);
+    expect(dropOpenCandle([], '1m', 0)).toEqual([]);
+    dropOpenCandle(cs, '1m', 150_000);
     expect(cs).toHaveLength(3);
   });
 });

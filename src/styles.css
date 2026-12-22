@@ -53,6 +53,8 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .status.open { color: var(--up); }
 .status.reconnecting { color: #f5a623; }
 .error { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; padding: 6px 10px; background: #fff; color: var(--down); border: 1px solid var(--down); }
+.limit { display: flex; align-items: center; gap: 8px; }
+.limit svg { flex: none; }
 .replay input[type=range] { flex: 1; min-width: 120px; }
 .screener { flex: 0 1 auto; max-height: 40%; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .screener-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
