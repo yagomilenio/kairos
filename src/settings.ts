@@ -27,8 +27,6 @@ export interface Settings {
   indicators: IndicatorToggles;
   watchlist: string[];
   chartType: ChartType;
-  /** Segundo símbolo superpuesto al principal, o null si no se compara nada. */
-  compareSymbol: string | null;
   /** Temporalidades de los paneles adicionales, además del principal. */
   extraIntervals: Interval[];
   /** Claves de columna visibles en el screener, en orden. Vacío = solo el símbolo. */
@@ -43,7 +41,6 @@ export const DEFAULT_SETTINGS: Settings = {
   indicators: { sma20: true, ema50: false, boll: false, volume: true, rsi: false, macd: false, kdj: false, atr: false, stoch: false, cci: false, willr: false, momentum: false, adx: false },
   watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
   chartType: DEFAULT_CHART_TYPE,
-  compareSymbol: null,
   extraIntervals: [],
   screenerColumns: [...DEFAULT_COLUMN_KEYS],
 };
@@ -73,15 +70,13 @@ export function sanitize(raw: unknown): Settings {
     watchlist = [...new Set(r.watchlist.filter((x): x is string => typeof x === 'string' && isValidSymbol(x)).map(normalizeSymbol))];
   }
   const chartType = isChartType(r.chartType) ? r.chartType : d.chartType;
-  const compareSymbol =
-    typeof r.compareSymbol === 'string' && isValidSymbol(r.compareSymbol) && !isStockSymbol(normalizeSymbol(r.compareSymbol)) ? normalizeSymbol(r.compareSymbol) : null;
   const screenerColumns = Array.isArray(r.screenerColumns)
     ? [...new Set(r.screenerColumns.filter(isColumnKey))]
     : [...d.screenerColumns];
   const extraIntervals = Array.isArray(r.extraIntervals)
     ? r.extraIntervals.filter((x): x is Interval => (INTERVALS as readonly unknown[]).includes(x)).slice(0, MAX_EXTRA_PANES)
     : [];
-  return { extraIntervals: extraIntervals.map((iv) => fitInterval(symbol, iv)), symbol, interval: fitInterval(symbol, interval), indicators, watchlist, chartType, compareSymbol, screenerColumns };
+  return { extraIntervals: extraIntervals.map((iv) => fitInterval(symbol, iv)), symbol, interval: fitInterval(symbol, interval), indicators, watchlist, chartType, screenerColumns };
 }
 
 export function loadSettings(store: KV): Settings {

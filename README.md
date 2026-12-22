@@ -19,9 +19,9 @@ Inspirado en OpenBar (margbug01/OpenBar).
 - Alertas de precio por símbolo (cruce por encima o por debajo de un nivel), con línea en el gráfico y aviso del navegador. Ver "Alertas de precio" más abajo.
 - Replay de barras con velocidades 0.5/1/2/5/10.
 - Copia de seguridad opcional en Google Drive (ver más abajo).
-- Comparación con un segundo símbolo y exportación del gráfico a CSV y PNG.
+- Exportación del gráfico a CSV y PNG.
 - Screener de la watchlist con columnas elegibles (precio, técnicos, rendimiento, riesgo, volumen y mercado).
-- Gráfico de acciones de EE. UU. con el widget de TradingView, sin clave. En acciones no funcionan los dibujos, indicadores, alertas, comparación, replay ni exportación propios de Kairos.
+- Gráfico de acciones de EE. UU. con el widget de TradingView, sin clave. En acciones no funcionan los dibujos, indicadores, alertas, replay ni exportación propios de Kairos.
 - Analizador de acciones: EE. UU. con Finnhub (cada usuario pone su clave) y España con un widget de TradingView.
 
 ## Fuentes de datos y condiciones
