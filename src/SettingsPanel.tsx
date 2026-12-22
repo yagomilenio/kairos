@@ -6,11 +6,13 @@ interface Props {
   onKeySaved: () => void;
   sync: { busy: boolean; msg: string | null };
   onSync: () => void;
+  signedIn: boolean;
+  onSignOut: () => void;
   onClose: () => void;
 }
 
 /** Apartado de ajustes: clave de acciones y cuenta de Google. */
-export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, onClose }: Props) {
+export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   return (
     <section className="settings" aria-label="Ajustes">
       <div className="settings-head">
@@ -21,8 +23,13 @@ export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, onClose }: Pro
       {syncAvailable() ? (
         <div className="settings-row">
           <button onClick={onSync} disabled={sync.busy}>
-            {sync.busy ? 'Sincronizando…' : 'Entrar con Google y sincronizar'}
+            {sync.busy ? 'Sincronizando…' : signedIn ? 'Sincronizar' : 'Entrar con Google y sincronizar'}
           </button>
+          {signedIn && (
+            <button onClick={onSignOut} disabled={sync.busy}>
+              Cerrar sesión
+            </button>
+          )}
           <span className="sync-msg" role="status">
             {sync.msg ?? 'Tus dibujos y ajustes, en tu Google Drive.'}
           </span>
