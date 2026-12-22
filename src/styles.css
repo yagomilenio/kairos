@@ -219,3 +219,11 @@ summary.home-option::-webkit-details-marker { display: none; }
   .intro-logo { transform: none; opacity: 1; }
   .home-features li { opacity: 1; translate: none; transition: none; }
 }
+
+.settings { max-height: 70vh; overflow: auto; border-bottom: 1px solid var(--border); }
+.settings-head, .settings > h3, .settings > p, .settings-row { padding: 0 20px; }
+.settings-head, .settings-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.settings-head { justify-content: space-between; }
+.settings h2 { font-size: 16px; }
+.settings h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.settings [role='dialog'] { border-bottom: 0 !important; }
