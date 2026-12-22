@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 
 test('el editor busca, reordena, persiste y restaura las columnas', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect(page.locator('.status')).toHaveText('en vivo');
   await page.getByRole('button', { name: 'Screener' }).click();
   const headers = page.locator('.screener th');

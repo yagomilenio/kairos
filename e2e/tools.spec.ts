@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 test('los indicadores y herramientas nuevos se activan sin errores', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.getByRole('button', { name: 'Ahora no' }).click();
   await expect(page.locator('.status')).toHaveText('en vivo');
   await page.locator('summary', { hasText: 'Indicadores' }).click();

@@ -24,7 +24,7 @@ const storedDrawings = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as { kind: string; points: { t: number; p: number }[] }[], KEY);
 
 async function ready(page: Page, mock: { requests: URL[] }) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
   await expect(page.locator('.status')).toHaveText('en vivo');
 }

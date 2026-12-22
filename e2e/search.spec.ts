@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 
 test('busca por nombre y cambia de símbolo con el teclado', async ({ page, mock }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await expect(search).toBeFocused();
@@ -13,7 +13,7 @@ test('busca por nombre y cambia de símbolo con el teclado', async ({ page, mock
 });
 
 test('elige un resultado con el ratón', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.click();
   await page.getByRole('option', { name: /SOL/ }).click();
@@ -22,7 +22,7 @@ test('elige un resultado con el ratón', async ({ page }) => {
 });
 
 test('Intro sin resultados no cambia el símbolo ni cierra la lista', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.click();
   await expect(page.getByRole('option').first()).toBeVisible();

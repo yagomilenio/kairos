@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 const overlay = (page: Page) => page.locator('.chart .pane:first-child .pane-plot > div > canvas');
 
 async function ready(page: Page, mock: { requests: URL[] }) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
   await expect(page.locator('.status')).toHaveText('en vivo');
 }

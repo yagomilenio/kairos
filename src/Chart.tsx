@@ -665,6 +665,7 @@ export function Chart(props: Props) {
     const ts = chart.timeScale();
     const prevFirst = firstRef.current;
     const range = ts.getVisibleLogicalRange();
+    const prevCount = timesRef.current.length;
 
     timesRef.current = bars.map((b) => b.time);
     if (props.chartType === 'baseline') {
@@ -674,7 +675,8 @@ export function Chart(props: Props) {
     applyRef.current?.(bars);
 
     if (bars.length > 0) {
-      if (prevFirst === null) {
+      // la vela en vivo puede llegar antes que el histórico: entonces hay que volver a encuadrar
+      if (prevFirst === null || (bars[0].time < prevFirst && prevCount < INITIAL_VISIBLE_BARS)) {
         ts.setVisibleLogicalRange({ from: Math.max(bars.length - INITIAL_VISIBLE_BARS, 0), to: bars.length + 5 });
       } else if (bars[0].time < prevFirst && range) {
         // se han antepuesto barras: desplazar la vista para que no salte

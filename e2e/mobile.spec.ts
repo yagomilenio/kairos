@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('en móvil el gráfico ocupa el ancho y no hay desplazamiento horizontal', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect(page.locator('.status')).toHaveText('en vivo');
   const chart = await page.locator('.chart').boundingBox();
   expect(chart!.width).toBeGreaterThan(380);
