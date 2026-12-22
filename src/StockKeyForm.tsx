@@ -6,6 +6,8 @@ interface Props {
   /** Aviso inicial: franja bajo la barra superior que se puede posponer. */
   banner?: boolean;
   onDismiss?: () => void;
+  /** Ya hay una clave y se va a sustituir. */
+  replace?: boolean;
 }
 
 const BANNER: CSSProperties = {
@@ -13,7 +15,7 @@ const BANNER: CSSProperties = {
   borderBottom: '1px solid var(--border)',
 };
 
-export function StockKeyForm({ onSaved, banner, onDismiss }: Props) {
+export function StockKeyForm({ onSaved, banner, onDismiss, replace }: Props) {
   const [key, setKey] = useState('');
   const [failed, setFailed] = useState(false);
   const save = () => {
@@ -33,7 +35,8 @@ export function StockKeyForm({ onSaved, banner, onDismiss }: Props) {
       role={banner ? 'dialog' : undefined}
       aria-label="Configurar acciones"
     >
-      <strong>Las acciones de EE. UU. no están configuradas.</strong> Necesitas una clave gratuita de Twelve Data:
+      <strong>{replace ? 'Cambiar la clave de acciones.' : 'Las acciones de EE. UU. no están configuradas.'}</strong> Necesitas una clave gratuita de
+      Twelve Data:
       <ol>
         <li>
           Crea una cuenta en{' '}
@@ -54,7 +57,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss }: Props) {
           if (e.key === 'Enter') save();
         }}
       />{' '}
-      <button onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>Ahora no</button>}
+      <button onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>{replace ? 'Cancelar' : 'Ahora no'}</button>}
       {failed && <div>No se pudo guardar la clave en este navegador.</div>}
       <div className="muted">La clave se guarda solo en este navegador. El plan gratuito admite 8 peticiones por minuto y 800 al día.</div>
     </div>

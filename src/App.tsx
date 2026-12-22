@@ -88,7 +88,7 @@ const STATUS_LABELS: Record<string, string> = {
   closed: 'sin conexión',
 };
 
-export function App() {
+export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
   const [live, setLive] = useState<Candle[]>([]);
   const [replay, setReplay] = useState<ReplayState>(idleReplay);
@@ -124,9 +124,11 @@ export function App() {
   const [keyVersion, setKeyVersion] = useState(0);
   const onKeySaved = () => {
     setHasKey(true);
+    setEditKey(false);
     setKeyVersion((v) => v + 1);
   };
-  const [keyNotice, setKeyNotice] = useState(!hasKey);
+  const [keyNotice, setKeyNotice] = useState(!hasKey && !hideKeyNotice);
+  const [editKey, setEditKey] = useState(false);
   const bars = visibleBars(replay, live);
 
   useEffect(() => {
@@ -472,12 +474,16 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
+        <button className={editKey ? 'on' : ''} onClick={() => setEditKey((v) => !v)}>
+          Clave de acciones
+        </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
         {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
-      {keyNotice && !hasKey && !isStock && (
+      {editKey && <StockKeyForm banner replace={hasKey} onSaved={onKeySaved} onDismiss={() => setEditKey(false)} />}
+      {!editKey && keyNotice && !hasKey && !isStock && (
         <StockKeyForm
           banner
           onSaved={onKeySaved}
