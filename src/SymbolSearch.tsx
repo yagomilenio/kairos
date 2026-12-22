@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMarkets, marketName, searchMarkets, type Market } from './search';
+import { mergeResults, POPULAR_STOCKS } from './results';
+import { searchStocks, type StockMatch } from './twelvedata';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
@@ -22,7 +24,29 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const fetchedAt = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => searchMarkets(markets, draft ?? ''), [markets, draft]);
+  const query = (draft ?? '').trim();
+  /** Respuesta de la última búsqueda de acciones, con el texto al que corresponde. */
+  const [found, setFound] = useState<{ q: string; list: StockMatch[] }>({ q: '', list: [] });
+
+  useEffect(() => {
+    if (!query) return;
+    const ac = new AbortController();
+    // se espera a que se deje de escribir: el plan gratuito limita las peticiones
+    const id = setTimeout(() => {
+      searchStocks(query, ac.signal)
+        .then((list) => setFound({ q: query, list }))
+        .catch(() => {});
+    }, 400);
+    return () => {
+      clearTimeout(id);
+      ac.abort();
+    };
+  }, [query]);
+
+  const results = useMemo(() => {
+    const stocks = !query ? POPULAR_STOCKS : found.q === query ? found.list : [];
+    return mergeResults(searchMarkets(markets, query, query ? 8 : 5), stocks, query);
+  }, [markets, query, found]);
 
   const load = () => {
     if (Date.now() - fetchedAt.current < STALE_MS) return;
@@ -33,6 +57,22 @@ export function SymbolSearch({ value, onSelect }: Props) {
       .catch(() => {
         fetchedAt.current = 0;
         setFailed(true);
+      });
+  };
+
+  /** Texto actual, para descartar respuestas que llegan cuando ya se ha cambiado o cerrado. */
+  const latest = useRef(query);
+  latest.current = query;
+
+  /** Enter antes de que responda la búsqueda de acciones: se espera, para no tomar un ticker por un par. */
+  const pickWhenFound = (fallback: string) => {
+    const asked = query;
+    searchStocks(asked)
+      .catch((): StockMatch[] => [])
+      .then((list) => {
+        if (latest.current !== asked) return;
+        const hit = list.find((s) => s.ticker === asked.toUpperCase());
+        pick(hit?.symbol ?? fallback);
       });
   };
 
@@ -96,7 +136,12 @@ export function SymbolSearch({ value, onSelect }: Props) {
             e.preventDefault();
             // sin resultados (o sin lista) se acepta lo escrito, como antes
             const symbol = draft === '' ? undefined : (results[active]?.symbol ?? draft);
-            if (symbol) pick(symbol);
+            if (!symbol) return;
+            const text = query.toUpperCase();
+            const first = results[0];
+            const exact = first && (first.symbol === text || ('base' in first && first.base === text));
+            if (query && active === 0 && found.q !== query && !exact) pickWhenFound(symbol);
+            else pick(symbol);
           } else if (e.key === 'Escape') {
             close();
             input.current?.blur();
@@ -118,13 +163,26 @@ export function SymbolSearch({ value, onSelect }: Props) {
               }}
               onMouseMove={() => setActive(i)}
             >
-              <span>
-                <strong>{m.base}</strong>
-                <span className="muted">/{m.quote}</span>
-              </span>
-              <span className="muted name">{marketName(m.base)}</span>
-              <span className="num">{price.format(m.price)}</span>
-              <span className={`num ${m.changePct >= 0 ? 'pos' : 'neg'}`}>{pct.format(m.changePct)} %</span>
+              {'ticker' in m ? (
+                <>
+                  <span>
+                    <strong>{m.ticker}</strong>
+                  </span>
+                  <span className="muted name">{m.name}</span>
+                  <span className="muted num">{m.exchange}</span>
+                  <span className="muted num">Acción</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <strong>{m.base}</strong>
+                    <span className="muted">/{m.quote}</span>
+                  </span>
+                  <span className="muted name">{marketName(m.base)}</span>
+                  <span className="num">{price.format(m.price)}</span>
+                  <span className={`num ${m.changePct >= 0 ? 'pos' : 'neg'}`}>{pct.format(m.changePct)} %</span>
+                </>
+              )}
             </li>
           ))}
           {results.length === 0 && (

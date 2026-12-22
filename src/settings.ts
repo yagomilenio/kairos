@@ -2,6 +2,7 @@ import { INTERVALS, type Interval } from './binance';
 import type { KV } from './drawings';
 import { DEFAULT_CHART_TYPE, isChartType, type ChartType } from './chartTypes';
 import { DEFAULT_COLUMN_KEYS, isColumnKey } from './columns';
+import { isStockSymbol } from './twelvedata';
 
 export interface IndicatorToggles {
   sma20: boolean;
@@ -39,7 +40,10 @@ const KEY = 'kairos:settings';
 const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
 
 export const normalizeSymbol = (s: string) => s.trim().toUpperCase();
-export const isValidSymbol = (s: string) => SYMBOL_RE.test(normalizeSymbol(s));
+export const isValidSymbol = (s: string) => {
+  const n = normalizeSymbol(s);
+  return SYMBOL_RE.test(n) || isStockSymbol(n);
+};
 
 /** Mezcla lo guardado con los valores por defecto, descartando lo inválido. */
 export function sanitize(raw: unknown): Settings {
