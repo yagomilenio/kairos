@@ -505,6 +505,23 @@ export const DEFAULT_COLUMN_KEYS: readonly string[] = ['price', 'rsi', 'macdHist
 
 export const isColumnKey = (k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(COLUMN_BY_KEY, k);
 
+/** Mueve una columna un puesto (-1 antes, 1 después). Fuera de rango, deja el orden igual. */
+export function moveColumn(keys: readonly string[], key: string, delta: -1 | 1): string[] {
+  const next = [...keys];
+  const from = next.indexOf(key);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= next.length) return next;
+  [next[from], next[to]] = [next[to]!, next[from]!];
+  return next;
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Búsqueda en etiqueta y descripción, sin distinguir mayúsculas ni acentos. */
+export function matchesColumn(col: ColumnDef, query: string): boolean {
+  return fold(`${col.label} ${col.title ?? ''}`).includes(fold(query.trim()));
+}
+
 export interface Requirements {
   interval: boolean;
   ticker: boolean;

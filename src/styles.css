@@ -127,3 +127,6 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
   .screener { max-height: 60vh; }
   .attribution { margin-left: 0; }
 }
+
+.col-order { display: flex; align-items: center; gap: 4px; }
+.col-order span { flex: 1; }
