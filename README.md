@@ -6,6 +6,10 @@ Dibuja sobre el gráfico, combina indicadores, ponte alertas y ensaya barra a ba
 
 ![Gráfico de BTCUSDT en Kairos con Bandas de Bollinger, volumen y RSI](docs/screenshot.png)
 
+## La portada, de arriba abajo
+
+![Recorrido animado por la portada de Kairos](docs/scroll.webp)
+
 ## Arranca en un minuto
 
 Necesitas Node.js (el CI usa la versión 24). Para cripto no hace falta ninguna clave.
