@@ -1,10 +1,17 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
-import { fetchKlines, fetchOlder, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
+import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import type { Candle } from './indicators';
+import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
-import { fetchStockCandles, TWELVE_KEY_STORAGE } from './twelvedata';
+import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelvedata';
 
 export const STOCK_POLL_MS = 60_000;
+
+/** Temporalidades que ofrece la fuente del símbolo. */
+export const intervalsFor = (symbol: string): readonly Interval[] => (isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS);
+
+/** La temporalidad pedida o, si la fuente no la tiene (12h en acciones), la diaria. */
+export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
 
 export function stockKey(): string {
   try {
@@ -30,18 +37,26 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
 export function openCandleStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   if (!isStockSymbol(symbol)) return openKlineStream(symbol, interval, opts);
   const ac = new AbortController();
+  // Con el límite por minuto la consulta queda en espera: no se apila otra encima.
+  let busy = false;
   const poll = () => {
+    if (busy) return;
     const key = stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
+    busy = true;
     fetchStockCandles(symbol, interval, key, 500, undefined, ac.signal)
       .then((rows) => {
         if (ac.signal.aborted) return;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
         opts.onStatus?.('polling');
       })
-      .catch(() => {
-        if (!ac.signal.aborted) opts.onStatus?.('reconnecting');
+      .catch((e: unknown) => {
+        // Con el límite diario agotado no hay reintentos: no se anuncia «reconectando».
+        if (!ac.signal.aborted) opts.onStatus?.(e instanceof RateLimitError ? 'closed' : 'reconnecting');
+      })
+      .finally(() => {
+        busy = false;
       });
   };
   opts.onStatus?.(stockKey() ? 'polling' : 'closed');

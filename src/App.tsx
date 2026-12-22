@@ -8,12 +8,14 @@ import { useAlerts } from './useAlerts';
 import {
   backfillLimit,
   INTERVAL_MS,
-  INTERVALS,
+  minIntervalMs,
   mergeCandles,
 } from './binance';
 import { Pane } from './Pane';
-import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
+import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey, fitInterval, intervalsFor } from './market';
 import { StockKeyForm } from './StockKeyForm';
+import { LimitNotice } from './LimitNotice';
+import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -45,9 +47,8 @@ import {
   type IndicatorToggles,
   type Settings,
 } from './settings';
-import { Screener } from './Screener';
+import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
-import { Stocks } from './Stocks';
 import { rebaseToMain } from './compare';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
@@ -98,7 +99,6 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
-  const [showStocks, setShowStocks] = useState(false);
   const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
   const [compareLive, setCompareLive] = useState<Candle[]>([]);
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -147,7 +147,8 @@ export function App() {
     fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
       .then((rows) => setLive((b) => mergeCandles(rows, b)))
       .catch((e: unknown) => {
-        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        // El límite de consultas tiene su propio aviso (LimitNotice).
+        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setError(e instanceof Error ? e.message : String(e));
       });
     const stream = openCandleStream(settings.symbol, settings.interval, {
       onEvent: (e) => {
@@ -162,7 +163,7 @@ export function App() {
       onReconnect: () => {
         // El stream solo trae la vela en curso: se piden por REST las del corte.
         const last = liveRef.current[liveRef.current.length - 1];
-        const limit = backfillLimit(last?.time, Date.now(), INTERVAL_MS[settings.interval]);
+        const limit = backfillLimit(last?.time, Date.now(), minIntervalMs(settings.interval));
         fetchCandles(settings.symbol, settings.interval, limit, ac.signal)
           .then((rows) => {
             if (ac.signal.aborted) return;
@@ -197,7 +198,7 @@ export function App() {
         setCompareLive((b) => mergeCandles(rows, b));
       })
       .catch((e: unknown) => {
-        if (!ac.signal.aborted) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
+        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
       });
     const stream = openCandleStream(sym, settings.interval, {
       onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
@@ -338,7 +339,13 @@ export function App() {
   const changeSymbol = (raw: string) => {
     const s = normalizeSymbol(raw);
     if (!isValidSymbol(s)) return;
-    setSettings((v) => ({ ...v, symbol: s, compareSymbol: v.compareSymbol === s ? null : v.compareSymbol }));
+    setSettings((v) => ({
+      ...v,
+      symbol: s,
+      compareSymbol: v.compareSymbol === s ? null : v.compareSymbol,
+      interval: fitInterval(s, v.interval),
+      extraIntervals: v.extraIntervals.map((iv) => fitInterval(s, iv)),
+    }));
     if (settings.compareSymbol === s) setCmpInput('');
   };
 
@@ -400,7 +407,7 @@ export function App() {
         <Logo />
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
-          {INTERVALS.map((iv) => (
+          {intervalsFor(settings.symbol).map((iv) => (
             <button
               key={iv}
               className={iv === settings.interval ? 'on' : ''}
@@ -465,9 +472,6 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
-        <button className={showStocks ? 'on' : ''} onClick={() => setShowStocks((v) => !v)}>
-          Acciones
-        </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
@@ -513,6 +517,7 @@ export function App() {
                 error && <div className="error">{error}</div>
               )}
               {compareError && <div className="error">{compareError}</div>}
+              {(isStock || isStockSymbol(settings.compareSymbol ?? '')) && <LimitNotice />}
               <Chart
                 bars={bars}
                 ivMs={ivMs}
@@ -578,9 +583,8 @@ export function App() {
         </aside>
       </div>
 
-      {showStocks && <Stocks onClose={() => setShowStocks(false)} />}
       {showScreener && (
-        <Screener
+        <ScreenerView
           symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
           interval={settings.interval}
           current={settings.symbol}
