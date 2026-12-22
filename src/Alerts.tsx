@@ -1,17 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AlertsApi } from './useAlerts';
-
-const PERM_TEXT: Record<AlertsApi['perm'], string> = {
-  default: 'Los avisos del navegador se pedirán al crear la primera alerta.',
-  granted: 'Avisos del navegador activados.',
-  denied: 'Avisos del navegador bloqueados: verás el aviso dentro de esta página.',
-  unsupported: 'Este navegador no admite avisos: verás el aviso dentro de esta página.',
-};
 
 export function AlertsPanel({ api }: { api: AlertsApi }) {
   const [text, setText] = useState('');
   const level = Number(text.replace(',', '.'));
   const valid = text.trim() !== '' && Number.isFinite(level) && level > 0 && api.price !== null;
+  const mobile = useRef<HTMLDialogElement>(null);
 
   const submit = () => {
     if (api.add(level)) setText('');
@@ -20,9 +14,6 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
   return (
     <section className="alerts" aria-label="Alertas de precio">
       <h3>Alertas</h3>
-      <p className="alerts-warn">
-        Solo se evalúan con esta pestaña abierta: no hay servidor que las vigile. Si la cierras, no avisarán.
-      </p>
       {api.notices.map((n) => (
         <div key={n.id} className="alert-notice" role="alert">
           <span>{n.text}</span>
@@ -59,7 +50,14 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
           </li>
         ))}
       </ul>
-      <p className="alerts-perm">{PERM_TEXT[api.perm]}</p>
+      <button className="link alerts-mobile" onClick={() => mobile.current?.showModal()}>
+        Avisos en el móvil
+      </button>
+      <dialog ref={mobile} className="soon" aria-labelledby="soon-title">
+        <h2 id="soon-title">Próximamente en móvil</h2>
+        <p>La app móvil de Kairos, con notificaciones de tus alertas, todavía no está disponible.</p>
+        <button onClick={() => mobile.current?.close()}>Cerrar</button>
+      </dialog>
     </section>
   );
 }

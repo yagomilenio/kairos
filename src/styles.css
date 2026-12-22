@@ -72,8 +72,10 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 
 .alerts { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
 .alerts h3 { margin: 0 0 6px; }
-.alerts-warn { margin: 0 0 8px; padding: 6px 8px; font-size: 12px; color: #6e5200; background: #fbf5e4; }
-.alerts-perm { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+.alerts-mobile { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.soon { width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 24px; border: 0; background: var(--bg); color: var(--text); text-align: center; }
+.soon[open] { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
+.soon button { border-color: var(--border-strong); }
 .alert-form { display: flex; gap: 4px; }
 .alert-form input { flex: 1; min-width: 0; }
 .alert-list { list-style: none; margin: 6px 0 0; padding: 0; }
