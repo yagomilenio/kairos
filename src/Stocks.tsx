@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { mapPool } from './screener';
 import { DEFAULT_STOCKS, fetchStock, KEY_STORAGE, sortStocks, type StockKey, type StockRow } from './stocks';
+import { errMsg } from './errMsg';
 
 const fmt = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 2 });
@@ -57,7 +58,7 @@ export function Stocks() {
         const row = await fetchStock(symbol, key, ac.signal);
         if (!ac.signal.aborted) setRows((r) => [...r, row]);
       } catch (e) {
-        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        if (!ac.signal.aborted) setError(errMsg(e));
       }
     });
     return () => ac.abort();

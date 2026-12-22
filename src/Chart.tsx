@@ -559,7 +559,7 @@ export function Chart(props: Props) {
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
       fns.push((b) =>
         s.setData(
-          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#26a69a66' : '#ef535066' })),
+          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? `${UP}66` : `${DOWN}66` })),
         ),
       );
     }
@@ -578,7 +578,7 @@ export function Chart(props: Props) {
         const r = macd(b.map((x) => x.close));
         h.setData(
           r.hist.flatMap((v, i) =>
-            v === null ? [] : [{ time: toSec(t[i]), value: v, color: v >= 0 ? '#26a69a' : '#ef5350' }],
+            v === null ? [] : [{ time: toSec(t[i]), value: v, color: v >= 0 ? UP : DOWN }],
           ),
         );
         m.setData(lineData(t, r.macd));
@@ -622,8 +622,8 @@ export function Chart(props: Props) {
     if (ind.adx) {
       const p = pane++;
       const a = addLine('#f5a623', p, 2);
-      const up = addLine('#26a69a', p);
-      const down = addLine('#ef5350', p);
+      const up = addLine(UP, p);
+      const down = addLine(DOWN, p);
       fns.push((b) => {
         const t = b.map((x) => x.time);
         const r = adx(b, 14);
@@ -693,7 +693,7 @@ export function Chart(props: Props) {
       const fired = a.firedAt !== null;
       return candle.createPriceLine({
         price: a.price,
-        color: fired ? '#5b6573' : a.dir === 'above' ? '#26a69a' : '#ef5350',
+        color: fired ? '#5b6573' : a.dir === 'above' ? UP : DOWN,
         lineWidth: 1,
         lineStyle: fired ? LineStyle.Dotted : LineStyle.Dashed,
         axisLabelVisible: true,

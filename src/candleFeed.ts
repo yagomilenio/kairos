@@ -2,6 +2,7 @@ import { backfillLimit, minIntervalMs, type Interval } from './binance';
 import { fetchCandles, fetchOlderCandles, openCandleStream } from './market';
 import { RateLimitError } from './rateLimit';
 import type { Candle } from './indicators';
+import { errMsg } from './errMsg';
 
 export interface FeedHandlers {
   /** Histórico (carga inicial o tramo antiguo): no pisa lo que ya haya llegado en directo. */
@@ -29,7 +30,7 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     })
     .catch((e: unknown) => {
       // El límite de consultas tiene su propio aviso (LimitNotice).
-      if (!ac.signal.aborted && !(e instanceof RateLimitError)) handlers.onError(e instanceof Error ? e.message : String(e));
+      if (!ac.signal.aborted && !(e instanceof RateLimitError)) handlers.onError(errMsg(e));
     });
 
   const update = (rows: Candle[]) => {
