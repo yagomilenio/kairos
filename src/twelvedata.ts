@@ -8,15 +8,21 @@ export const TWELVE_REST = 'https://api.twelvedata.com';
 export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
 const ticker = (s: string) => s.slice(STOCK_PREFIX.length);
 
-const TD_INTERVALS: Record<Interval, string> = {
+/** Twelve Data no ofrece 12h. */
+const TD_INTERVALS: Partial<Record<Interval, string>> = {
   '1m': '1min',
   '5m': '5min',
   '15m': '15min',
+  '30m': '30min',
   '1h': '1h',
+  '2h': '2h',
   '4h': '4h',
   '1d': '1day',
   '1w': '1week',
+  '1M': '1month',
 };
+
+export const isStockInterval = (interval: Interval): boolean => TD_INTERVALS[interval] !== undefined;
 
 export interface StockMatch extends BaseMatch {
   exchange: string;
@@ -67,7 +73,7 @@ export function parseSeries(body: unknown): Candle[] {
   }
   return s.values
     .map((v) => ({
-      // Se pide en UTC: «2026-12-21 14:30:00» o solo la fecha en diario y semanal.
+      // Se pide en UTC: «2026-12-21 14:30:00» o solo la fecha en diario, semanal y mensual.
       time: Date.parse(v.datetime.includes(' ') ? `${v.datetime.replace(' ', 'T')}Z` : `${v.datetime}T00:00:00Z`),
       open: Number(v.open),
       high: Number(v.high),
@@ -79,10 +85,12 @@ export function parseSeries(body: unknown): Candle[] {
 }
 
 export function seriesUrl(symbol: string, interval: Interval, key: string, limit = 1000, endTime?: number): string {
+  const tdInterval = TD_INTERVALS[interval];
+  if (!tdInterval) throw new Error(`Twelve Data no ofrece velas de ${interval}`);
   const p = new URLSearchParams({
     symbol: ticker(symbol),
     country: 'United States',
-    interval: TD_INTERVALS[interval],
+    interval: tdInterval,
     outputsize: String(Math.min(Math.max(limit, 1), 5000)),
     timezone: 'UTC',
     apikey: key,

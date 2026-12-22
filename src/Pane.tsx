@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart } from './Chart';
 import type { ChartType } from './chartTypes';
-import { backfillLimit, INTERVAL_MS, INTERVALS, mergeCandles, type Interval } from './binance';
-import { fetchCandles, fetchOlderCandles, openCandleStream } from './market';
+import { backfillLimit, INTERVAL_MS, mergeCandles, minIntervalMs, type Interval } from './binance';
+import { fetchCandles, fetchOlderCandles, openCandleStream, intervalsFor } from './market';
 import { RateLimitError } from './rateLimit';
 import type { Drawing } from './drawings';
 import type { Candle } from './indicators';
@@ -42,7 +42,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
       onStatus: noop,
       onReconnect: () => {
         const last = barsRef.current[barsRef.current.length - 1];
-        fetchCandles(symbol, interval, backfillLimit(last?.time, Date.now(), INTERVAL_MS[interval]), ac.signal)
+        fetchCandles(symbol, interval, backfillLimit(last?.time, Date.now(), minIntervalMs(interval)), ac.signal)
           .then((rows) => setBars((b) => mergeCandles(b, rows)))
           .catch(noop);
       },
@@ -69,7 +69,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, onInte
     <div className="pane">
       <div className="pane-bar">
         <select aria-label="Temporalidad del panel" value={interval} onChange={(e) => onInterval(e.target.value as Interval)}>
-          {INTERVALS.map((iv) => (
+          {intervalsFor(symbol).map((iv) => (
             <option key={iv}>{iv}</option>
           ))}
         </select>
