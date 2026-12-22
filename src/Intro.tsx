@@ -25,16 +25,14 @@ const at = (s: number) => ({ animationDelay: `${s}s` });
 
 const clamp = (n: number) => Math.min(Math.max(n, 0), 1);
 
-/** Publica el avance del scroll como variables CSS (--p la entrada, --q la captura) y marca lo que va entrando. */
+/** Publica el avance del scroll como variables CSS (--p, la entrada) y marca lo que va entrando. */
 export function useScrollEffects(ref: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     const update = () => {
       const h = root.clientHeight;
-      const shot = root.querySelector<HTMLElement>('.home-shot-wrap');
       root.style.setProperty('--p', String(clamp(root.scrollTop / (h * 0.7))));
-      if (shot) root.style.setProperty('--q', String(clamp((h - shot.getBoundingClientRect().top) / (h * 0.75))));
       for (const el of root.querySelectorAll('.home-features li')) {
         if (el.getBoundingClientRect().top < h * 0.92) el.classList.add('seen');
       }

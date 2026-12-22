@@ -154,11 +154,25 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .home-hero h1 { margin: 0; font-size: clamp(30px, 6vw, 56px); line-height: 1.1; letter-spacing: -0.02em; }
 .home-hero p { color: var(--muted); font-size: 18px; }
 .home-shot { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); }
-.home-features { list-style: none; margin: 40px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; }
-.home-features li { border-top: 1px solid var(--text); }
-.home-features h2 { margin: 10px 0 4px; font-size: 16px; }
-.home-features p { margin: 0; color: var(--muted); }
-.home-setup { border-top: 1px solid var(--border); padding-top: 16px; }
+.home-demo { text-align: center; }
+.home-demo .home-shot-wrap { width: min(100%, max(320px, (100vh - 250px) * 1.6)); margin: 0 auto; }
+.home-caption { min-height: 2.3em; margin: 0 0 16px; font-size: clamp(30px, 5vw, 60px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; animation: caption 0.45s ease-out; }
+@keyframes caption { from { opacity: 0; translate: 0 16px; } }
+.home-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.home-chapters button { border: 1px solid var(--border-strong); padding: 6px 14px; }
+.home-chapters button[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.home-features { list-style: none; margin: 96px 0; padding: 0; counter-reset: feature; }
+.home-features li { counter-increment: feature; display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 28px 0; border-top: 1px solid var(--text); }
+.home-features li::before { content: '0' counter(feature); color: var(--muted); }
+.home-features h2 { margin: 0; font-size: clamp(30px, 5vw, 60px); letter-spacing: -0.03em; line-height: 1; }
+.home-features p { margin: 0; color: var(--muted); font-size: 18px; }
+.home-end { text-align: center; }
+.home-option { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 0; border-top: 1px solid var(--border); font-size: 18px; }
+summary.home-option { cursor: pointer; list-style: none; }
+summary.home-option::-webkit-details-marker { display: none; }
+.home-end { padding: 80px 0; }
+.home-end .cta { display: inline-block; font-size: 22px; padding: 16px 32px; }
+@media (max-width: 640px) { .home-features li { grid-template-columns: 40px minmax(0, 1fr); } .home-features p { grid-column: 2; } }
 .home footer { font-size: 12px; }
 .home-setup [role='dialog'] { padding: 0 !important; border: 0 !important; }
 .home-setup input { border: 1px solid var(--border-strong); padding: 9px 10px; min-width: 260px; margin: 0 8px 8px 0; }
@@ -193,17 +207,15 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .journey-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #0b0b0c; color: #fff; clip-path: circle(calc(var(--p, 0) * 75vmax) at 50% 50%); }
 .journey canvas { display: block; width: 100%; height: 100%; }
 .journey p { position: absolute; top: 12%; left: 0; right: 0; margin: 0; padding: 0 20px; text-align: center; font-size: clamp(40px, 8vw, 104px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; opacity: 0; }
-.home-shot-wrap { perspective: 1400px; }
-.home-shot-wrap .home-shot { transform-origin: 50% 0; transform: rotateX(calc((1 - var(--q, 0)) * 32deg)) scale(calc(0.82 + var(--q, 0) * 0.18)); opacity: calc(0.25 + var(--q, 0) * 0.75); }
 .home-features li { opacity: 0; translate: 0 24px; transition: opacity 0.5s, translate 0.5s; }
 .home-features li.seen { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) {
   .home > .intro { height: auto; }
   .journey { display: none; }
+  .home-caption { animation: none; }
   .intro-stage { position: static; height: 50vh; }
   .intro-hint { display: none; }
   .intro-logo, .intro-logo span, .intro-logo path, .hero, .intro-chart, .order, .pop { animation: none; }
   .intro-logo { transform: none; opacity: 1; }
-  .home-shot-wrap .home-shot { transform: none; opacity: 1; }
   .home-features li { opacity: 1; translate: none; transition: none; }
 }
