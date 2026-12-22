@@ -1,4 +1,4 @@
-/** Página de presentación ("/"): qué es Kairos, y Google y clave de acciones como opciones. */
+/** Página de presentación ("/"): qué es Kairos, y Google como opción. */
 import { useEffect, useRef, useState } from 'react';
 import { Demo } from './Demo';
 import { createDriveClient, syncWithDrive } from './drive';
@@ -6,8 +6,6 @@ import { getToken, isSignedIn, preloadGis, signIn, syncAvailable } from './googl
 import { Intro, useScrollEffects } from './Intro';
 import { Journey } from './Journey';
 import { Logo } from './Logo';
-import { stockKey } from './market';
-import { StockKeyForm } from './StockKeyForm';
 
 export const CHARTS_HASH = '#/graficas';
 
@@ -20,7 +18,6 @@ const FEATURES = [
 ] as const;
 
 export function Home() {
-  const [hasKey, setHasKey] = useState(() => stockKey() !== '');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
 
   const root = useRef<HTMLDivElement>(null);
@@ -68,25 +65,14 @@ export function Home() {
             </li>
           ))}
         </ul>
-        {(syncAvailable() || !hasKey) && (
+        {syncAvailable() && (
           <section className="home-setup">
-            {syncAvailable() && (
-              <div className="home-option">
-                <span role="status">{sync.msg ?? 'Tus dibujos y ajustes, en tu Google Drive.'}</span>
-                <button className="on" onClick={google} disabled={sync.busy}>
-                  {sync.busy ? 'Sincronizando…' : 'Entrar con Google'}
-                </button>
-              </div>
-            )}
-            {!hasKey && (
-              <details>
-                <summary className="home-option">
-                  <span>Acciones de EE. UU. en la misma gráfica.</span>
-                  <span>Añadir clave +</span>
-                </summary>
-                <StockKeyForm banner onSaved={() => setHasKey(true)} />
-              </details>
-            )}
+            <div className="home-option">
+              <span role="status">{sync.msg ?? 'Tus dibujos y ajustes, en tu Google Drive.'}</span>
+              <button className="on" onClick={google} disabled={sync.busy}>
+                {sync.busy ? 'Sincronizando…' : 'Entrar con Google'}
+              </button>
+            </div>
           </section>
         )}
         <section className="home-end">

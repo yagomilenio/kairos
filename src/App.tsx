@@ -13,6 +13,7 @@ import {
 } from './binance';
 import { Pane } from './Pane';
 import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey, fitInterval, intervalsFor } from './market';
+import { SettingsPanel } from './SettingsPanel';
 import { StockKeyForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { RateLimitError } from './rateLimit';
@@ -22,7 +23,7 @@ import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { History, loadDrawings, type Drawing } from './drawings';
-import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
+import { getToken, invalidateToken, isSignedIn, preloadGis, signIn } from './google-auth';
 import {
   cycleSpeed,
   exitReplay,
@@ -87,7 +88,7 @@ const STATUS_LABELS: Record<string, string> = {
   closed: 'sin conexión',
 };
 
-export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
+export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
   const [live, setLive] = useState<Candle[]>([]);
   const [replay, setReplay] = useState<ReplayState>(idleReplay);
@@ -112,11 +113,10 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
   const [keyVersion, setKeyVersion] = useState(0);
   const onKeySaved = () => {
     setHasKey(true);
-    setEditKey(false);
+    setShowSettings(false);
     setKeyVersion((v) => v + 1);
   };
-  const [keyNotice, setKeyNotice] = useState(!hasKey && !hideKeyNotice);
-  const [editKey, setEditKey] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const bars = visibleBars(replay, live);
 
   useEffect(() => {
@@ -371,29 +371,16 @@ export function App({ hideKeyNotice = false }: { hideKeyNotice?: boolean }) {
           </div>
         </details>
         <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
-        {syncAvailable() && (
-          <div className="group">
-            <button onClick={doSync} disabled={sync.busy}>
-              {sync.busy ? 'Sincronizando…' : 'Sincronizar Drive'}
-            </button>
-            {sync.msg && <span className="sync-msg">{sync.msg}</span>}
-          </div>
-        )}
-        <button className={editKey ? 'on' : ''} onClick={() => setEditKey((v) => !v)}>
-          Clave de acciones
+        <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}>
+          Ajustes
         </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
         {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
-      {editKey && <StockKeyForm banner replace={hasKey} onSaved={onKeySaved} onDismiss={() => setEditKey(false)} />}
-      {!editKey && keyNotice && !hasKey && !isStock && (
-        <StockKeyForm
-          banner
-          onSaved={onKeySaved}
-          onDismiss={() => setKeyNotice(false)}
-        />
+      {showSettings && (
+        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} sync={sync} onSync={doSync} onClose={() => setShowSettings(false)} />
       )}
 
       <div className="main">

@@ -1,0 +1,39 @@
+import { syncAvailable } from './google-auth';
+import { StockKeyForm } from './StockKeyForm';
+
+interface Props {
+  hasKey: boolean;
+  onKeySaved: () => void;
+  sync: { busy: boolean; msg: string | null };
+  onSync: () => void;
+  onClose: () => void;
+}
+
+/** Apartado de ajustes: clave de acciones y cuenta de Google. */
+export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, onClose }: Props) {
+  return (
+    <section className="settings" aria-label="Ajustes">
+      <div className="settings-head">
+        <h2>Ajustes</h2>
+        <button onClick={onClose}>Cerrar</button>
+      </div>
+      <h3>Cuenta de Google</h3>
+      {syncAvailable() ? (
+        <div className="settings-row">
+          <button onClick={onSync} disabled={sync.busy}>
+            {sync.busy ? 'Sincronizando…' : 'Entrar con Google y sincronizar'}
+          </button>
+          <span className="sync-msg" role="status">
+            {sync.msg ?? 'Tus dibujos y ajustes, en tu Google Drive.'}
+          </span>
+        </div>
+      ) : (
+        <p className="muted">
+          El acceso con Google no está configurado en esta instalación: falta <code>VITE_GOOGLE_CLIENT_ID</code>. Los pasos están en el README.
+        </p>
+      )}
+      <h3>Acciones de EE. UU.</h3>
+      <StockKeyForm banner replace={hasKey} onSaved={onKeySaved} />
+    </section>
+  );
+}
