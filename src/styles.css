@@ -58,6 +58,10 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .screener-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .screener-head .note { margin-left: auto; font-size: 11px; }
 .screener-scroll { overflow: auto; }
+.screener-tabs { display: flex; gap: 4px; }
+.screener-close { margin-left: auto; }
+.screener-panel { display: flex; flex-direction: column; min-height: 0; }
+.screener-panel[hidden] { display: none; }
 .screener table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .screener th, .screener td { padding: 9px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
 .screener th { position: sticky; top: 0; z-index: 1; background: var(--bg); }

@@ -44,9 +44,8 @@ import {
   type IndicatorToggles,
   type Settings,
 } from './settings';
-import { Screener } from './Screener';
+import { ScreenerView } from './ScreenerView';
 import { SymbolSearch } from './SymbolSearch';
-import { Stocks } from './Stocks';
 import { rebaseToMain } from './compare';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
@@ -98,7 +97,6 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
-  const [showStocks, setShowStocks] = useState(false);
   const [cmpInput, setCmpInput] = useState(settings.compareSymbol ?? '');
   const [compareLive, setCompareLive] = useState<Candle[]>([]);
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -472,9 +470,6 @@ export function App() {
             {sync.msg && <span className="sync-msg">{sync.msg}</span>}
           </div>
         )}
-        <button className={showStocks ? 'on' : ''} onClick={() => setShowStocks((v) => !v)}>
-          Acciones
-        </button>
         <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
           Screener
         </button>
@@ -585,9 +580,8 @@ export function App() {
         </aside>
       </div>
 
-      {showStocks && <Stocks onClose={() => setShowStocks(false)} />}
       {showScreener && (
-        <Screener
+        <ScreenerView
           symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
           interval={settings.interval}
           current={settings.symbol}

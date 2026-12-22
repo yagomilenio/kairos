@@ -37,7 +37,7 @@ const SPAIN_SCREENER = `https://www.tradingview-widget.com/embed-widget/screener
   }),
 )}`;
 
-export function Stocks({ onClose }: { onClose: () => void }) {
+export function Stocks() {
   const [market, setMarket] = useState<'us' | 'es'>('us');
   const [key, setKey] = useState(() => localStorage.getItem(KEY_STORAGE) ?? '');
   const [draft, setDraft] = useState(key);
@@ -71,9 +71,8 @@ export function Stocks({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <section className="screener" aria-label="Acciones">
+    <>
       <div className="screener-head">
-        <strong>Acciones</strong>
         <button aria-pressed={market === 'us'} onClick={() => setMarket('us')}>
           EE. UU.
         </button>
@@ -93,7 +92,6 @@ export function Stocks({ onClose }: { onClose: () => void }) {
             <button onClick={save}>Guardar y cargar</button>
           </>
         )}
-        <button onClick={onClose}>Cerrar</button>
         {market === 'us' ? (
           <span className="muted note">Datos de Finnhub, uso personal. La clave se guarda solo en este navegador.</span>
         ) : (
@@ -140,6 +138,6 @@ export function Stocks({ onClose }: { onClose: () => void }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </>
   );
 }
