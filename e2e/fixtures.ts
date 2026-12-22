@@ -62,18 +62,6 @@ export async function mockBinance(page: Page): Promise<Mock> {
       ),
     }),
   );
-  // Acciones: búsqueda vacía y velas diarias fijas; la clave «mala» se rechaza.
-  await page.route('https://api.twelvedata.com/**', (route) => {
-    const url = new URL(route.request().url());
-    const body = url.pathname.endsWith('/symbol_search')
-      ? { data: url.searchParams.get('symbol') === 'AAPL' ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }] : [] }
-      : url.searchParams.get('apikey') === 'mala'
-        ? { status: 'error', code: 401 }
-        : {
-            values: [3, 2, 1].map((d) => ({ datetime: `2025-12-0${d}`, open: '100', high: '110', low: '90', close: '105', volume: '1000' })),
-          };
-    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: body });
-  });
   // El WebSocket se acepta y se deja en silencio: no hay tráfico real.
   await page.routeWebSocket(WS, () => {});
   return mock;

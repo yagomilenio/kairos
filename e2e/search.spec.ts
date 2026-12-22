@@ -20,3 +20,15 @@ test('elige un resultado con el ratón', async ({ page }) => {
   await expect(search).toHaveValue('SOLUSDT');
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
+
+test('Intro sin resultados no cambia el símbolo ni cierra la lista', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.click();
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await search.fill('zzzzzzzz');
+  await search.press('Enter');
+  await expect(page.getByRole('listbox')).toContainText('Sin resultados');
+  await search.press('Escape');
+  await expect(search).toHaveValue('BTCUSDT');
+});

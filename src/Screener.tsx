@@ -6,7 +6,10 @@ import {
   COLUMN_BY_KEY,
   COLUMNS,
   computeRow,
+  DEFAULT_COLUMN_KEYS,
   formatValue,
+  matchesColumn,
+  moveColumn,
   requirements,
   signClass,
   sortNullsLast,
@@ -58,6 +61,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
   const [tick, setTick] = useState(0);
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
   // Mientras el selector de columnas está abierto, Escape y el clic fuera lo cierran.
   // Escape se captura y se detiene para que no llegue al manejador global de App.
@@ -183,9 +187,11 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
 
   const byCategory = useMemo(() => {
     const m = new Map<Category, ColumnDef[]>();
-    for (const c of COLUMNS) m.set(c.category, [...(m.get(c.category) ?? []), c]);
+    for (const c of COLUMNS) {
+      if (matchesColumn(c, query)) m.set(c.category, [...(m.get(c.category) ?? []), c]);
+    }
     return [...m.entries()];
-  }, []);
+  }, [query]);
 
   const span = Math.max(visible.length, 1);
 
@@ -199,6 +205,25 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
         <details className="col-picker" ref={pickerRef} onToggle={(e) => setPickerOpen(e.currentTarget.open)}>
           <summary>Columnas</summary>
           <div className="col-menu">
+            <input type="search" aria-label="Buscar columna" placeholder="Buscar columna" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <button onClick={() => onColumnsChange([...DEFAULT_COLUMN_KEYS])}>Restaurar predeterminadas</button>
+            {visible.length > 0 && (
+              <fieldset>
+                <legend>Orden</legend>
+                {visible.map((c, i) => (
+                  <div key={c.key} className="col-order">
+                    <span>{c.label}</span>
+                    <button aria-label={`Subir ${c.label}`} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
+                      ↑
+                    </button>
+                    <button aria-label={`Bajar ${c.label}`} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
+                      ↓
+                    </button>
+                  </div>
+                ))}
+              </fieldset>
+            )}
+            {byCategory.length === 0 && <span className="muted">Sin coincidencias.</span>}
             {byCategory.map(([cat, cols]) => (
               <fieldset key={cat}>
                 <legend>{CATEGORY_LABEL[cat]}</legend>

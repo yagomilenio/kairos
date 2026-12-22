@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 // Si se importara de src/, cambiar la clave por error no rompería este test.
 const KEY = 'kairos:drawings:BTCUSDT';
 
-const overlay = (page: Page) => page.locator('.chart > div > canvas');
+const overlay = (page: Page) => page.locator('.chart .pane:first-child .pane-plot > div > canvas');
 
 /** Píxeles no transparentes del canvas de dibujo: 0 significa que no hay nada pintado. */
 async function paintedPixels(page: Page): Promise<number> {
