@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchKlines, INTERVAL_MS, type Interval } from './binance';
+import { fetchKlines, type Interval } from './binance';
 import { baseAsset, getMarkets, memoryStore, type CoinMarket } from './coingecko';
 import {
   CATEGORY_LABEL,
@@ -131,7 +131,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           req.interval ? fetchKlines(symbol, interval, SCREENER_LIMIT, undefined, ac.signal) : Promise.resolve(null),
           req.dailyDays > 0 ? fetchDailyHistory(symbol, req.dailyDays, ac.signal) : Promise.resolve(null),
         ]);
-        const closed = candles ? dropOpenCandle(candles, INTERVAL_MS[interval], Date.now()) : null;
+        const closed = candles ? dropOpenCandle(candles, interval, Date.now()) : null;
         next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily };
       } catch (e) {
         next = { status: 'error', error: errMsg(e) };

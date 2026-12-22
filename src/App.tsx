@@ -7,11 +7,11 @@ import { useAlerts } from './useAlerts';
 import {
   backfillLimit,
   INTERVAL_MS,
-  INTERVALS,
+  minIntervalMs,
   mergeCandles,
 } from './binance';
 import { Pane } from './Pane';
-import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
+import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey, fitInterval, intervalsFor } from './market';
 import { StockKeyForm } from './StockKeyForm';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
@@ -162,7 +162,7 @@ export function App() {
       onReconnect: () => {
         // El stream solo trae la vela en curso: se piden por REST las del corte.
         const last = liveRef.current[liveRef.current.length - 1];
-        const limit = backfillLimit(last?.time, Date.now(), INTERVAL_MS[settings.interval]);
+        const limit = backfillLimit(last?.time, Date.now(), minIntervalMs(settings.interval));
         fetchCandles(settings.symbol, settings.interval, limit, ac.signal)
           .then((rows) => {
             if (ac.signal.aborted) return;
@@ -338,7 +338,13 @@ export function App() {
   const changeSymbol = (raw: string) => {
     const s = normalizeSymbol(raw);
     if (!isValidSymbol(s)) return;
-    setSettings((v) => ({ ...v, symbol: s, compareSymbol: v.compareSymbol === s ? null : v.compareSymbol }));
+    setSettings((v) => ({
+      ...v,
+      symbol: s,
+      compareSymbol: v.compareSymbol === s ? null : v.compareSymbol,
+      interval: fitInterval(s, v.interval),
+      extraIntervals: v.extraIntervals.map((iv) => fitInterval(s, iv)),
+    }));
     if (settings.compareSymbol === s) setCmpInput('');
   };
 
@@ -400,7 +406,7 @@ export function App() {
         <Logo />
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
-          {INTERVALS.map((iv) => (
+          {intervalsFor(settings.symbol).map((iv) => (
             <button
               key={iv}
               className={iv === settings.interval ? 'on' : ''}

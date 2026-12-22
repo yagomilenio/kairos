@@ -1,10 +1,16 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
-import { fetchKlines, fetchOlder, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
+import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import type { Candle } from './indicators';
 import { isStockSymbol } from './stockSymbol';
-import { fetchStockCandles, TWELVE_KEY_STORAGE } from './twelvedata';
+import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelvedata';
 
 export const STOCK_POLL_MS = 60_000;
+
+/** Temporalidades que ofrece la fuente del símbolo. */
+export const intervalsFor = (symbol: string): readonly Interval[] => (isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS);
+
+/** La temporalidad pedida o, si la fuente no la tiene (12h en acciones), la diaria. */
+export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
 
 export function stockKey(): string {
   try {

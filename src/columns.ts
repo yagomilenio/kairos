@@ -404,7 +404,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     needs: ['daily'],
     dailyDays: 32,
     format: 'compact',
-    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, DAY_MS, c.now), 30) : null),
+    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, '1d', c.now), 30) : null),
   },
 
   /* ---- mercado (CoinGecko) ---- */
