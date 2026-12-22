@@ -20,7 +20,6 @@ import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, ty
 import { adx, atr, bollinger, cci, ema, kdj, macd, momentum, rsi, sma, stochastic, williamsR, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
-import type { ComparePoint } from './compare';
 import {
   fibPrices,
   indexToTime,
@@ -56,8 +55,6 @@ interface Props {
   onNeedOlder: () => void;
   /** Si se pasa, Chart deja aquí una función que devuelve el gráfico con sus dibujos como un canvas (null si aún no está listo). */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
-  /** Línea de un segundo símbolo ya reescalada al precio del principal; undefined = sin comparar. */
-  compare?: ComparePoint[];
 }
 
 const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
@@ -136,7 +133,6 @@ export function Chart(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
-  const compareRef = useRef<ISeriesApi<'Line'> | null>(null);
   const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
   const timesRef = useRef<number[]>([]);
   const firstRef = useRef<number | null>(null);
@@ -687,29 +683,6 @@ export function Chart(props: Props) {
     firstRef.current = bars.length > 0 ? bars[0].time : null;
     redrawRef.current();
   }, [props.bars, props.ivMs, props.chartType]);
-
-  /* ---------- símbolo comparado (línea en el mismo eje de precio que la serie principal) ---------- */
-
-  const hasCompare = props.compare !== undefined;
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || !hasCompare) return;
-    const s = chart.addSeries(LineSeries, { color: '#ffb300', lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, 0);
-    compareRef.current = s;
-    return () => {
-      compareRef.current = null;
-      try {
-        chart.removeSeries(s);
-      } catch {
-        /* el gráfico ya se ha destruido */
-      }
-    };
-  }, [hasCompare]);
-
-  useEffect(() => {
-    compareRef.current?.setData((props.compare ?? []).map((p) => ({ time: toSec(p.time), value: p.value })));
-  }, [props.compare, hasCompare]);
 
   /* ---------- líneas de alerta (price lines nativas de la serie de velas) ---------- */
 

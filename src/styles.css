@@ -154,12 +154,68 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .home-hero h1 { margin: 0; font-size: clamp(30px, 6vw, 56px); line-height: 1.1; letter-spacing: -0.02em; }
 .home-hero p { color: var(--muted); font-size: 18px; }
 .home-shot { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); }
-.home-features { list-style: none; margin: 40px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; }
-.home-features li { border-top: 1px solid var(--text); }
-.home-features h2 { margin: 10px 0 4px; font-size: 16px; }
-.home-features p { margin: 0; color: var(--muted); }
-.home-setup { border-top: 1px solid var(--border); padding-top: 16px; }
+.home-demo { text-align: center; }
+.home-demo .home-shot-wrap { width: min(100%, max(320px, (100vh - 250px) * 1.6)); margin: 0 auto; }
+.home-caption { min-height: 2.3em; margin: 0 0 16px; font-size: clamp(30px, 5vw, 60px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; animation: caption 0.45s ease-out; }
+@keyframes caption { from { opacity: 0; translate: 0 16px; } }
+.home-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.home-chapters button { border: 1px solid var(--border-strong); padding: 6px 14px; }
+.home-chapters button[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.home-features { list-style: none; margin: 96px 0; padding: 0; counter-reset: feature; }
+.home-features li { counter-increment: feature; display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 28px 0; border-top: 1px solid var(--text); }
+.home-features li::before { content: '0' counter(feature); color: var(--muted); }
+.home-features h2 { margin: 0; font-size: clamp(30px, 5vw, 60px); letter-spacing: -0.03em; line-height: 1; }
+.home-features p { margin: 0; color: var(--muted); font-size: 18px; }
+.home-end { text-align: center; }
+.home-option { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 0; border-top: 1px solid var(--border); font-size: 18px; }
+summary.home-option { cursor: pointer; list-style: none; }
+summary.home-option::-webkit-details-marker { display: none; }
+.home-end { padding: 80px 0; }
+.home-end .cta { display: inline-block; font-size: 22px; padding: 16px 32px; }
+@media (max-width: 640px) { .home-features li { grid-template-columns: 40px minmax(0, 1fr); } .home-features p { grid-column: 2; } }
 .home footer { font-size: 12px; }
 .home-setup [role='dialog'] { padding: 0 !important; border: 0 !important; }
 .home-setup input { border: 1px solid var(--border-strong); padding: 9px 10px; min-width: 260px; margin: 0 8px 8px 0; }
 .home-setup [role='dialog'] button { border-color: var(--text); padding: 8px 16px; }
+
+/* Animación de entrada */
+.home > .intro { max-width: none; padding: 0; height: 170vh; pointer-events: none; }
+.intro-stage { position: sticky; top: 0; height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.intro-logo { font-size: clamp(80px, 20vw, 260px); transform: scale(calc(1 - var(--p, 0) * 0.35)); opacity: calc(1 - var(--p, 0)); animation: make-room 0.8s 4.4s ease-in-out both; }
+.intro-logo span { display: inline-block; animation: wipe 0.8s 4.5s ease-out both; }
+.intro-logo path { fill: none; stroke: var(--text); }
+.intro-logo text { fill: var(--up); font-size: 3px; font-weight: 700; letter-spacing: 0.05em; }
+.pop { transform-box: fill-box; transform-origin: center; animation: pop 0.3s ease-out both; }
+.intro-chart { opacity: 0; animation: leave 0.6s 3.2s both; }
+.intro-chart .fall path { stroke: var(--down); }
+.intro-chart .rise path, .intro-chart .order path { stroke: var(--up); }
+.order { animation: appear 0.3s 1.15s both; }
+.hero path { animation: blacken 0.6s 4.5s both; }
+.hero-down { --tint: var(--down); --from: translate(6px, 30px) rotate(0deg) scale(0.8, 0.63); transform: translate(16px, 17px) rotate(135deg); }
+.hero-up { --tint: var(--up); --from: translate(14px, 29px) rotate(0deg) scale(0.8, 0.63); transform: translate(16px, 15px) rotate(45deg); }
+.hero-stem { --tint: var(--up); --from: translate(50px, 3px) rotate(0deg) scale(0.8, 0.42); transform: translate(10px, 16px); }
+.hero { animation: form 1.1s 3.2s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.intro-hint { position: absolute; bottom: 24px; color: var(--muted); font-size: 14px; opacity: calc(1 - var(--p, 0) * 1.25); animation: appear 0.4s 5.2s backwards; }
+@keyframes pop { from { opacity: 0; transform: scaleY(0); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes leave { from { opacity: 1; } to { opacity: 0; } }
+@keyframes form { from { transform: var(--from); } }
+@keyframes blacken { from { stroke: var(--tint); } }
+@keyframes make-room { from { translate: 1.14em 0; } to { translate: 0 0; } }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+.home > .journey { position: relative; z-index: 2; max-width: none; margin-top: -170vh; padding: 0; height: 480vh; pointer-events: none; }
+.journey-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #0b0b0c; color: #fff; clip-path: circle(calc(var(--p, 0) * 75vmax) at 50% 50%); }
+.journey canvas { display: block; width: 100%; height: 100%; }
+.journey p { position: absolute; top: 12%; left: 0; right: 0; margin: 0; padding: 0 20px; text-align: center; font-size: clamp(40px, 8vw, 104px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; opacity: 0; }
+.home-features li { opacity: 0; translate: 0 24px; transition: opacity 0.5s, translate 0.5s; }
+.home-features li.seen { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .home > .intro { height: auto; }
+  .journey { display: none; }
+  .home-caption { animation: none; }
+  .intro-stage { position: static; height: 50vh; }
+  .intro-hint { display: none; }
+  .intro-logo, .intro-logo span, .intro-logo path, .hero, .intro-chart, .order, .pop { animation: none; }
+  .intro-logo { transform: none; opacity: 1; }
+  .home-features li { opacity: 1; translate: none; transition: none; }
+}
