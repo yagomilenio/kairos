@@ -118,7 +118,7 @@ test('las columnas de ticker y de mercado cargan sus fuentes y se formatean', as
   expect((geckoReqs[0].searchParams.get('symbols') ?? '').split(',').sort()).toEqual(['bnb', 'btc', 'eth', 'sol']);
 
   // Ordenar por Ranking: el primer clic es ascendente (firstDir 'asc'), asi que BTC (1) va primero.
-  await screener.getByRole('button', { name: 'Ranking' }).click();
+  await screener.getByRole('button', { name: 'Ranking', exact: true }).click();
   await expect(screener.getByRole('columnheader', { name: /Ranking/ })).toHaveAttribute('aria-sort', 'ascending');
   await expect(screener.locator('tbody tr').first()).toContainText('BTCUSDT');
   await expect(screener.locator('tbody tr').last()).toContainText('SOLUSDT');

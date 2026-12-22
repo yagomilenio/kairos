@@ -42,7 +42,12 @@ export function distToDrawing(d: Drawing, pt: Pt, proj: Projector): number {
   const P = pts as Pt[];
   switch (d.kind) {
     case 'trend':
+    case 'arrow':
       return distToSegment(pt, P[0], P[1]);
+    case 'extended':
+      return Math.min(distToSegment(pt, P[0], P[1], true), distToSegment(pt, P[1], P[0], true));
+    case 'measure':
+      return distToRect(pt, P[0], P[1]);
     case 'ray':
       return distToSegment(pt, P[0], P[1], true);
     case 'hline':

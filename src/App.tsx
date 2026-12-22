@@ -54,6 +54,9 @@ const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
   ['trend', 'Tendencia'],
   ['ray', 'Rayo'],
+  ['extended', 'Línea ext.'],
+  ['arrow', 'Flecha'],
+  ['measure', 'Medir'],
   ['hline', 'Línea H'],
   ['vline', 'Línea V'],
   ['rect', 'Rectángulo'],
@@ -69,6 +72,12 @@ const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] =
   ['rsi', 'RSI'],
   ['macd', 'MACD'],
   ['kdj', 'KDJ'],
+  ['atr', 'ATR'],
+  ['stoch', 'Estocástico'],
+  ['cci', 'CCI'],
+  ['willr', 'Williams %R'],
+  ['momentum', 'Momentum'],
+  ['adx', 'ADX'],
 ];
 
 const STATUS_LABELS: Record<string, string> = {
