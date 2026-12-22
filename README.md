@@ -1,28 +1,54 @@
 # Kairos
 
-Gráficos de velas en el navegador, con herramientas de dibujo, indicadores, watchlist y replay. Web estática, sin backend.
+**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor propio y con el código abierto.**
+
+Dibuja sobre el gráfico, combina indicadores, ponte alertas y ensaya barra a barra con el replay.
+
+![Gráfico de BTCUSDT en Kairos con Bandas de Bollinger, volumen y RSI](docs/screenshot.png)
+
+## Arranca en un minuto
+
+Necesitas Node.js (el CI usa la versión 24). Para cripto no hace falta ninguna clave.
+
+```bash
+git clone https://github.com/yagomilenio/kairos.git
+cd kairos
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173.
+
+## Qué puedes hacer
+
+- **Ver el mercado en directo.** Cripto spot de Binance, de 1 minuto a 1 año, con velas, Heikin Ashi, barras, línea, área o baseline.
+- **Comparar temporalidades.** Hasta cuatro gráficas del mismo símbolo a la vez.
+- **Dibujar.** Tendencias, rayos, líneas, flechas, rectángulos, Fibonacci, medición y texto, con deshacer y rehacer.
+- **Usar 13 indicadores.** SMA, EMA, Bollinger, volumen, RSI, MACD, KDJ, ATR, estocástico, CCI, Williams %R, momentum y ADX.
+- **Practicar con replay.** Avanza barra a barra, de 0.5x a 10x.
+- **Filtrar con el screener.** Tu watchlist en una tabla con las columnas que elijas.
+- **Recibir alertas de precio** mientras la pestaña esté abierta.
+- **Llevarte los datos.** Gráfico en PNG, velas en CSV y copia opcional en tu Google Drive.
+
+## Acciones de EE. UU. y España
+
+Cada usuario pone sus propias claves gratuitas, que se guardan solo en su navegador:
+
+- **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
+- **Screener de acciones de EE. UU.:** Finnhub.
+- **Screener de España:** widget de TradingView, sin clave.
+
+## Tus datos se quedan contigo
+
+Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor.
+
+## Por dentro
+
+- TypeScript, React y Vite.
+- [Lightweight Charts](https://github.com/tradingview/lightweight-charts), con una capa canvas propia para los dibujos.
+- Tests de lógica con Vitest y de navegador con Playwright, ejecutados en CI.
 
 Inspirado en OpenBar (margbug01/OpenBar).
-
-## Stack
-
-- TypeScript + Vite + React (el gráfico se monta como un componente con refs y el resto de la UI es estado simple).
-- [Lightweight Charts](https://github.com/tradingview/lightweight-charts) para velas e indicadores, con una capa canvas propia encima para los dibujos.
-- Vitest para la lógica pura.
-
-## Funciones
-
-- Cripto spot desde las APIs públicas de Binance (`data-api.binance.vision`): históricos por REST con paginación hacia atrás y kline por WebSocket con reconexión.
-- Indicadores: SMA, EMA, Bollinger, volumen, RSI (Wilder), MACD, KDJ.
-- Dibujos anclados a (tiempo, precio): tendencia, rayo, línea horizontal y vertical, rectángulo, Fibonacci, texto. Deshacer/rehacer con instantáneas.
-- Watchlist, ajustes y dibujos persistidos en `localStorage`.
-- Alertas de precio por símbolo (cruce por encima o por debajo de un nivel), con línea en el gráfico y aviso del navegador. Ver "Alertas de precio" más abajo.
-- Replay de barras con velocidades 0.5/1/2/5/10.
-- Copia de seguridad opcional en Google Drive (ver más abajo).
-- Exportación del gráfico a CSV y PNG.
-- Screener de la watchlist con columnas elegibles (precio, técnicos, rendimiento, riesgo, volumen y mercado).
-- Gráfico de acciones de EE. UU. con el widget de TradingView, sin clave. En acciones no funcionan los dibujos, indicadores, alertas, replay ni exportación propios de Kairos.
-- Analizador de acciones: EE. UU. con Finnhub (cada usuario pone su clave) y España con un widget de TradingView.
 
 ## Fuentes de datos y condiciones
 
@@ -30,7 +56,8 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 
 - Binance: velas y ticker de cripto.
 - CoinGecko: datos de mercado del screener.
-- Finnhub: acciones de EE. UU. La clave es personal: se guarda en el navegador y no debe compartirse.
+- Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
+- Finnhub: screener de acciones de EE. UU. La clave es personal y no debe compartirse.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 
@@ -39,7 +66,6 @@ Los datos, ratings y alertas son orientativos y no son una recomendación de inv
 ## Scripts
 
 ```
-npm install
 npm run dev      # servidor de desarrollo
 npm test         # tests (Vitest)
 npm run build    # tsc + build estático en dist/
@@ -97,8 +123,9 @@ Cómo funciona:
 
 ## Limitaciones conocidas
 
-- Gráfico y screener: solo cripto spot de Binance.
-- Analizador de acciones: lista fija de valores de EE. UU., sujeta a los límites del plan de Finnhub.
+- Cripto: solo spot de Binance.
+- Screener de EE. UU.: lista fija de 10 valores.
+- Acciones: sujetas a los límites de los planes de Twelve Data y Finnhub.
 - Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin trading, sin Pine.
 - Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").
