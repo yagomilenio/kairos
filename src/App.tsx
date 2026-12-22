@@ -16,6 +16,7 @@ import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey, fitInterva
 import { SettingsPanel } from './SettingsPanel';
 import { StockKeyForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
+import { ChartLoader } from './ChartLoader';
 import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
@@ -417,6 +418,9 @@ export function App() {
                 error && <div className="error">{error}</div>
               )}
               {isStock && <LimitNotice />}
+              {!error && (!isStock || hasKey) && (
+                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={live.length === 0} isStock={isStock} />
+              )}
               <Chart
                 bars={bars}
                 ivMs={ivMs}
