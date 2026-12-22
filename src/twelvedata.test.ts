@@ -31,7 +31,6 @@ describe('twelvedata', () => {
 
   it('convierte los errores del cuerpo en mensajes', () => {
     expect(() => parseSeries({ status: 'error', code: 401 })).toThrow('Clave');
-    expect(() => parseSeries({ status: 'error', code: 429 })).toThrow('Límite');
   });
 
   it('pide el ticker sin prefijo, en UTC', () => {

@@ -1,6 +1,7 @@
 /** Acciones de EE. UU. con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
+import { limitKind, withLimit } from './rateLimit';
 import { isStockSymbol, STOCK_PREFIX, type StockMatch as BaseMatch } from './stockSymbol';
 
 export const TWELVE_REST = 'https://api.twelvedata.com';
@@ -62,7 +63,6 @@ export function parseSeries(body: unknown): Candle[] {
   const s = (body ?? {}) as Series;
   if (s.status === 'error' || !Array.isArray(s.values)) {
     if (s.code === 401) throw new Error('Clave de Twelve Data no válida');
-    if (s.code === 429) throw new Error('Límite de Twelve Data alcanzado (8 por minuto, 800 al día)');
     throw new Error(s.message ?? 'Respuesta no válida de Twelve Data');
   }
   return s.values
@@ -100,6 +100,16 @@ export async function fetchStockCandles(
   signal?: AbortSignal,
 ): Promise<Candle[]> {
   if (!key) throw new Error('Falta tu clave de Twelve Data');
-  const res = await fetch(seriesUrl(symbol, interval, key, limit, endTime), { signal });
-  return parseSeries(await res.json());
+  const url = seriesUrl(symbol, interval, key, limit, endTime);
+  return withLimit<Candle[]>(
+    key,
+    async () => {
+      // Las consultas van en cola: una colgada no puede retener a las demás.
+      const timeout = AbortSignal.timeout(20_000);
+      const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+      const body = (await res.json()) as Series | null;
+      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
+    },
+    signal,
+  );
 }

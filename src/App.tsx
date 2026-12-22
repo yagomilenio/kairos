@@ -13,6 +13,8 @@ import {
 import { Pane } from './Pane';
 import { fetchCandles, fetchOlderCandles, openCandleStream, stockKey } from './market';
 import { StockKeyForm } from './StockKeyForm';
+import { LimitNotice } from './LimitNotice';
+import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
 import type { Candle } from './indicators';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
@@ -147,7 +149,8 @@ export function App() {
     fetchCandles(settings.symbol, settings.interval, 1000, ac.signal)
       .then((rows) => setLive((b) => mergeCandles(rows, b)))
       .catch((e: unknown) => {
-        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        // El límite de consultas tiene su propio aviso (LimitNotice).
+        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setError(e instanceof Error ? e.message : String(e));
       });
     const stream = openCandleStream(settings.symbol, settings.interval, {
       onEvent: (e) => {
@@ -197,7 +200,7 @@ export function App() {
         setCompareLive((b) => mergeCandles(rows, b));
       })
       .catch((e: unknown) => {
-        if (!ac.signal.aborted) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
+        if (!ac.signal.aborted && !(e instanceof RateLimitError)) setCompareError(`Comparación ${sym}: ${e instanceof Error ? e.message : String(e)}`);
       });
     const stream = openCandleStream(sym, settings.interval, {
       onEvent: (e) => setCompareLive((b) => mergeCandles(b, [e.candle])),
@@ -520,6 +523,7 @@ export function App() {
                 error && <div className="error">{error}</div>
               )}
               {compareError && <div className="error">{compareError}</div>}
+              {(isStock || isStockSymbol(settings.compareSymbol ?? '')) && <LimitNotice />}
               <Chart
                 bars={bars}
                 ivMs={ivMs}
