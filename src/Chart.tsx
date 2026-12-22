@@ -75,6 +75,9 @@ interface DragState {
   moved: boolean;
 }
 
+/** El deslizamiento vertical con el dedo se deja a la página; el resto de gestos, al gráfico. */
+const TOUCH_SCROLL = { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false };
+
 const UP = '#26a69a';
 const DOWN = '#ef5350';
 /** Tinta del tema claro: línea y área en negro; velas, barras y volumen van en verde/rojo. */
@@ -355,6 +358,7 @@ export function Chart(props: Props) {
     if (!host) return;
     const chart = createChart(host, {
       autoSize: true,
+      handleScroll: TOUCH_SCROLL,
       // Sin el logo: el aviso NOTICE y el enlace a tradingview.com van en el pie (App.tsx). No quitar uno sin el otro.
       layout: { attributionLogo: false, background: { type: ColorType.Solid, color: PAPER }, textColor: '#6b6b6b' },
       grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } },
@@ -417,7 +421,7 @@ export function Chart(props: Props) {
     const host = hostRef.current;
     if (!host) return;
 
-    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on, handleScale: on });
+    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on ? TOUCH_SCROLL : false, handleScale: on });
 
     const local = (e: PointerEvent): Pt => {
       const r = host.getBoundingClientRect();
@@ -501,9 +505,16 @@ export function Chart(props: Props) {
       window.addEventListener('pointercancel', onCancel);
     };
 
+    // mientras se arrastra un dibujo, el dedo no debe desplazar la página
+    const onTouchMove = (e: TouchEvent) => {
+      if (dragRef.current) e.preventDefault();
+    };
+
     host.addEventListener('pointerdown', onDown, true);
+    host.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
     return () => {
       host.removeEventListener('pointerdown', onDown, true);
+      host.removeEventListener('touchmove', onTouchMove, true);
       finish(false);
     };
   }, []);

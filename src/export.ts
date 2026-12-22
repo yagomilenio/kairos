@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type { Candle } from './indicators';
 
 export const CSV_HEADER = 'time,open,high,low,close,volume';
@@ -19,8 +22,28 @@ export function exportFileName(symbol: string, interval: string, ext: 'csv' | 'p
   return `${safeSymbol}_${safeInterval}_${day}.${ext}`;
 }
 
-/** Dispara la descarga de un Blob en el navegador. */
-export function downloadBlob(blob: Blob, fileName: string): void {
+const toBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(new Error('No se pudo leer el fichero'));
+    reader.readAsDataURL(blob);
+  });
+
+/** El WebView de Android ignora los enlaces de descarga: se escribe en la caché y se abre «Compartir». */
+async function shareBlob(blob: Blob, fileName: string): Promise<void> {
+  const { uri } = await Filesystem.writeFile({ path: fileName, data: await toBase64(blob), directory: Directory.Cache });
+  try {
+    await Share.share({ title: fileName, files: [uri] });
+  } catch (e) {
+    // cerrar el menú de compartir sin elegir nada no es un fallo
+    if (!/cancell?ed/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+}
+
+/** Guarda un Blob: descarga en el navegador, menú «Compartir» en la app. */
+export async function downloadBlob(blob: Blob, fileName: string): Promise<void> {
+  if (Capacitor.isNativePlatform()) return shareBlob(blob, fileName);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -31,8 +54,8 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadCsv(bars: readonly Candle[], fileName: string): void {
-  downloadBlob(new Blob([candlesToCsv(bars)], { type: 'text/csv;charset=utf-8' }), fileName);
+export function downloadCsv(bars: readonly Candle[], fileName: string): Promise<void> {
+  return downloadBlob(new Blob([candlesToCsv(bars)], { type: 'text/csv;charset=utf-8' }), fileName);
 }
 
 /**
@@ -57,8 +80,7 @@ export function downloadCanvasPng(canvas: HTMLCanvasElement, fileName: string): 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) return reject(new Error('No se pudo generar el PNG'));
-      downloadBlob(blob, fileName);
-      resolve();
+      downloadBlob(blob, fileName).then(resolve, reject);
     }, 'image/png');
   });
 }
