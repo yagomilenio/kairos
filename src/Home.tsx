@@ -1,7 +1,9 @@
 /** Página de presentación ("/"): qué es Kairos, y Google y clave de acciones como opciones. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createDriveClient, syncWithDrive } from './drive';
 import { getToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
+import { Intro, useScrollEffects } from './Intro';
+import { Journey } from './Journey';
 import { Logo } from './Logo';
 import { stockKey } from './market';
 import { StockKeyForm } from './StockKeyForm';
@@ -23,6 +25,9 @@ export function Home() {
   const [hasKey, setHasKey] = useState(() => stockKey() !== '');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
 
+  const root = useRef<HTMLDivElement>(null);
+  useScrollEffects(root);
+
   useEffect(() => {
     preloadGis();
   }, []);
@@ -39,13 +44,15 @@ export function Home() {
   };
 
   return (
-    <div className="home">
+    <div className="home" ref={root}>
       <header className="home-top">
         <Logo />
         <a className="cta" href={CHARTS_HASH}>
           Abrir las gráficas
         </a>
       </header>
+      <Intro />
+      <Journey />
       <main>
         <section className="home-hero">
           <h1>Lee el mercado y elige tu momento.</h1>
@@ -54,7 +61,9 @@ export function Home() {
             Empezar ahora
           </a>
         </section>
-        <img className="home-shot" src="graficas.png" alt="Pantalla de gráficas de Kairos" width={1280} height={800} />
+        <div className="home-shot-wrap">
+          <img className="home-shot" src="graficas.png" alt="Pantalla de gráficas de Kairos" width={1280} height={800} />
+        </div>
         <ul className="home-features">
           {FEATURES.map(([title, text]) => (
             <li key={title}>
