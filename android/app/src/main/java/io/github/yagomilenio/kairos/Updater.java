@@ -80,14 +80,21 @@ public class Updater extends Plugin {
         conn.setInstanceFollowRedirects(true);
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(60000);
-        try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+        int expected;
+        try {
+            int status = conn.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) throw new Exception("Respuesta HTTP " + status);
+            expected = conn.getContentLength(); // -1 si el servidor no lo indica
+            try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            }
         } finally {
             conn.disconnect();
         }
         if (apk.length() == 0) throw new Exception("Descarga vacía");
+        if (expected >= 0 && apk.length() != expected) throw new Exception("Descarga incompleta");
         return apk;
     }
 }
