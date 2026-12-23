@@ -1,6 +1,6 @@
-/** Aviso de actualización de la app Android: comprueba al abrir y descarga el APK de la release. */
+/** Aviso de actualización de la app Android: comprueba al abrir y al volver, y descarga el APK de la release. */
 import { useEffect, useState } from 'react';
-import { checkUpdate, installUpdate, type Update } from './update';
+import { installUpdate, watchUpdates, type Update } from './update';
 
 const DISMISSED_KEY = 'kairos.updateDismissed';
 
@@ -8,19 +8,13 @@ export function UpdateBanner() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [state, setState] = useState<'idle' | 'downloading' | 'error'>('idle');
 
-  useEffect(() => {
-    let alive = true;
-    checkUpdate()
-      .then((u) => {
-        if (alive && u && localStorage.getItem(DISMISSED_KEY) !== u.version) setUpdate(u);
-      })
-      .catch(() => {
-        // Sin red o sin GitHub no hay aviso: la app sigue como siempre.
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  useEffect(
+    () =>
+      watchUpdates((u) => {
+        if (localStorage.getItem(DISMISSED_KEY) !== u.version) setUpdate(u);
+      }),
+    [],
+  );
 
   if (!update) return null;
 

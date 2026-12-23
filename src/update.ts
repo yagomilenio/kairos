@@ -58,3 +58,44 @@ export async function checkUpdate(fetchFn: typeof fetch = fetch): Promise<Update
 export function installUpdate(update: Update): Promise<void> {
   return bridge.install({ url: update.apkUrl });
 }
+
+export const RECHECK_MS = 10 * 60_000;
+
+/**
+ * Busca actualización ahora y cada vez que la app vuelve a primer plano (como mucho
+ * una consulta correcta cada RECHECK_MS). Devuelve la función que deja de vigilar.
+ */
+export function watchUpdates(
+  onUpdate: (update: Update) => void,
+  doc: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> = document,
+  check: () => Promise<Update | null> = checkUpdate,
+  now: () => number = Date.now,
+): () => void {
+  let alive = true;
+  let busy = false;
+  let checkedAt = -Infinity;
+  const run = () => {
+    if (busy || now() - checkedAt < RECHECK_MS) return;
+    busy = true;
+    check()
+      .then((u) => {
+        checkedAt = now();
+        if (alive && u) onUpdate(u);
+      })
+      .catch(() => {
+        // Sin red o sin GitHub no hay aviso: se reintenta al volver a la app.
+      })
+      .finally(() => {
+        busy = false;
+      });
+  };
+  const onVisibility = () => {
+    if (doc.visibilityState === 'visible') run();
+  };
+  doc.addEventListener('visibilitychange', onVisibility);
+  run();
+  return () => {
+    alive = false;
+    doc.removeEventListener('visibilitychange', onVisibility);
+  };
+}
