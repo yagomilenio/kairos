@@ -89,11 +89,16 @@ export async function mockBinance(page: Page): Promise<Mock> {
   return mock;
 }
 
+// auto: ningún test debe depender de la red real (Binance/Twelve Data); sin esto,
+// los que no pedían el mock fallaban donde Binance no responde.
 export const test = base.extend<{ mock: Mock }>({
-  mock: async ({ page }, use) => {
-    const mock = await mockBinance(page);
-    await use(mock);
-  },
+  mock: [
+    async ({ page }, use) => {
+      const mock = await mockBinance(page);
+      await use(mock);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

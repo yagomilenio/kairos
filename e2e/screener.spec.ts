@@ -146,11 +146,15 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await mockTicker(page);
   await mockCoinGecko(page);
 
-  const screener = await openScreener(page);
+  // La herramienta se elige en gráficas: con el screener abierto, la barra queda oculta.
+  await page.goto('/#/graficas');
   const tools = page.locator('aside.tools');
   await tools.getByRole('button', { name: 'Rectángulo', exact: true }).click();
   await expect(tools.locator('button.on')).toHaveText('Rectángulo');
 
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  const screener = page.getByRole('region', { name: 'Screener' });
+  await expect(screener).toBeVisible();
   const picker = screener.locator('details.col-picker');
   await screener.getByText('Columnas', { exact: true }).click();
   await expect(picker).toHaveJSProperty('open', true);
@@ -158,6 +162,7 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await page.keyboard.press('Escape');
   await expect(picker).toHaveJSProperty('open', false);
   // El Escape lo consume el selector: no llega al manejador global de App.
+  await screener.getByRole('button', { name: '← Gráficas' }).click();
   await expect(tools.locator('button.on')).toHaveText('Rectángulo');
 
   // Con el selector cerrado, Escape vuelve a funcionar como antes.
