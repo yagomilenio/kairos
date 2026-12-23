@@ -5,6 +5,7 @@ import { INTERVAL_MS, type Interval } from './binance';
 import { intervalsFor } from './market';
 import { isStockSymbol } from './stockSymbol';
 import { useCandles } from './useCandles';
+import { useEur } from './fx';
 import type { Drawing } from './drawings';
 import type { IndicatorToggles } from './settings';
 
@@ -14,6 +15,7 @@ interface Props {
   indicators: IndicatorToggles;
   chartType: ChartType;
   drawings: Drawing[];
+  eur: boolean;
   onInterval: (iv: Interval) => void;
   onClose: () => void;
 }
@@ -21,9 +23,15 @@ interface Props {
 const noop = () => {};
 
 /** Gráfico adicional de solo lectura. Se monta con `key` por símbolo e intervalo: cada par empieza de cero. */
-export function Pane({ symbol, interval, indicators, chartType, drawings, onInterval, onClose }: Props) {
+export function Pane({ symbol, interval, indicators, chartType, drawings, eur, onInterval, onClose }: Props) {
   // Sin keyVersion: App vuelve a montar el panel al guardar una clave.
-  const { bars, error, needOlder } = useCandles(symbol, interval, 0);
+  const candles = useCandles(symbol, interval, 0);
+  const fx = useEur(candles.bars, interval, eur);
+  const { bars } = fx;
+  const error = candles.error ?? fx.error;
+  const needOlder = () => {
+    if (!fx.noOlder) candles.needOlder();
+  };
 
   return (
     <div className="pane">

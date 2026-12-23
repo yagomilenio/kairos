@@ -36,10 +36,9 @@ Abre http://localhost:5173.
 
 ## Acciones de EE. UU. y España
 
-Cada usuario pone sus propias claves gratuitas, que se guardan solo en su navegador:
+La gráfica de EE. UU. usa una clave gratuita propia, que se guarda solo en el navegador:
 
 - **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
-- **Screener de acciones de EE. UU.:** Finnhub.
 - **Screener de España:** widget de TradingView, sin clave.
 
 ## Tus datos se quedan contigo
@@ -61,7 +60,6 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - Binance: velas y ticker de cripto.
 - CoinGecko: datos de mercado del screener.
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
-- Finnhub: screener de acciones de EE. UU. La clave es personal y no debe compartirse.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 
@@ -128,8 +126,7 @@ Cómo funciona:
 ## Limitaciones conocidas
 
 - Cripto: solo spot de Binance.
-- Screener de EE. UU.: lista fija de 10 valores.
-- Acciones: sujetas a los límites de los planes de Twelve Data y Finnhub.
+- Acciones: sujetas a los límites de los planes de Twelve Data.
 - Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin trading, sin Pine.
 - Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").

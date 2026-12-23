@@ -56,13 +56,14 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .limit { display: flex; align-items: center; gap: 8px; }
 .limit svg { flex: none; }
 .replay input[type=range] { flex: 1; min-width: 120px; }
-.screener { flex: 0 1 auto; max-height: 40%; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.screener { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.app.screener-open > :not(.screener) { display: none; }
+.screener-frame { flex: 1; width: 100%; min-height: 320px; border: 0; }
 .screener-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .screener-head .note { margin-left: auto; font-size: 11px; }
-.screener-scroll { overflow: auto; }
+.screener-scroll { flex: 1; min-height: 0; overflow: auto; }
 .screener-tabs { display: flex; gap: 4px; }
-.screener-close { margin-left: auto; }
-.screener-panel { display: flex; flex-direction: column; min-height: 0; }
+.screener-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .screener-panel[hidden] { display: none; }
 .screener table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .screener th, .screener td { padding: 9px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
@@ -80,7 +81,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .screener .err { color: var(--down); }
 .screener .col-picker { position: relative; }
 .screener .col-picker summary { cursor: pointer; color: var(--muted); font-size: 11px; text-transform: uppercase; }
-.screener .col-menu { position: absolute; z-index: 6; bottom: 100%; right: 0; width: max-content; min-width: 180px; max-width: 90vw; max-height: min(50vh, 480px); overflow: auto; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; }
+.screener .col-menu { position: absolute; z-index: 6; top: 100%; right: 0; width: max-content; min-width: 180px; max-width: 90vw; max-height: min(50vh, 480px); overflow: auto; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; }
 .screener .col-menu fieldset { border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
 .screener .col-menu legend { padding: 0; color: var(--muted); font-size: 11px; text-transform: uppercase; }
 .screener .col-menu label { display: block; white-space: nowrap; font-size: 12px; cursor: pointer; }
@@ -137,7 +138,6 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
   .watch { width: auto; overflow: visible; padding: 16px 12px; border-left: 0; border-top: 1px solid var(--border); }
   .panes.n2, .panes.n3, .panes.n4 { grid-template-columns: minmax(0, 1fr); }
   .panes.n3 > :first-child { grid-column: auto; }
-  .screener { max-height: 60vh; }
   .attribution { margin-left: 0; }
 }
 
@@ -234,3 +234,48 @@ summary.home-option::-webkit-details-marker { display: none; }
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--text); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* Arranque en la app */
+.splash { position: fixed; inset: 0; z-index: 100; background: var(--bg); }
+.splash .intro, .splash .intro-stage { height: 100%; }
+.splash .intro-hint { display: none; }
+.welcome { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 32px 24px 24px; font-size: 16px; line-height: 1.4; }
+.welcome .brand { font-size: 40px; }
+.welcome h1 { margin: 16px 0 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
+.welcome ul { list-style: none; margin: 0; padding: 0; }
+.welcome li { padding: 12px 0; border-top: 1px solid var(--border); }
+.welcome h2 { margin: 0; font-size: 18px; }
+.welcome li p { margin: 2px 0 0; color: var(--muted); }
+.welcome > p { margin: auto 0 0; font-size: 12px; }
+.welcome button { flex: none; padding: 16px; font-size: 18px; }
+
+/* ---------- móvil en horizontal: poca altura, la gráfica manda ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app { height: 100dvh; min-height: 0; }
+  .bar, .replay { gap: 6px; padding: 3px 8px; }
+  .bar .brand { display: none; }
+  .bar .search, .bar .sym { width: 130px; }
+  .main { flex: 1; flex-direction: row; min-height: 0; }
+  .chart { flex: 1; height: auto; min-height: 0; order: 0; }
+  .tools { width: 120px; flex-direction: column; padding: 4px; overflow: auto; border-top: 0; border-right: 1px solid var(--border); }
+  .watch { width: 140px; padding: 6px 8px; overflow: auto; border-top: 0; border-left: 1px solid var(--border); }
+  .panes.n2, .panes.n3, .panes.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panes.n3 > :first-child { grid-column: span 2; }
+  .menu-body { max-height: 60vh; overflow: auto; }
+  .settings { max-height: 55vh; }
+  .screener-head { padding: 3px 8px; }
+  .attribution { font-size: 9px; }
+}
+
+.app.home-open > :not(.favorites):not(.settings) { display: none; }
+.favorites { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; font-size: 16px; }
+.favorites-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.favorites .search input { width: 100%; box-sizing: border-box; padding: 10px 12px; }
+.favorites h2 { margin: 24px 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted); }
+.favorites ul { list-style: none; margin: 0; padding: 0; }
+.favorites li button { display: grid; grid-template-columns: 1fr auto 90px; gap: 12px; width: 100%; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; text-align: left; font-size: 16px; }
+.favorites .num { text-align: right; font-variant-numeric: tabular-nums; }
+.favorites .muted { color: var(--muted); }
+.favorites .pos { color: var(--up); }
+.favorites .neg { color: var(--down); }
+.bar .home-button { background: none; border: 0; padding: 0; }

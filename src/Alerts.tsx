@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { AlertsApi } from './useAlerts';
 
-export function AlertsPanel({ api }: { api: AlertsApi }) {
+export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
   const [text, setText] = useState('');
   const level = Number(text.replace(',', '.'));
   const valid = text.trim() !== '' && Number.isFinite(level) && level > 0 && api.price !== null;
@@ -22,6 +22,9 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
           </button>
         </div>
       ))}
+      {readOnly ? (
+        <p>Precios en USD. Para crear alertas, cambia a USD.</p>
+      ) : (
       <div className="alert-form">
         <input
           value={text}
@@ -37,6 +40,7 @@ export function AlertsPanel({ api }: { api: AlertsApi }) {
           Crear
         </button>
       </div>
+      )}
       <ul className="alert-list">
         {api.alerts.map((a) => (
           <li key={a.id} className={a.firedAt !== null ? 'fired' : ''}>

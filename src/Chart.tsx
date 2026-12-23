@@ -415,6 +415,32 @@ export function Chart(props: Props) {
     };
   }, [props.chartType]);
 
+  /* ---------- escala de precios con el dedo ---------- */
+
+  // La librería también aplica vertTouchDrag al eje de precios: se activa solo mientras se toca el eje.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const vertDrag = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: { ...TOUCH_SCROLL, vertTouchDrag: on } });
+    const onStart = (e: TouchEvent) => {
+      const chart = chartRef.current;
+      if (!chart || e.touches.length !== 1) return;
+      const x = e.touches[0].clientX - host.getBoundingClientRect().left;
+      if (x >= host.clientWidth - chart.priceScale('right').width()) vertDrag(true);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) vertDrag(false);
+    };
+    host.addEventListener('touchstart', onStart, { capture: true, passive: true });
+    host.addEventListener('touchend', onEnd);
+    host.addEventListener('touchcancel', onEnd);
+    return () => {
+      host.removeEventListener('touchstart', onStart, { capture: true });
+      host.removeEventListener('touchend', onEnd);
+      host.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
+
   /* ---------- mover dibujos y arrastrar anclajes (solo con la herramienta cursor) ---------- */
 
   useEffect(() => {

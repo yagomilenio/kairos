@@ -1,0 +1,97 @@
+/** Inicio de la app: buscador, screener y los favoritos (la watchlist) con precio y variación. */
+import { useEffect, useState } from 'react';
+import { errMsg } from './errMsg';
+import { Logo } from './Logo';
+import { stockKey } from './market';
+import { fetchStockQuote, type Quote } from './quotes';
+import { isStockSymbol, STOCK_PREFIX } from './stockSymbol';
+import { SymbolSearch } from './SymbolSearch';
+import { fetchTickers } from './ticker';
+
+const CRYPTO_POLL_MS = 30_000;
+const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
+const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
+
+interface Props {
+  symbols: string[];
+  current: string;
+  onSelect: (symbol: string) => void;
+  onScreener: () => void;
+  onSettings: () => void;
+}
+
+export function Favorites({ symbols, current, onSelect, onScreener, onSettings }: Props) {
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
+  const list = symbols.join(',');
+  const key = stockKey();
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const all = list ? list.split(',') : [];
+    const crypto = all.filter((s) => !isStockSymbol(s));
+    const fail = (e: unknown) => {
+      if (!ac.signal.aborted) setError(errMsg(e));
+    };
+    const loadCrypto = () => {
+      if (document.hidden || crypto.length === 0) return;
+      fetchTickers(crypto, ac.signal).then((rows) => {
+        const next: Record<string, Quote> = {};
+        for (const t of Object.values(rows)) {
+          if (t.lastPrice !== null && t.priceChangePercent !== null) next[t.symbol] = { price: t.lastPrice, changePct: t.priceChangePercent };
+        }
+        setQuotes((q) => ({ ...q, ...next }));
+        setCryptoError(null);
+      }, (e: unknown) => {
+        if (!ac.signal.aborted) setCryptoError(errMsg(e));
+      });
+    };
+    // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
+    const loadStocks = async () => {
+      for (const s of all.filter(isStockSymbol)) {
+        const quote = await fetchStockQuote(s, key, ac.signal);
+        setQuotes((q) => ({ ...q, [s]: quote }));
+      }
+    };
+    setError(null);
+    setCryptoError(null);
+    loadCrypto();
+    if (key) loadStocks().catch(fail);
+    const id = setInterval(loadCrypto, CRYPTO_POLL_MS);
+    return () => {
+      clearInterval(id);
+      ac.abort();
+    };
+  }, [list, key]);
+
+  return (
+    <main className="favorites">
+      <div className="favorites-head">
+        <Logo />
+        <div>
+          <button onClick={onSettings}>Ajustes</button> <button onClick={onScreener}>Screener</button>
+        </div>
+      </div>
+      <SymbolSearch value={current} onSelect={onSelect} />
+      <h2>Favoritos</h2>
+      {(error ?? cryptoError) && <p className="neg">{error ?? cryptoError}</p>}
+      {symbols.length === 0 && <p className="muted">Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.</p>}
+      <ul>
+        {symbols.map((s) => {
+          const q = quotes[s];
+          const stock = isStockSymbol(s);
+          return (
+            <li key={s}>
+              <button onClick={() => onSelect(s)}>
+                <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
+                <span className="num">{q ? price.format(q.price) : stock && !key ? 'Sin clave' : '…'}</span>
+                <span className={`num ${q && q.changePct < 0 ? 'neg' : 'pos'}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+}

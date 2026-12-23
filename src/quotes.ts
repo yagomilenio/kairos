@@ -1,0 +1,48 @@
+/** Precio y variación de los favoritos para la pantalla de inicio de la app. */
+import { limitKind, withLimit } from './rateLimit';
+import { STOCK_PREFIX } from './stockSymbol';
+import { TWELVE_REST } from './twelvedata';
+
+export interface Quote {
+  price: number;
+  changePct: number;
+}
+
+/** Cada acción cuesta una consulta del cupo gratuito (8 por minuto, 800 al día). */
+const TTL_MS = 5 * 60_000;
+const cache = new Map<string, { at: number; quote: Quote }>();
+
+interface Body {
+  status?: string;
+  code?: number;
+  message?: string;
+  close?: string;
+  percent_change?: string;
+}
+
+export function parseQuote(body: unknown): Quote {
+  const b = (body ?? {}) as Body;
+  if (b.status === 'error') throw new Error(b.code === 401 ? 'Clave de Twelve Data no válida' : (b.message ?? 'Error de Twelve Data'));
+  const price = Number(b.close);
+  const changePct = Number(b.percent_change);
+  if (!(price > 0) || !Number.isFinite(changePct)) throw new Error('Respuesta no válida de Twelve Data');
+  return { price, changePct };
+}
+
+export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal): Promise<Quote> {
+  const id = `${key}|${symbol}`;
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.quote;
+  const p = new URLSearchParams({ symbol: symbol.slice(STOCK_PREFIX.length), country: 'United States', apikey: key });
+  const quote = await withLimit<Quote>(
+    key,
+    async () => {
+      const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
+      const body = (await res.json()) as Body | null;
+      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseQuote(body) };
+    },
+    signal,
+  );
+  cache.set(id, { at: Date.now(), quote });
+  return quote;
+}
