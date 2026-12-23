@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
@@ -7,35 +8,14 @@ async function openStocks(page: Page) {
   return page.getByRole('tabpanel', { name: 'Acciones' });
 }
 
-test('el analizador de acciones pide la clave y muestra la tabla', async ({ page }) => {
-  await page.route('https://finnhub.io/**', (route) => {
-    const url = new URL(route.request().url());
-    const body = url.pathname.endsWith('/quote')
-      ? { c: 100, dp: 1.5 }
-      : url.pathname.endsWith('/profile2')
-        ? { name: `Empresa ${url.searchParams.get('symbol')}`, marketCapitalization: 1000 }
-        : url.pathname.endsWith('/metric')
-          ? { metric: { peTTM: 20, epsTTM: 5 } }
-          : [];
-    return route.fulfill({ json: body });
-  });
-  await page.goto('/#/graficas');
-  const panel = await openStocks(page);
-  await panel.getByLabel('Clave de Finnhub').fill('clave-de-prueba');
-  await panel.getByRole('button', { name: 'Guardar y cargar' }).click();
-  await expect(panel.locator('tbody tr')).toHaveCount(10);
-  await expect(panel.getByRole('cell', { name: 'Empresa AAPL' })).toBeVisible();
-});
-
 test('el mercado español carga el screener de TradingView sin pedir clave', async ({ page }) => {
   await page.route('https://www.tradingview-widget.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<p>screener</p>' }),
   );
   await page.goto('/#/graficas');
   const panel = await openStocks(page);
-  await panel.getByRole('button', { name: 'España' }).click();
-  await expect(panel.locator('iframe[title="Screener de España"]')).toHaveAttribute('src', /spain/);
-  await expect(panel.getByLabel('Clave de Finnhub')).toHaveCount(0);
+  await expect(panel.locator('iframe[title="Screener de acciones"]')).toHaveAttribute('src', /spain/);
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
 });
 
 test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page }) => {
@@ -72,12 +52,9 @@ test('sin clave no sale ningún aviso y la cuenta está en ajustes', async ({ pa
 });
 
 test('Screener reúne cripto y acciones en pestañas y conserva lo cargado al cambiar', async ({ page }) => {
-  let requests = 0;
-  await page.route('https://finnhub.io/**', (route) => {
-    requests++;
-    return route.fulfill({ json: { c: 100, dp: 1.5 } });
-  });
-  await page.addInitScript(() => localStorage.setItem('kairos:stocks:key', 'clave-de-prueba'));
+  await page.route('https://www.tradingview-widget.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>screener</p>' }),
+  );
   await page.goto('/#/graficas');
   await expect(page.getByRole('button', { name: 'Acciones', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
@@ -85,26 +62,20 @@ test('Screener reúne cripto y acciones en pestañas y conserva lo cargado al ca
   const crypto = page.getByRole('tab', { name: 'Cripto' });
   const stocks = page.getByRole('tab', { name: 'Acciones' });
   await expect(crypto).toHaveAttribute('aria-selected', 'true');
-  // Sin visitar la pestaña de acciones no se gasta cuota de Finnhub.
   await expect(page.getByRole('tabpanel', { name: 'Cripto' }).locator('tbody tr')).toHaveCount(4);
-  expect(requests).toBe(0);
 
   await crypto.focus();
   await page.keyboard.press('ArrowRight');
   await expect(stocks).toBeFocused();
   await expect(stocks).toHaveAttribute('aria-selected', 'true');
   const panel = page.getByRole('tabpanel', { name: 'Acciones' });
-  await expect(panel.locator('tbody tr')).toHaveCount(10);
   await expect(page.getByRole('tabpanel', { name: 'Cripto' })).toBeHidden();
-  const loaded = requests;
 
   await crypto.click();
   await expect(panel).toBeHidden();
   await stocks.click();
-  await expect(panel.locator('tbody tr')).toHaveCount(10);
-  expect(requests).toBe(loaded);
 
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await page.getByRole('button', { name: '← Gráficas' }).click();
   await expect(page.getByRole('region', { name: 'Screener' })).toHaveCount(0);
 });
 
@@ -157,4 +128,37 @@ test('el límite diario avisa y no reintenta', async ({ page }) => {
   await expect(page.locator('.status')).toHaveText('sin conexión');
   await expect(page.locator('.error')).toHaveCount(1);
   expect(calls.n).toBe(2);
+});
+
+test('una acción se puede ver en euros, sin dibujar ni crear alertas', async ({ page, mock: _mock }) => {
+  // Cambio fijo de 1,25 dólares por euro. Esta ruta tiene prioridad sobre la del mock general.
+  await page.route(
+    (url) => url.pathname.endsWith('/api/v3/klines') && url.searchParams.get('symbol') === 'EURUSDT',
+    (route) =>
+      route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: ['2025-11-30', '2025-12-01', '2025-12-02', '2025-12-03'].map((d) => [Date.parse(`${d}T00:00:00Z`), '1.25', '1.25', '1.25', '1.25', '1']),
+      }),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('AAPL');
+  await search.press('Enter');
+
+  await page.getByLabel('Moneda de la acción').selectOption('EUR');
+  await expect(page.getByLabel('Precio de la alerta')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tendencia' })).toBeDisabled();
+  await expect(page.locator('.loader')).toHaveCount(0);
+
+  await page.locator('summary', { hasText: 'Exportar' }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV', exact: true }).click()]);
+  const lines = (await readFile(await dl.path(), 'utf8')).trimEnd().split('\n');
+  expect(dl.suggestedFilename()).toContain('EUR');
+  expect(lines.at(-1)?.split(',').slice(1, 5)).toEqual(['80', '88', '72', '84']);
+
+  await page.getByLabel('Moneda de la acción').selectOption('USD');
+  await expect(page.getByLabel('Precio de la alerta')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tendencia' })).toBeEnabled();
 });

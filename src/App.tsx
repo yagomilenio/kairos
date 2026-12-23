@@ -14,6 +14,7 @@ import { StockKeyForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
+import { useEur } from './fx';
 import { isStockSymbol } from './stockSymbol';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
@@ -111,14 +112,16 @@ export function App() {
   const [hasKey, setHasKey] = useState(() => stockKey() !== '');
   const onKeySaved = () => {
     setHasKey(true);
-    setShowSettings(false);
     setKeyVersion((v) => v + 1);
   };
   const [showSettings, setShowSettings] = useState(false);
   useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
-  const bars = visibleBars(replay, live);
+  /** En euros solo se mira: los dibujos y las alertas están guardados en dólares. */
+  const eur = isStock && settings.stockCurrency === 'EUR';
+  const fx = useEur(visibleBars(replay, live), settings.interval, eur);
+  const bars = fx.bars;
 
   useEffect(() => {
     saveSettingsTracked(localStorage, settings, Date.now());
@@ -184,6 +187,7 @@ export function App() {
         if (e.key === 'Escape') setShowScreener(false);
         return;
       }
+      if (eur) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -227,6 +231,7 @@ export function App() {
 
   const openChart = (symbol: string) => {
     changeSymbol(symbol);
+    setShowSettings(false);
     setHome(false);
   };
 
@@ -268,12 +273,12 @@ export function App() {
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
   const exportFailed = (e: unknown) => window.alert(`No se pudo exportar: ${errMsg(e)}`);
   const exportCsv = () => {
-    downloadCsv(bars, exportFileName(settings.symbol, settings.interval, 'csv')).catch(exportFailed);
+    downloadCsv(bars, exportFileName(eur ? `${settings.symbol}-EUR` : settings.symbol, settings.interval, 'csv')).catch(exportFailed);
   };
   const exportPng = () => {
     const canvas = captureRef.current?.();
     if (!canvas) return;
-    downloadCanvasPng(canvas, exportFileName(settings.symbol, settings.interval, 'png')).catch(exportFailed);
+    downloadCanvasPng(canvas, exportFileName(eur ? `${settings.symbol}-EUR` : settings.symbol, settings.interval, 'png')).catch(exportFailed);
   };
 
   return (
@@ -290,6 +295,22 @@ export function App() {
         )}
         {!home && <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />}
         <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
+        {isStock && (
+          <select
+            aria-label="Moneda de la acción"
+            value={settings.stockCurrency}
+            onChange={(e) => {
+              const stockCurrency = e.target.value === 'EUR' ? 'EUR' : 'USD';
+              setTool('cursor');
+              setSelected(null);
+              setSettings((s) => ({ ...s, stockCurrency }));
+            }}
+          >
+            <option>USD</option>
+            <option>EUR</option>
+          </select>
+        )}
+        {eur && <span className="sync-msg">Dibujos y alertas, solo en USD</span>}
         <div className="group">
           {intervalsFor(settings.symbol).map((iv) => (
             <button
@@ -335,9 +356,12 @@ export function App() {
           </div>
         </details>
         <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
-        <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}>
-          Ajustes
-        </button>
+        {/* En la app, Ajustes está en la pantalla de inicio. */}
+        {!Capacitor.isNativePlatform() && (
+          <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}>
+            Ajustes
+          </button>
+        )}
         <button onClick={() => setShowScreener(true)}>
           Screener
         </button>
@@ -350,15 +374,15 @@ export function App() {
       <div className="main">
         <aside className="tools">
           {TOOLS.map(([t, label]) => (
-            <button key={t} className={t === tool ? 'on' : ''} onClick={() => setTool(t)}>
+            <button key={t} className={t === tool ? 'on' : ''} disabled={eur && t !== 'cursor'} onClick={() => setTool(t)}>
               {label}
             </button>
           ))}
           <hr />
-          <button onClick={undo} disabled={!history.canUndo()}>
+          <button onClick={undo} disabled={eur || !history.canUndo()}>
             Deshacer
           </button>
-          <button onClick={redo} disabled={!history.canRedo()}>
+          <button onClick={redo} disabled={eur || !history.canRedo()}>
             Rehacer
           </button>
           <button onClick={deleteSelected} disabled={!selected}>
@@ -378,23 +402,26 @@ export function App() {
               ) : (
                 error && <div className="error">{error}</div>
               )}
+              {fx.error && <div className="error">{fx.error}</div>}
               {isStock && <LimitNotice />}
-              {!error && (!isStock || hasKey) && (
-                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={live.length === 0} isStock={isStock} />
+              {!error && !fx.error && (!isStock || hasKey) && (
+                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
               )}
               <Chart
                 bars={bars}
                 ivMs={ivMs}
                 indicators={settings.indicators}
                 chartType={settings.chartType}
-                drawings={drawings}
-                alerts={alertsApi.alerts}
+                drawings={eur ? [] : drawings}
+                alerts={eur ? [] : alertsApi.alerts}
                 selectedId={selected}
                 tool={tool}
                 onCreate={onCreate}
                 onSelect={setSelected}
                 onEdit={onEdit}
-                onNeedOlder={needOlder}
+                onNeedOlder={() => {
+                  if (!fx.noOlder) needOlder();
+                }}
                 captureRef={captureRef}
               />
                 </div>
@@ -406,7 +433,8 @@ export function App() {
                   interval={iv}
                   indicators={settings.indicators}
                   chartType={settings.chartType}
-                  drawings={drawings}
+                  drawings={eur ? [] : drawings}
+                  eur={eur}
                   onInterval={(next) => setExtras(extras.map((x, j) => (j === i ? next : x)))}
                   onClose={() => setExtras(extras.filter((_, j) => j !== i))}
                 />
@@ -442,12 +470,12 @@ export function App() {
               </li>
             ))}
           </ul>
-          <AlertsPanel api={alertsApi} />
+          <AlertsPanel api={alertsApi} readOnly={eur} />
         </aside>
       </div>
 
       {home && !showScreener && (
-        <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} />
+        <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />
       )}
 
       {showScreener && (

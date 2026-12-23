@@ -7,7 +7,7 @@ type Props = ComponentProps<typeof Screener> & { onClose: () => void };
 
 /**
  * Vista única del screener. Cada panel se monta al visitarlo por primera vez y después solo se
- * oculta, para no repetir las descargas (Finnhub limita las peticiones) al cambiar de pestaña.
+ * oculta, para no repetir las descargas al cambiar de pestaña.
  */
 export function ScreenerView({ onClose, ...crypto }: Props) {
   const [tab, setTab] = useState<ScreenerTab>('crypto');

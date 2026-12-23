@@ -17,9 +17,10 @@ interface Props {
   current: string;
   onSelect: (symbol: string) => void;
   onScreener: () => void;
+  onSettings: () => void;
 }
 
-export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
+export function Favorites({ symbols, current, onSelect, onScreener, onSettings }: Props) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState<string | null>(null);
   const [cryptoError, setCryptoError] = useState<string | null>(null);
@@ -68,7 +69,9 @@ export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
     <main className="favorites">
       <div className="favorites-head">
         <Logo />
-        <button onClick={onScreener}>Screener</button>
+        <div>
+          <button onClick={onSettings}>Ajustes</button> <button onClick={onScreener}>Screener</button>
+        </div>
       </div>
       <SymbolSearch value={current} onSelect={onSelect} />
       <h2>Favoritos</h2>

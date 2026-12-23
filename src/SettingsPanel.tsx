@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { syncAvailable } from './google-auth';
+import { stockKey } from './market';
 import { StockKeyForm } from './StockKeyForm';
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
 
 /** Apartado de ajustes: clave de acciones y cuenta de Google. */
 export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
+  const [editing, setEditing] = useState(false);
   return (
     <section className="settings" aria-label="Ajustes">
       <div className="settings-head">
@@ -40,7 +43,22 @@ export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, signedIn, onSi
         </p>
       )}
       <h3>Acciones de EE. UU.</h3>
-      <StockKeyForm banner replace={hasKey} onSaved={onKeySaved} />
+      {hasKey && !editing ? (
+        <div className="settings-row">
+          <span role="status">Clave de Twelve Data guardada (termina en {stockKey().slice(-4)}).</span>
+          <button onClick={() => setEditing(true)}>Cambiar clave</button>
+        </div>
+      ) : (
+        <StockKeyForm
+          banner
+          replace={hasKey}
+          onDismiss={hasKey ? () => setEditing(false) : undefined}
+          onSaved={() => {
+            setEditing(false);
+            onKeySaved();
+          }}
+        />
+      )}
     </section>
   );
 }
