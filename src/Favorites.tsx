@@ -22,6 +22,7 @@ interface Props {
 export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState<string | null>(null);
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
   const list = symbols.join(',');
   const key = stockKey();
 
@@ -40,7 +41,10 @@ export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
           if (t.lastPrice !== null && t.priceChangePercent !== null) next[t.symbol] = { price: t.lastPrice, changePct: t.priceChangePercent };
         }
         setQuotes((q) => ({ ...q, ...next }));
-      }, fail);
+        setCryptoError(null);
+      }, (e: unknown) => {
+        if (!ac.signal.aborted) setCryptoError(errMsg(e));
+      });
     };
     // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
     const loadStocks = async () => {
@@ -49,6 +53,8 @@ export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
         setQuotes((q) => ({ ...q, [s]: quote }));
       }
     };
+    setError(null);
+    setCryptoError(null);
     loadCrypto();
     if (key) loadStocks().catch(fail);
     const id = setInterval(loadCrypto, CRYPTO_POLL_MS);
@@ -66,7 +72,7 @@ export function Favorites({ symbols, current, onSelect, onScreener }: Props) {
       </div>
       <SymbolSearch value={current} onSelect={onSelect} />
       <h2>Favoritos</h2>
-      {error && <p className="neg">{error}</p>}
+      {(error ?? cryptoError) && <p className="neg">{error ?? cryptoError}</p>}
       {symbols.length === 0 && <p className="muted">Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.</p>}
       <ul>
         {symbols.map((s) => {
