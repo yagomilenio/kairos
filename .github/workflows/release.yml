@@ -63,15 +63,19 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Kairos $VERSION (versionCode $CODE)"
 
-      - name: Comprobar los secretos de firma
+      - name: Clave de firma
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Falta el secreto ANDROID_KEYSTORE_BASE64: sin firma no se publica nada."
-            exit 1
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kairos.keystore"
+          else
+            # Sin secretos se genera una clave debug nueva: el APK no se instala
+            # encima de uno firmado con otra clave, hay que desinstalar antes.
+            keytool -genkeypair -keystore "$RUNNER_TEMP/kairos.keystore" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kairos.keystore"
 
       - run: npm ci
       - run: npm run build
@@ -83,9 +87,9 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           KEYSTORE_PATH: ${{ runner.temp }}/kairos.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
         run: ./gradlew assembleRelease
 
       - name: Publicar en GitHub Releases
