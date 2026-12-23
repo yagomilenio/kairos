@@ -8,8 +8,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // La release los fija desde la etiqueta (ver .github/workflows/release.yml).
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("VERSION_NAME") ?: "1.0"
+        versionCode System.getenv("VERSION_CODE") ? System.getenv("VERSION_CODE").toInteger() : 1
+        versionName System.getenv("VERSION_NAME") ? System.getenv("VERSION_NAME") : "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,9 +23,9 @@ android {
         release {
             if (System.getenv("KEYSTORE_PATH")) {
                 storeFile file(System.getenv("KEYSTORE_PATH"))
-                storePassword System.getenv("KEYSTORE_PASSWORD")
-                keyAlias System.getenv("KEY_ALIAS")
-                keyPassword System.getenv("KEY_PASSWORD")
+                storePassword System.getenv("KEYSTORE_PASSWORD") ? System.getenv("KEYSTORE_PASSWORD") : "android"
+                keyAlias System.getenv("KEY_ALIAS") ? System.getenv("KEY_ALIAS") : "androiddebugkey"
+                keyPassword System.getenv("KEY_PASSWORD") ? System.getenv("KEY_PASSWORD") : "android"
             }
         }
     }
