@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamOptions } from './binance';
-import { openCandleFeed } from './candleFeed';
+import { GAP_RETRY_MS, openCandleFeed } from './candleFeed';
 import { fetchCandles, fetchOlderCandles } from './market';
 import { RateLimitError } from './rateLimit';
 
@@ -76,5 +76,30 @@ describe('openCandleFeed', () => {
     await flush();
     feed.loadOlder(0);
     expect(fetchOlderCandles).toHaveBeenCalledTimes(2);
+  });
+
+  it('si el relleno falla, reintenta desde el corte aunque el directo haya avanzado', async () => {
+    vi.useFakeTimers();
+    const h = handlers();
+    const feed = openCandleFeed('BTCUSDT', '1m', h);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(fetchCandles).mockRejectedValueOnce(new Error('sin red')).mockResolvedValue([candle(60), candle(120)]);
+    stream.onReconnect?.();
+    stream.onEvent({ candle: candle(600_000), closed: false });
+    await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
+    expect(h.onUpdate).toHaveBeenLastCalledWith([candle(60), candle(120)]);
+    feed.close();
+    vi.useRealTimers();
+  });
+
+  it('pagina hacia atrás si el corte no cabe en una consulta', async () => {
+    const h = handlers();
+    openCandleFeed('BTCUSDT', '1m', h);
+    await flush();
+    vi.mocked(fetchCandles).mockResolvedValue([candle(180)]);
+    vi.mocked(fetchOlderCandles).mockResolvedValue([candle(60), candle(120)]);
+    stream.onReconnect?.();
+    await flush();
+    expect(h.onUpdate).toHaveBeenLastCalledWith([candle(60), candle(120), candle(180)]);
   });
 });

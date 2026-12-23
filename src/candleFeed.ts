@@ -4,6 +4,10 @@ import { RateLimitError } from './rateLimit';
 import type { Candle } from './indicators';
 import { errMsg } from './errMsg';
 
+export const GAP_RETRY_MS = 5000;
+const GAP_RETRY_MAX_MS = 60_000;
+const MAX_GAP_PAGES = 10;
+
 export interface FeedHandlers {
   /** Histórico (carga inicial o tramo antiguo): no pisa lo que ya haya llegado en directo. */
   onHistory: (rows: Candle[]) => void;
@@ -39,6 +43,36 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     handlers.onUpdate(rows);
   };
 
+  // Corte sin rellenar: desde qué vela falta historia. El directo avanza `last`, así que se guarda aparte.
+  let gapFrom: number | undefined;
+  let latestRun = 0;
+  let failures = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+
+  const fillGap = async () => {
+    clearTimeout(retry);
+    const run = ++latestRun;
+    const from = gapFrom;
+    try {
+      let rows = await fetchCandles(symbol, interval, backfillLimit(from, Date.now(), minIntervalMs(interval)), ac.signal);
+      // Una sola consulta no pasa de 1000 velas: se pagina hacia atrás hasta enlazar.
+      for (let page = 0; page < MAX_GAP_PAGES && from !== undefined && rows.length > 0 && rows[0].time > from; page++) {
+        if (ac.signal.aborted) return;
+        const first = rows[0].time;
+        const older = (await fetchOlderCandles(symbol, interval, first)).filter((c) => c.time < first);
+        if (older.length === 0) break;
+        rows = [...older, ...rows];
+      }
+      if (run !== latestRun) return;
+      gapFrom = undefined;
+      // La paginación puede traer velas anteriores al corte: no son nuevas.
+      update(from === undefined ? rows : rows.filter((c) => c.time >= from));
+    } catch {
+      if (ac.signal.aborted || run !== latestRun) return;
+      retry = setTimeout(fillGap, Math.min(GAP_RETRY_MS * 2 ** failures++, GAP_RETRY_MAX_MS));
+    }
+  };
+
   const stream = openCandleStream(symbol, interval, {
     onEvent: (e) => update([e.candle]),
     onStatus: (status) => {
@@ -49,11 +83,9 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     },
     onReconnect: () => {
       // El stream solo trae la vela en curso: se piden por REST las del corte.
-      fetchCandles(symbol, interval, backfillLimit(last, Date.now(), minIntervalMs(interval)), ac.signal)
-        .then(update)
-        .catch(() => {
-          /* sin red otra vez: el siguiente corte volverá a intentarlo */
-        });
+      gapFrom ??= last;
+      failures = 0;
+      void fillGap();
     },
   });
 
@@ -72,6 +104,7 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     },
     close() {
       ac.abort();
+      clearTimeout(retry);
       stream.close();
     },
   };
