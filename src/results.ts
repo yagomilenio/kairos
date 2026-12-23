@@ -1,8 +1,8 @@
 /** Mezcla en el buscador los pares de Binance y las acciones. */
 import type { Market } from './search';
-import { STOCK_PREFIX, type StockMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, STOCK_PREFIX, type StockMatch } from './stockSymbol';
 
-const stock = (ticker: string, name: string): StockMatch => ({ symbol: `${STOCK_PREFIX}${ticker}`, ticker, name });
+const stock = (ticker: string, name: string, prefix = STOCK_PREFIX): StockMatch => ({ symbol: `${prefix}${ticker}`, ticker, name });
 
 /** Lista fija: sin clave no hay buscador de acciones. Las tres primeras se muestran sin escribir nada. */
 export const STOCKS: StockMatch[] = [
@@ -23,6 +23,7 @@ export const STOCKS: StockMatch[] = [
   stock('DIS', 'Walt Disney'),
   stock('SPY', 'SPDR S&P 500 ETF'),
   stock('QQQ', 'Invesco QQQ (Nasdaq 100)'),
+  stock('FFH', 'Fairfax Financial Holdings (Toronto)', CA_STOCK_PREFIX),
 ];
 
 export const POPULAR_STOCKS = STOCKS.slice(0, 3);

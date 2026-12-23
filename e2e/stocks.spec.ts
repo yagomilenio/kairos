@@ -18,7 +18,7 @@ test('el mercado español carga el screener de TradingView sin pedir clave', asy
   await expect(panel.getByRole('textbox')).toHaveCount(0);
 });
 
-test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page }) => {
+test('una acción en el gráfico pide la clave, deja corregirla y carga', async ({ page, mock: _mock }) => {
   await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
@@ -161,4 +161,26 @@ test('una acción se puede ver en euros, sin dibujar ni crear alertas', async ({
   await page.getByLabel('Moneda de la acción').selectOption('USD');
   await expect(page.getByLabel('Precio de la alerta')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tendencia' })).toBeEnabled();
+});
+
+test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock }) => {
+  const seriesUrls: URL[] = [];
+  await page.route('https://api.twelvedata.com/time_series*', (route) => {
+    seriesUrls.push(new URL(route.request().url()));
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: series });
+  });
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('FFH');
+  await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(search).toHaveValue('CA:FFH');
+  await expect.poll(() => seriesUrls.length).toBeGreaterThan(0);
+  expect(seriesUrls[0].searchParams.get('symbol')).toBe('FFH');
+  expect(seriesUrls[0].searchParams.get('country')).toBe('Canada');
+  expect(seriesUrls[0].searchParams.get('exchange')).toBe('TSX');
+  // Sin conversión EUR/USD: el precio de Toronto va en dólares canadienses.
+  await expect(page.getByLabel('Moneda de la acción')).toHaveCount(0);
 });

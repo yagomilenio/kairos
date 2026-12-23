@@ -12,7 +12,7 @@ test('busca por nombre y cambia de símbolo con el teclado', async ({ page, mock
   await expect.poll(() => mock.requests.some((u) => u.searchParams.get('symbol') === 'ETHUSDT')).toBe(true);
 });
 
-test('elige un resultado con el ratón', async ({ page }) => {
+test('elige un resultado con el ratón', async ({ page, mock: _mock }) => {
   await page.goto('/#/graficas');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.click();
@@ -21,7 +21,7 @@ test('elige un resultado con el ratón', async ({ page }) => {
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
-test('Intro sin resultados no cambia el símbolo ni cierra la lista', async ({ page }) => {
+test('Intro sin resultados no cambia el símbolo ni cierra la lista', async ({ page, mock: _mock }) => {
   await page.goto('/#/graficas');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.click();

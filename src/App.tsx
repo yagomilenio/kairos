@@ -15,7 +15,7 @@ import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
-import { isStockSymbol } from './stockSymbol';
+import { isStockSymbol, isUsStockSymbol } from './stockSymbol';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
@@ -119,7 +119,8 @@ export function App() {
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
   /** En euros solo se mira: los dibujos y las alertas están guardados en dólares. */
-  const eur = isStock && settings.stockCurrency === 'EUR';
+  // La conversión a euros usa el cambio EUR/USD: solo vale para acciones de EE. UU.
+  const eur = isUsStockSymbol(settings.symbol) && settings.stockCurrency === 'EUR';
   const fx = useEur(visibleBars(replay, live), settings.interval, eur);
   const bars = fx.bars;
 
@@ -295,7 +296,7 @@ export function App() {
         )}
         {!home && <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />}
         <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
-        {isStock && (
+        {isUsStockSymbol(settings.symbol) && (
           <select
             aria-label="Moneda de la acción"
             value={settings.stockCurrency}

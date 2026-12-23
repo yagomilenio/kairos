@@ -66,7 +66,17 @@ export async function mockBinance(page: Page): Promise<Mock> {
   await page.route('https://api.twelvedata.com/**', (route) => {
     const url = new URL(route.request().url());
     const body = url.pathname.endsWith('/symbol_search')
-      ? { data: url.searchParams.get('symbol') === 'AAPL' ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }] : [] }
+      ? {
+          data:
+            url.searchParams.get('symbol') === 'AAPL'
+              ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }]
+              : url.searchParams.get('symbol') === 'FFH'
+                ? [
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' },
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Ltd.', exchange: 'NEO', country: 'Canada' },
+                  ]
+                : [],
+        }
       : url.searchParams.get('apikey') === 'mala'
         ? { status: 'error', code: 401 }
         : {
@@ -79,11 +89,16 @@ export async function mockBinance(page: Page): Promise<Mock> {
   return mock;
 }
 
+// auto: ningún test debe depender de la red real (Binance/Twelve Data); sin esto,
+// los que no pedían el mock fallaban donde Binance no responde.
 export const test = base.extend<{ mock: Mock }>({
-  mock: async ({ page }, use) => {
-    const mock = await mockBinance(page);
-    await use(mock);
-  },
+  mock: [
+    async ({ page }, use) => {
+      const mock = await mockBinance(page);
+      await use(mock);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };
