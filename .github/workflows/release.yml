@@ -86,11 +86,12 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
-          KEYSTORE_PATH: ${{ runner.temp }}/kairos.keystore
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
-        run: ./gradlew assembleRelease
+        run: |
+          export KEYSTORE_PATH="$RUNNER_TEMP/kairos.keystore"
+          ./gradlew assembleRelease
 
       - name: Publicar en GitHub Releases
         env:
