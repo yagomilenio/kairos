@@ -45,6 +45,7 @@ import {
   type Settings,
 } from './settings';
 import { ScreenerView } from './ScreenerView';
+import { Favorites } from './Favorites';
 import { SymbolSearch } from './SymbolSearch';
 import { QuoteSelect } from './QuoteSelect';
 import { errMsg } from './errMsg';
@@ -95,6 +96,8 @@ export function App() {
   const [tool, setTool] = useState<Tool>('cursor');
   const [sync, setSync] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
   const [showScreener, setShowScreener] = useState(false);
+  /** La app abre en los favoritos; la web, en la gráfica. */
+  const [home, setHome] = useState(() => Capacitor.isNativePlatform());
   /** Cambia al guardar una clave para volver a pedir las velas. */
   const [keyVersion, setKeyVersion] = useState(0);
   const { bars: live, error, status, needOlder } = useCandles(settings.symbol, settings.interval, keyVersion, {
@@ -112,6 +115,7 @@ export function App() {
     setKeyVersion((v) => v + 1);
   };
   const [showSettings, setShowSettings] = useState(false);
+  useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
   const bars = visibleBars(replay, live);
@@ -176,7 +180,7 @@ export function App() {
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
       // Con el screener abierto la gráfica no se ve: los atajos no deben tocar sus dibujos.
-      if (showScreener) {
+      if (showScreener || home) {
         if (e.key === 'Escape') setShowScreener(false);
         return;
       }
@@ -219,6 +223,11 @@ export function App() {
       interval: fitInterval(s, v.interval),
       extraIntervals: v.extraIntervals.map((iv) => fitInterval(s, iv)),
     }));
+  };
+
+  const openChart = (symbol: string) => {
+    changeSymbol(symbol);
+    setHome(false);
   };
 
   const toggleIndicator = (k: keyof IndicatorToggles) =>
@@ -268,16 +277,18 @@ export function App() {
   };
 
   return (
-    <div className={showScreener ? 'app screener-open' : 'app'}>
+    <div className={showScreener ? 'app screener-open' : home ? 'app home-open' : 'app'}>
       <header className="bar">
         {Capacitor.isNativePlatform() ? (
-          <Logo />
+          <button className="home-button" aria-label="Inicio" onClick={() => setHome(true)}>
+            <Logo />
+          </button>
         ) : (
           <a className="home-link" href="#/" title="Ir a la página principal">
             <Logo />
           </a>
         )}
-        <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
+        {!home && <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />}
         <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
           {intervalsFor(settings.symbol).map((iv) => (
@@ -435,6 +446,10 @@ export function App() {
         </aside>
       </div>
 
+      {home && !showScreener && (
+        <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} />
+      )}
+
       {showScreener && (
         <ScreenerView
           symbols={settings.watchlist.filter((s) => !isStockSymbol(s))}
@@ -443,7 +458,7 @@ export function App() {
           columns={settings.screenerColumns}
           onColumnsChange={(cols) => setSettings((v) => ({ ...v, screenerColumns: cols }))}
           onSelect={(s) => {
-            changeSymbol(s);
+            openChart(s);
             setShowScreener(false);
           }}
           onClose={() => setShowScreener(false)}
