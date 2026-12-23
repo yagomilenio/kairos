@@ -4,4 +4,11 @@
     <string name="title_activity_main">Kairos</string>
     <string name="package_name">io.github.yagomilenio.kairos</string>
     <string name="custom_url_scheme">io.github.yagomilenio.kairos</string>
+    <string name="widget_price">Precio</string>
+    <string name="widget_spark">Precio con minigráfica</string>
+    <string name="widget_percent">Variación en grande</string>
+    <string name="widget_chart">Gráfica</string>
+    <string name="widget_list">Mi lista</string>
+    <string name="widget_quad">Cuatro gráficas</string>
+    <string name="widget_strip">Tira de cotizaciones</string>
 </resources>
