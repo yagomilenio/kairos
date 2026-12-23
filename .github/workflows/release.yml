@@ -1,0 +1,102 @@
+name: Release APK
+
+# Publica el APK de Android en GitHub Releases. La app comprueba esa release al
+# abrirse y avisa si hay una versión nueva (ver src/update.ts).
+#
+# Para sacar una versión: crear una etiqueta v1.2 (o lanzar este workflow a mano
+# indicando la versión). El versionCode sale de la versión: 1.2 -> 10200,
+# 1.2.3 -> 10203. Tiene que crecer siempre o Android no acepta la actualización.
+#
+# La firma sale de estos secretos del repo (Settings > Secrets and variables >
+# Actions). Sin ellos el workflow falla a propósito, para no publicar un APK sin
+# firmar que Android rechazaría:
+#   ANDROID_KEYSTORE_BASE64  el keystore en base64 (base64 -w0 debug.keystore)
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+# Ojo: tiene que ser la misma clave con la que se firmó el APK ya instalado
+# (la debug de ~/.android/debug.keystore, alias androiddebugkey, contraseñas
+# "android"), o Android obligará a desinstalar antes de actualizar.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión sin la v, por ejemplo 1.2'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Versión desde la etiqueta o la entrada manual
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "Versión no válida: $VERSION (se espera 1.2 o 1.2.3)"
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          CODE=$((MAJOR * 10000 + MINOR * 100 + ${PATCH:-0}))
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Kairos $VERSION (versionCode $CODE)"
+
+      - name: Comprobar los secretos de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Falta el secreto ANDROID_KEYSTORE_BASE64: sin firma no se publica nada."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kairos.keystore"
+
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Compilar el APK firmado
+        working-directory: android
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          KEYSTORE_PATH: ${{ runner.temp }}/kairos.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - name: Publicar en GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "kairos-$VERSION.apk"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "kairos-$VERSION.apk" --clobber
+          else
+            gh release create "v$VERSION" "kairos-$VERSION.apk" \
+              --title "Kairos $VERSION" --generate-notes
+          fi
