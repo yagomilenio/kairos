@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { App } from './App';
 import { Intro } from './Intro';
 import { Logo } from './Logo';
+import { playSplashSound } from './splashSound';
 
 const WELCOMED_KEY = 'kairos.welcomed';
 // La animación de la portada dura 5,3 s: aquí va acelerada para no hacer esperar en cada arranque.
@@ -44,8 +45,12 @@ function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const a of ref.current?.getAnimations({ subtree: true }) ?? []) a.playbackRate = SPEED;
+    const stopSound = still ? undefined : playSplashSound();
     const id = setTimeout(onDone, still ? STILL_MS : SPLASH_MS);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      stopSound?.();
+    };
   }, [onDone]);
 
   return (
