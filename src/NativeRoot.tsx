@@ -5,6 +5,7 @@ import { Intro } from './Intro';
 import { Logo } from './Logo';
 import { playSplashSound } from './splashSound';
 import { StockKeyForm } from './StockKeyForm';
+import { UpdateBanner } from './UpdateBanner';
 
 const WELCOMED_KEY = 'kairos.welcomed';
 // La animación de la portada dura 5,3 s: aquí va acelerada para no hacer esperar en cada arranque.
@@ -96,6 +97,7 @@ export function NativeRoot() {
   return (
     <>
       <App />
+      <UpdateBanner />
       {splash && <Splash onDone={hideSplash} />}
     </>
   );

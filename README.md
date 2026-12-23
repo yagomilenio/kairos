@@ -65,6 +65,19 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 
 Los datos, ratings y alertas son orientativos y no son una recomendación de inversión.
 
+## App Android y actualizaciones
+
+La app es la misma web empaquetada con Capacitor (`android/`). Al abrirse comprueba la
+última release de GitHub y, si hay una versión nueva, avisa, descarga el APK y abre el
+instalador de Android (la confirmación final siempre la da el usuario).
+
+Para publicar una versión se crea una etiqueta `v1.2` (o se lanza a mano el workflow
+«Release APK»): compila el APK firmado y lo sube a GitHub Releases. La firma sale de
+los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+y `ANDROID_KEY_PASSWORD`. Tiene que ser la misma clave con la que se firmó el APK ya
+instalado —la debug de `~/.android/debug.keystore`— o Android obligará a desinstalar
+antes de actualizar. El `versionCode` se deriva de la versión (1.2 → 10200).
+
 ## Scripts
 
 ```
