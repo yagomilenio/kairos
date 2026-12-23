@@ -1,0 +1,148 @@
+package io.github.yagomilenio.kairos.widget;
+
+import android.net.Uri;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
+import org.json.JSONException;
+
+/** Consultas de una tanda de actualización; las repetidas salen de la caché para no gastar cupo. */
+final class Api {
+    private static final String BINANCE = "https://data-api.binance.vision/api/v3";
+    private static final String TWELVE = "https://api.twelvedata.com";
+    /** Velas de más para que los indicadores ya tengan valor en la primera visible. */
+    static final int WARMUP = 60;
+
+    private final Map<String, String> cache = new HashMap<>();
+    private final String twelveKey;
+
+    Api(String twelveKey) {
+        this.twelveKey = twelveKey;
+    }
+
+    /** «bars»: velas de acciones ya descargadas que aún valen, para no pedirlas otra vez. */
+    Asset fetch(Kind kind, Config cfg, String symbol, long now, List<Bar> bars) {
+        Asset a = new Asset(symbol);
+        boolean chart = kind.bars > 0 && !(kind == Kind.LIST && cfg.mini.equals("none"));
+        try {
+            if (Config.isStock(symbol)) stock(a, kind, cfg, chart, now, bars);
+            else crypto(a, kind, cfg, chart, now);
+        } catch (ApiException e) {
+            a.error = e.getMessage();
+        } catch (IOException e) {
+            a.error = "Sin conexión";
+        } catch (JSONException e) {
+            a.error = "Sin datos";
+        }
+        return a;
+    }
+
+    private void crypto(Asset a, Kind kind, Config cfg, boolean chart, long now)
+            throws IOException, JSONException, ApiException {
+        int shown = kind.bars > 0 ? kind.bars : 48;
+        if (chart || cfg.period == Calc.Period.CHART) {
+            a.bars.addAll(Parse.klines(get(klines(a.symbol, cfg.interval, shown + WARMUP, null))));
+        }
+        if (cfg.period == Calc.Period.CHART) {
+            fromBars(a, a.bars, shown);
+            return;
+        }
+        long start = Calc.periodStart(cfg.period, now, TimeZone.getDefault());
+        List<Bar> span = Parse.klines(get(klines(a.symbol, Calc.periodInterval(cfg.period), 1000, start)));
+        fromBars(a, span, span.size());
+    }
+
+    private void stock(Asset a, Kind kind, Config cfg, boolean chart, long now, List<Bar> known)
+            throws IOException, JSONException, ApiException {
+        if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
+        int shown = kind.bars > 0 ? kind.bars : 48;
+        if (cfg.period != Calc.Period.CHART && known != null && !known.isEmpty()) {
+            a.bars.addAll(known);
+        } else if (chart || cfg.period == Calc.Period.CHART) {
+            a.bars.addAll(Parse.series(get(series(a.symbol, cfg.interval, shown + WARMUP))));
+        }
+        if (cfg.period == Calc.Period.CHART) {
+            fromBars(a, a.bars, shown);
+        } else if (cfg.period == Calc.Period.D7 || cfg.period == Calc.Period.D30) {
+            long start = Calc.periodStart(cfg.period, now, TimeZone.getDefault());
+            List<Bar> daily = Parse.series(get(series(a.symbol, "1d", 60)));
+            int first = 0;
+            while (first < daily.size() - 1 && daily.get(first).t <= start) first++;
+            fromBars(a, daily, daily.size() - first);
+            // la referencia es el último cierre anterior al periodo
+            if (first > 0) a.ref = daily.get(first - 1).c;
+        } else {
+            // la bolsa cierra: «hoy» y «24h» se miden contra el cierre anterior
+            double[] q = Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(a.symbol)
+                    + "&country=United%20States&apikey=" + Uri.encode(twelveKey)));
+            a.price = q[0];
+            a.ref = q[1];
+            a.high = q[2];
+            a.low = q[3];
+        }
+    }
+
+    /** Precio, referencia, máximo y mínimo de las últimas «count» velas. */
+    private static void fromBars(Asset a, List<Bar> bars, int count) throws ApiException {
+        if (bars.isEmpty() || count <= 0) throw new ApiException("Sin datos");
+        List<Bar> span = bars.subList(Math.max(0, bars.size() - count), bars.size());
+        a.price = span.get(span.size() - 1).c;
+        a.ref = span.get(0).o;
+        a.high = span.get(0).h;
+        a.low = span.get(0).l;
+        for (Bar b : span) {
+            a.high = Math.max(a.high, b.h);
+            a.low = Math.min(a.low, b.l);
+        }
+    }
+
+    private static String klines(String symbol, String interval, int limit, Long start) {
+        return BINANCE + "/klines?symbol=" + Uri.encode(symbol) + "&interval=" + interval + "&limit=" + limit
+                + (start == null ? "" : "&startTime=" + start);
+    }
+
+    private static String ticker(String symbol) {
+        return Uri.encode(symbol.substring(Config.STOCK_PREFIX.length()));
+    }
+
+    private String series(String symbol, String interval, int size) {
+        String td = interval.equals("1d") ? "1day" : interval.equals("1w") ? "1week"
+                : interval.endsWith("m") ? interval + "in" : interval;
+        return TWELVE + "/time_series?symbol=" + ticker(symbol) + "&country=United%20States&interval=" + td
+                + "&outputsize=" + size + "&timezone=UTC&apikey=" + Uri.encode(twelveKey);
+    }
+
+    private String get(String url) throws IOException, ApiException {
+        String cached = cache.get(url);
+        if (cached != null) return cached;
+        String body = download(url);
+        cache.put(url, body);
+        return body;
+    }
+
+    static String download(String url) throws IOException, ApiException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10_000);
+        c.setReadTimeout(15_000);
+        try {
+            int status = c.getResponseCode();
+            if (status == 400) throw new ApiException("Símbolo no válido");
+            if (status == 429) throw new ApiException("Demasiadas consultas");
+            if (status != 200) throw new ApiException("Error " + status);
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int n; (n = in.read(buffer)) != -1; ) out.write(buffer, 0, n);
+                return out.toString("UTF-8");
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+}

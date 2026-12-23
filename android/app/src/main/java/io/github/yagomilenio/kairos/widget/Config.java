@@ -1,0 +1,79 @@
+package io.github.yagomilenio.kairos.widget;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Ajustes de un widget. «interval» es la vela de la gráfica; «period», sobre qué se mide la variación. */
+final class Config {
+    static final String STOCK_PREFIX = "US:";
+
+    final List<String> symbols = new ArrayList<>();
+    String interval = "1h";
+    Calc.Period period = Calc.Period.TODAY;
+    /** candle, line, area o heikin */
+    String chart = "candle";
+    /** Minigráfica de la lista: none, line o candle */
+    String mini = "line";
+    boolean sma, ema, bollinger, volume, rsi;
+    /** light, dark o system */
+    String theme = "light";
+    /** Minutos entre actualizaciones; 0 = solo a mano. */
+    int refreshMin = 15;
+
+    static boolean isStock(String symbol) {
+        return symbol.startsWith(STOCK_PREFIX);
+    }
+
+    static String label(String symbol) {
+        if (isStock(symbol)) return symbol.substring(STOCK_PREFIX.length());
+        for (String quote : new String[] {"USDT", "USDC", "FDUSD", "EUR", "TRY", "BTC"}) {
+            if (symbol.length() > quote.length() && symbol.endsWith(quote)) {
+                return symbol.substring(0, symbol.length() - quote.length()) + "/" + quote;
+            }
+        }
+        return symbol;
+    }
+
+    String toJson() {
+        try {
+            return new JSONObject()
+                    .put("symbols", new JSONArray(symbols))
+                    .put("interval", interval)
+                    .put("period", period.name())
+                    .put("chart", chart)
+                    .put("mini", mini)
+                    .put("sma", sma)
+                    .put("ema", ema)
+                    .put("bollinger", bollinger)
+                    .put("volume", volume)
+                    .put("rsi", rsi)
+                    .put("theme", theme)
+                    .put("refreshMin", refreshMin)
+                    .toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Config fromJson(String json) throws JSONException {
+        JSONObject o = new JSONObject(json);
+        Config c = new Config();
+        JSONArray s = o.getJSONArray("symbols");
+        for (int i = 0; i < s.length(); i++) c.symbols.add(s.getString(i));
+        c.interval = o.optString("interval", c.interval);
+        c.period = Calc.Period.valueOf(o.optString("period", c.period.name()));
+        c.chart = o.optString("chart", c.chart);
+        c.mini = o.optString("mini", c.mini);
+        c.sma = o.optBoolean("sma");
+        c.ema = o.optBoolean("ema");
+        c.bollinger = o.optBoolean("bollinger");
+        c.volume = o.optBoolean("volume");
+        c.rsi = o.optBoolean("rsi");
+        c.theme = o.optString("theme", c.theme);
+        c.refreshMin = o.optInt("refreshMin", c.refreshMin);
+        return c;
+    }
+}
