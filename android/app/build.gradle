@@ -1,5 +1,35 @@
 apply plugin: 'com.android.application'
 
+// Versión: la de VERSION_NAME y VERSION_CODE (la release) o, en local, la de la última etiqueta v*.
+def envName = System.getenv("VERSION_NAME")
+def envCode = System.getenv("VERSION_CODE")
+if (!envName != !envCode) throw new GradleException("Define VERSION_NAME y VERSION_CODE juntas, o ninguna")
+
+def tagVersion = ""
+if (!envName) {
+    try {
+        def tag = providers.exec {
+            commandLine 'git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim()
+        if (tag ==~ /v(0|[1-9]\d{0,3})\.(0|[1-9]\d?)(\.(0|[1-9]\d?))?/) tagVersion = tag.substring(1)
+    } catch (Exception e) {
+        logger.warn("No se pudo leer la etiqueta de git: ${e.message}")
+    }
+}
+def tagParts = tagVersion ? tagVersion.tokenize('.')*.toInteger() : []
+def appVersionName = envName ?: (tagVersion ?: "0.0-dev")
+def appVersionCode = envCode ? envCode.toInteger() : (tagParts ? tagParts[0] * 10000 + tagParts[1] * 100 + (tagParts[2] ?: 0) : 1)
+
+// Sin versión conocida solo se permite compilar en debug.
+if (!envName && !tagVersion) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.project == project && it.name ==~ /(assemble|bundle|package)Release.*/ }) {
+            throw new GradleException("Sin versión: define VERSION_NAME y VERSION_CODE o trae las etiquetas (git fetch --tags)")
+        }
+    }
+}
+
 android {
     namespace "io.github.yagomilenio.kairos"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,9 +37,8 @@ android {
         applicationId "io.github.yagomilenio.kairos"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // La release los fija desde la etiqueta (ver .github/workflows/release.yml).
-        versionCode System.getenv("VERSION_CODE") ? System.getenv("VERSION_CODE").toInteger() : 1
-        versionName System.getenv("VERSION_NAME") ? System.getenv("VERSION_NAME") : "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,8 +46,8 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // La firma sale de secretos de GitHub Actions, nunca del repo. Sin ellos, el
-    // APK release queda sin firmar y Android no lo instala: la release falla antes.
+    // La firma sale de KEYSTORE_PATH (en GitHub Actions, de un secreto), nunca del repo.
+    // Sin ella el APK release queda sin firmar y Android no lo instala.
     signingConfigs {
         release {
             if (System.getenv("KEYSTORE_PATH")) {
