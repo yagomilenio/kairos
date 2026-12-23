@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { Screener } from './Screener';
 import { SCREENER_TABS, tabForKey, type ScreenerTab } from './screenerTabs';
 import { Stocks } from './Stocks';
@@ -13,11 +13,6 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
   const [tab, setTab] = useState<ScreenerTab>('crypto');
   const [visited, setVisited] = useState<readonly ScreenerTab[]>(['crypto']);
   const rootRef = useRef<HTMLElement>(null);
-
-  // En pantallas estrechas va debajo de la gráfica y las listas: sin esto se abre fuera de la vista.
-  useEffect(() => {
-    rootRef.current?.scrollIntoView({ block: 'start' });
-  }, []);
 
   const select = (next: ScreenerTab) => {
     // Un desplegable abierto en el panel que se oculta seguiría capturando Escape.
@@ -37,6 +32,9 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
   return (
     <section className="screener" aria-label="Screener" ref={rootRef}>
       <div className="screener-head">
+        <button className="screener-close" onClick={onClose}>
+          ← Gráficas
+        </button>
         <strong>Screener</strong>
         <div className="screener-tabs" role="tablist" aria-label="Mercado" onKeyDown={onKeyDown}>
           {SCREENER_TABS.map(([id, label]) => (
@@ -54,9 +52,6 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
             </button>
           ))}
         </div>
-        <button className="screener-close" onClick={onClose}>
-          Cerrar
-        </button>
       </div>
       {SCREENER_TABS.map(([id]) => (
         <div

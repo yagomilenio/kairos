@@ -175,6 +175,11 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      // Con el screener abierto la gráfica no se ve: los atajos no deben tocar sus dibujos.
+      if (showScreener) {
+        if (e.key === 'Escape') setShowScreener(false);
+        return;
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -263,7 +268,7 @@ export function App() {
   };
 
   return (
-    <div className="app">
+    <div className={showScreener ? 'app screener-open' : 'app'}>
       <header className="bar">
         {Capacitor.isNativePlatform() ? (
           <Logo />
@@ -322,7 +327,7 @@ export function App() {
         <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}>
           Ajustes
         </button>
-        <button className={showScreener ? 'on' : ''} onClick={() => setShowScreener((v) => !v)}>
+        <button onClick={() => setShowScreener(true)}>
           Screener
         </button>
         {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
@@ -437,7 +442,10 @@ export function App() {
           current={settings.symbol}
           columns={settings.screenerColumns}
           onColumnsChange={(cols) => setSettings((v) => ({ ...v, screenerColumns: cols }))}
-          onSelect={changeSymbol}
+          onSelect={(s) => {
+            changeSymbol(s);
+            setShowScreener(false);
+          }}
           onClose={() => setShowScreener(false)}
         />
       )}

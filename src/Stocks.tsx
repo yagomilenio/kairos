@@ -109,7 +109,7 @@ export function Stocks() {
           title="Screener de España"
           src={SPAIN_SCREENER}
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-          style={{ width: '100%', height: '60vh', border: 0 }}
+          className="screener-frame"
         />
       )}
       {market === 'us' && error && (
