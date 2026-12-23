@@ -23,4 +23,15 @@ describe('fetchStockQuote', () => {
     await fetchStockQuote('US:AAPL', 'k', signal);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+
+  it('pide la cotización de FFH a Toronto', async () => {
+    const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ close: '2951', percent_change: '1' })));
+    vi.stubGlobal('fetch', fetcher);
+    const { signal } = new AbortController();
+    await fetchStockQuote('CA:FFH', 'k', signal);
+    const url = new URL(fetcher.mock.calls[0][0]);
+    expect(url.searchParams.get('symbol')).toBe('FFH');
+    expect(url.searchParams.get('country')).toBe('Canada');
+    expect(url.searchParams.get('exchange')).toBe('TSX');
+  });
 });

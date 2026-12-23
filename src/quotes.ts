@@ -1,6 +1,6 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
 import { limitKind, withLimit } from './rateLimit';
-import { STOCK_PREFIX } from './stockSymbol';
+import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
 
 export interface Quote {
@@ -33,7 +33,10 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.quote;
-  const p = new URLSearchParams({ symbol: symbol.slice(STOCK_PREFIX.length), country: 'United States', apikey: key });
+  const parts = stockParts(symbol);
+  if (!parts) throw new Error(`Símbolo de acción no válido: ${symbol}`);
+  const p = new URLSearchParams({ symbol: parts.ticker, country: parts.country, apikey: key });
+  if (parts.exchange) p.set('exchange', parts.exchange);
   const quote = await withLimit<Quote>(
     key,
     async () => {

@@ -8,12 +8,20 @@ describe('twelvedata', () => {
     expect(isStockSymbol('US:BRK.B')).toBe(true);
     expect(isStockSymbol('BTCUSDT')).toBe(false);
     expect(isStockSymbol('US:')).toBe(false);
+    expect(isStockSymbol('CA:FFH')).toBe(true);
+    expect(isStockSymbol('CA:')).toBe(false);
   });
 
-  it('se queda solo con las cotizaciones de EE. UU.', () => {
+  it('se queda con EE. UU. y con Toronto, sin duplicar la línea NEO', () => {
     const row = { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'NASDAQ', country: 'United States' };
-    const found = parseStockSearch({ data: [row, { ...row, exchange: 'BMV', country: 'Mexico' }] });
-    expect(found).toEqual([{ symbol: 'US:AAPL', ticker: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' }]);
+    const ffh = { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' };
+    const found = parseStockSearch({
+      data: [row, { ...row, exchange: 'BMV', country: 'Mexico' }, ffh, { ...ffh, exchange: 'NEO' }],
+    });
+    expect(found).toEqual([
+      { symbol: 'US:AAPL', ticker: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
+      { symbol: 'CA:FFH', ticker: 'FFH', name: 'Fairfax Financial Holdings Limited', exchange: 'TSX' },
+    ]);
   });
 
   it('ordena las velas de antigua a nueva y lee las horas como UTC', () => {
@@ -38,5 +46,14 @@ describe('twelvedata', () => {
     expect(url.searchParams.get('symbol')).toBe('AAPL');
     expect(url.searchParams.get('interval')).toBe('1day');
     expect(url.searchParams.get('timezone')).toBe('UTC');
+    expect(url.searchParams.get('country')).toBe('United States');
+    expect(url.searchParams.has('exchange')).toBe(false);
+  });
+
+  it('pide FFH a Toronto, en Canadá, no como acción de EE. UU.', () => {
+    const url = new URL(seriesUrl('CA:FFH', '1d', 'k'));
+    expect(url.searchParams.get('symbol')).toBe('FFH');
+    expect(url.searchParams.get('country')).toBe('Canada');
+    expect(url.searchParams.get('exchange')).toBe('TSX');
   });
 });

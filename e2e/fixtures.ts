@@ -66,7 +66,17 @@ export async function mockBinance(page: Page): Promise<Mock> {
   await page.route('https://api.twelvedata.com/**', (route) => {
     const url = new URL(route.request().url());
     const body = url.pathname.endsWith('/symbol_search')
-      ? { data: url.searchParams.get('symbol') === 'AAPL' ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }] : [] }
+      ? {
+          data:
+            url.searchParams.get('symbol') === 'AAPL'
+              ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }]
+              : url.searchParams.get('symbol') === 'FFH'
+                ? [
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' },
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Ltd.', exchange: 'NEO', country: 'Canada' },
+                  ]
+                : [],
+        }
       : url.searchParams.get('apikey') === 'mala'
         ? { status: 'error', code: 401 }
         : {

@@ -162,3 +162,25 @@ test('una acción se puede ver en euros, sin dibujar ni crear alertas', async ({
   await expect(page.getByLabel('Precio de la alerta')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tendencia' })).toBeEnabled();
 });
+
+test('FFH se busca y carga como acción de Toronto', async ({ page }) => {
+  const seriesUrls: URL[] = [];
+  await page.route('https://api.twelvedata.com/time_series*', (route) => {
+    seriesUrls.push(new URL(route.request().url()));
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: series });
+  });
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('FFH');
+  await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(search).toHaveValue('CA:FFH');
+  await expect.poll(() => seriesUrls.length).toBeGreaterThan(0);
+  expect(seriesUrls[0].searchParams.get('symbol')).toBe('FFH');
+  expect(seriesUrls[0].searchParams.get('country')).toBe('Canada');
+  expect(seriesUrls[0].searchParams.get('exchange')).toBe('TSX');
+  // Sin conversión EUR/USD: el precio de Toronto va en dólares canadienses.
+  await expect(page.getByLabel('Moneda de la acción')).toHaveCount(0);
+});

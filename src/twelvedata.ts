@@ -1,12 +1,11 @@
-/** Acciones de EE. UU. con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
+/** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { limitKind, withLimit } from './rateLimit';
-import { isStockSymbol, STOCK_PREFIX, type StockMatch as BaseMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, isStockSymbol, STOCK_PREFIX, stockParts, type StockMatch as BaseMatch } from './stockSymbol';
 
 export const TWELVE_REST = 'https://api.twelvedata.com';
 export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
-const ticker = (s: string) => s.slice(STOCK_PREFIX.length);
 
 /** Twelve Data no ofrece 12h. */
 const TD_INTERVALS: Partial<Record<Interval, string>> = {
@@ -35,15 +34,20 @@ interface SearchRow {
   country: string;
 }
 
-/** Solo cotizaciones de EE. UU.: es lo que cubre el plan gratuito. */
+/**
+ * EE. UU. y Toronto: el plan gratuito cubre EE. UU. y algunas bolsas más según la clave;
+ * si la clave no cubre TSX, Twelve Data devuelve su error y se muestra tal cual.
+ * De Canadá solo TSX, para no duplicar cada valor con su línea NEO.
+ */
 export function parseStockSearch(body: unknown): StockMatch[] {
   const data = (body as { data?: SearchRow[] } | null)?.data;
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
   const out: StockMatch[] = [];
   for (const r of data) {
-    const symbol = `${STOCK_PREFIX}${r.symbol}`;
-    if (r.country !== 'United States' || !isStockSymbol(symbol) || seen.has(symbol)) continue;
+    const prefix = r.country === 'Canada' && r.exchange === 'TSX' ? CA_STOCK_PREFIX : STOCK_PREFIX;
+    const symbol = `${prefix}${r.symbol}`;
+    if ((r.country !== 'United States' && prefix !== CA_STOCK_PREFIX) || !isStockSymbol(symbol) || seen.has(symbol)) continue;
     seen.add(symbol);
     out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange });
   }
@@ -87,14 +91,17 @@ export function parseSeries(body: unknown): Candle[] {
 export function seriesUrl(symbol: string, interval: Interval, key: string, limit = 1000, endTime?: number): string {
   const tdInterval = TD_INTERVALS[interval];
   if (!tdInterval) throw new Error(`Twelve Data no ofrece velas de ${interval}`);
+  const parts = stockParts(symbol);
+  if (!parts) throw new Error(`Símbolo de acción no válido: ${symbol}`);
   const p = new URLSearchParams({
-    symbol: ticker(symbol),
-    country: 'United States',
+    symbol: parts.ticker,
+    country: parts.country,
     interval: tdInterval,
     outputsize: String(Math.min(Math.max(limit, 1), 5000)),
     timezone: 'UTC',
     apikey: key,
   });
+  if (parts.exchange) p.set('exchange', parts.exchange);
   if (endTime !== undefined) p.set('end_date', new Date(endTime).toISOString().slice(0, 19).replace('T', ' '));
   return `${TWELVE_REST}/time_series?${p.toString()}`;
 }
