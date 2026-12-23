@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
 import { useEffect, useRef, useState } from 'react';
@@ -264,9 +265,13 @@ export function App() {
   return (
     <div className="app">
       <header className="bar">
-        <a className="home-link" href="#/" title="Ir a la página principal">
+        {Capacitor.isNativePlatform() ? (
           <Logo />
-        </a>
+        ) : (
+          <a className="home-link" href="#/" title="Ir a la página principal">
+            <Logo />
+          </a>
+        )}
         <SymbolSearch value={settings.symbol} onSelect={changeSymbol} />
         <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
         <div className="group">
