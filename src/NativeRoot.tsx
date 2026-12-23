@@ -1,9 +1,10 @@
-/** Arranque en la app: bienvenida la primera vez; después, la animación del logo y las gráficas. */
+/** Arranque en la app: la primera vez, bienvenida y clave de acciones; siempre, la animación del logo antes de las gráficas. */
 import { useEffect, useRef, useState } from 'react';
 import { App } from './App';
 import { Intro } from './Intro';
 import { Logo } from './Logo';
 import { playSplashSound } from './splashSound';
+import { StockKeyForm } from './StockKeyForm';
 
 const WELCOMED_KEY = 'kairos.welcomed';
 // La animación de la portada dura 5,3 s: aquí va acelerada para no hacer esperar en cada arranque.
@@ -39,6 +40,18 @@ function Welcome({ onStart }: { onStart: () => void }) {
   );
 }
 
+/** Segundo paso de la bienvenida: la clave es opcional y se puede poner después en Ajustes. */
+function KeyStep({ onDone }: { onDone: () => void }) {
+  return (
+    <main className="welcome">
+      <Logo />
+      <h1>¿Quieres seguir acciones?</h1>
+      <StockKeyForm banner onSaved={onDone} onDismiss={onDone} />
+      <p className="muted">Puedes añadirla o cambiarla más tarde en Ajustes.</p>
+    </main>
+  );
+}
+
 function Splash({ onDone }: { onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -62,19 +75,22 @@ function Splash({ onDone }: { onDone: () => void }) {
 
 export function NativeRoot() {
   const [welcomed, setWelcomed] = useState(() => localStorage.getItem(WELCOMED_KEY) !== null);
-  // Solo si ya se había visto la bienvenida al abrir: tras pulsar "Empezar" no hay animación.
-  const [splash, setSplash] = useState(welcomed);
+  const [askKey, setAskKey] = useState(false);
+  const [splash, setSplash] = useState(true);
   const [hideSplash] = useState(() => () => setSplash(false));
 
   if (!welcomed) {
-    return (
-      <Welcome
-        onStart={() => {
-          localStorage.setItem(WELCOMED_KEY, '1');
-          setWelcomed(true);
-        }}
-      />
-    );
+    if (askKey) {
+      return (
+        <KeyStep
+          onDone={() => {
+            localStorage.setItem(WELCOMED_KEY, '1');
+            setWelcomed(true);
+          }}
+        />
+      );
+    }
+    return <Welcome onStart={() => setAskKey(true)} />;
   }
 
   return (
