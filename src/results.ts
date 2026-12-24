@@ -37,12 +37,20 @@ function matchesName(name: string, query: string): boolean {
   return q !== '' && words.some((_, i) => compact(words.slice(i).join('')).startsWith(q));
 }
 
+const UNKNOWN = 'Buscar como acción';
+
+/** Lo del buscador sustituye a lo local, y la entrada genérica queda al final para que Intro no la elija antes. */
+export function combineStocks(local: readonly StockMatch[], found: readonly StockMatch[]): StockMatch[] {
+  const known = local.filter((s) => !found.some((f) => f.symbol === s.symbol));
+  return [...known.filter((s) => s.name !== UNKNOWN), ...found, ...known.filter((s) => s.name === UNKNOWN)];
+}
+
 /** Por principio de ticker o de nombre. Si el ticker no está en la lista, se ofrece tal cual. */
 export function findStocks(query: string, offerUnknown: boolean): StockMatch[] {
   const q = query.trim().toUpperCase();
   if (!q) return POPULAR_STOCKS;
   const hits = STOCKS.filter((s) => s.ticker.startsWith(q) || matchesName(s.name, q)).slice(0, 5);
-  if (offerUnknown && /^[A-Z]{1,5}([.][A-Z])?$/.test(q) && !hits.some((s) => s.ticker === q)) hits.push(stock(q, 'Buscar como acción'));
+  if (offerUnknown && /^[A-Z]{1,5}([.][A-Z])?$/.test(q) && !hits.some((s) => s.ticker === q)) hits.push(stock(q, UNKNOWN));
   return hits;
 }
 
