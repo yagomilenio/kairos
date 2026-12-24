@@ -58,8 +58,16 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         Avisos en el móvil
       </button>
       <dialog ref={mobile} className="soon" aria-labelledby="soon-title">
-        <h2 id="soon-title">Próximamente en móvil</h2>
-        <p>La app móvil de Kairos, con notificaciones de tus alertas, todavía no está disponible.</p>
+        <h2 id="soon-title">Avisos en el móvil</h2>
+        <p>
+          Kairos tiene app para Android, pero todavía no envía notificaciones. Las alertas solo avisan con la app
+          abierta y ese símbolo en pantalla.
+        </p>
+        <p>
+          <a href="https://github.com/yagomilenio/kairos/releases/latest" target="_blank" rel="noreferrer">
+            Descargar el APK
+          </a>
+        </p>
         <button onClick={() => mobile.current?.close()}>Cerrar</button>
       </dialog>
     </section>
