@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 
 interface Props {
@@ -8,6 +9,9 @@ interface Props {
   onDismiss?: () => void;
   /** Ya hay una clave y se va a sustituir. */
   replace?: boolean;
+  /** Valor abierto: los de Toronto piden un plan de pago. */
+  symbol?: string;
+  onOpen?: (symbol: string) => void;
 }
 
 const BANNER: CSSProperties = {
@@ -15,7 +19,23 @@ const BANNER: CSSProperties = {
   borderBottom: '1px solid var(--border)',
 };
 
-export function StockKeyForm({ onSaved, banner, onDismiss, replace }: Props) {
+export function TorontoNotice({ ticker, onOpen }: { ticker: string; onOpen?: (symbol: string) => void }) {
+  return (
+    <>
+      <strong>Los valores de Toronto (TSX) necesitan un plan de pago de Twelve Data.</strong> La clave gratuita no los cubre.
+      {ticker === 'FFH' && onOpen && (
+        <div>
+          Fairfax también cotiza fuera de bolsa en EE. UU. como FRFHF, en dólares estadounidenses, incluido en el plan gratuito.{' '}
+          <button onClick={() => onOpen('US:FRFHF')}>Abrir FRFHF</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOpen }: Props) {
+  const parts = symbol ? stockParts(symbol) : null;
+  const toronto = parts?.country === 'Canada';
   const [key, setKey] = useState('');
   const [failed, setFailed] = useState(false);
   const save = () => {
@@ -35,15 +55,21 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace }: Props) {
       role={banner ? 'dialog' : undefined}
       aria-label="Configurar acciones"
     >
-      <strong>{replace ? 'Cambiar la clave de acciones.' : 'Las acciones de EE. UU. no están configuradas.'}</strong> Necesitas una clave gratuita de
-      Twelve Data:
+      {toronto ? (
+        <TorontoNotice ticker={parts.ticker} onOpen={onOpen} />
+      ) : (
+        <>
+          <strong>{replace ? 'Cambiar la clave de acciones.' : 'Las acciones de EE. UU. no están configuradas.'}</strong> Necesitas una clave gratuita de
+          Twelve Data:
+        </>
+      )}
       <ol>
         <li>
           Crea una cuenta en{' '}
           <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">
             twelvedata.com
           </a>{' '}
-          (plan Basic, gratuito).
+          {toronto ? '(plan Grow o superior, de pago).' : '(plan Basic, gratuito).'}
         </li>
         <li>Entra en tu panel y abre la sección «API keys».</li>
         <li>Copia la clave, pégala aquí y pulsa Guardar.</li>
@@ -59,7 +85,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace }: Props) {
       />{' '}
       <button className="on" onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>{replace ? 'Cancelar' : 'Ahora no'}</button>}
       {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
-      <div className="muted">La clave se guarda solo en este dispositivo. El plan gratuito admite 8 peticiones por minuto y 800 al día.</div>
+      <div className="muted">La clave se guarda solo en este dispositivo.{!toronto && ' El plan gratuito admite 8 peticiones por minuto y 800 al día.'}</div>
     </div>
   );
 }
