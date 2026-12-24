@@ -54,7 +54,7 @@ public class Updater extends Plugin {
             );
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(settings);
-            call.reject("Falta el permiso para instalar actualizaciones");
+            call.reject("Falta el permiso para instalar actualizaciones", "PERMISSION");
             return;
         }
         new Thread(() -> {
