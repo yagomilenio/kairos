@@ -31,3 +31,19 @@ export function axisPrice(v: number): string {
   if (a >= 1 || a === 0) return fixed(v, 2);
   return formatter({ minimumSignificantDigits: 2, maximumSignificantDigits: 4 }).format(v);
 }
+
+/** Precio tal cual, sin redondear a un número fijo de decimales. */
+export function exact(v: number): string {
+  return formatter({ maximumSignificantDigits: 12 }).format(v);
+}
+
+/**
+ * Lee lo que escribe el usuario: «50.000», «50.000,5», «0,5» o «0.5».
+ * El punto es de millares si agrupa de tres en tres, como en el resto de la app. Devuelve NaN si no es un número.
+ */
+export function parseNumber(text: string): number {
+  const t = text.trim();
+  if (t === '') return NaN;
+  const grouped = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(t);
+  return Number((grouped ? t.replaceAll('.', '') : t).replace(',', '.'));
+}
