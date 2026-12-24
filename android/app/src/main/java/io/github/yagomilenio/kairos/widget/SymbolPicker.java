@@ -164,10 +164,14 @@ final class SymbolPicker {
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject r = rows.getJSONObject(i);
                     String ticker = r.getString("symbol");
-                    if (!r.optString("country").equals("United States")
-                            || !ticker.matches("[A-Z][A-Z0-9.]{0,9}") || seen.contains(ticker)) continue;
-                    seen.add(ticker);
-                    found.add(Search.Hit.stock(ticker, r.optString("instrument_name")));
+                    boolean us = r.optString("country").equals("United States");
+                    boolean toronto = r.optString("country").equals("Canada") && r.optString("exchange").equals("TSX");
+                    if ((!us && !toronto) || !ticker.matches("[A-Z][A-Z0-9.]{0,9}")) continue;
+                    String name = r.optString("instrument_name");
+                    Search.Hit hit = us ? Search.Hit.stock(ticker, name) : Search.Hit.toronto(ticker, name);
+                    if (seen.contains(hit.symbol)) continue;
+                    seen.add(hit.symbol);
+                    found.add(hit);
                 }
             } catch (Exception e) {
                 return;

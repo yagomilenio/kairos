@@ -20,6 +20,10 @@ final class Search {
             this.volume = volume;
         }
 
+        static Hit toronto(String ticker, String name) {
+            return new Hit(Config.CA_STOCK_PREFIX + ticker, name, Double.NaN, Double.NaN, 0);
+        }
+
         static Hit stock(String ticker, String name) {
             return new Hit(Config.STOCK_PREFIX + ticker, name, Double.NaN, Double.NaN, 0);
         }

@@ -9,6 +9,8 @@ import org.json.JSONObject;
 /** Ajustes de un widget. «interval» es la vela de la gráfica; «period», sobre qué se mide la variación. */
 final class Config {
     static final String STOCK_PREFIX = "US:";
+    /** Toronto (TSX), en dólares canadienses. */
+    static final String CA_STOCK_PREFIX = "CA:";
 
     final List<String> symbols = new ArrayList<>();
     String interval = "1h";
@@ -24,11 +26,12 @@ final class Config {
     int refreshMin = 15;
 
     static boolean isStock(String symbol) {
-        return symbol.startsWith(STOCK_PREFIX);
+        return symbol.startsWith(STOCK_PREFIX) || symbol.startsWith(CA_STOCK_PREFIX);
     }
 
     static String label(String symbol) {
-        if (isStock(symbol)) return symbol.substring(STOCK_PREFIX.length());
+        if (symbol.startsWith(STOCK_PREFIX)) return symbol.substring(STOCK_PREFIX.length());
+        if (symbol.startsWith(CA_STOCK_PREFIX)) return symbol.substring(CA_STOCK_PREFIX.length()) + ".TO";
         for (String quote : new String[] {"USDT", "USDC", "FDUSD", "EUR", "TRY", "BTC"}) {
             if (symbol.length() > quote.length() && symbol.endsWith(quote)) {
                 return symbol.substring(0, symbol.length() - quote.length()) + "/" + quote;

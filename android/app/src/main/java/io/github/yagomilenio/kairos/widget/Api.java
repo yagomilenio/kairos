@@ -80,7 +80,7 @@ final class Api {
         } else {
             // la bolsa cierra: «hoy» y «24h» se miden contra el cierre anterior
             double[] q = Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(a.symbol)
-                    + "&country=United%20States&apikey=" + Uri.encode(twelveKey)));
+                    + "&apikey=" + Uri.encode(twelveKey)));
             a.price = q[0];
             a.ref = q[1];
             a.high = q[2];
@@ -108,13 +108,16 @@ final class Api {
     }
 
     private static String ticker(String symbol) {
-        return Uri.encode(symbol.substring(Config.STOCK_PREFIX.length()));
+        boolean toronto = symbol.startsWith(Config.CA_STOCK_PREFIX);
+        String prefix = toronto ? Config.CA_STOCK_PREFIX : Config.STOCK_PREFIX;
+        return Uri.encode(symbol.substring(prefix.length()))
+                + (toronto ? "&country=Canada&exchange=TSX" : "&country=United%20States");
     }
 
     private String series(String symbol, String interval, int size) {
         String td = interval.equals("1d") ? "1day" : interval.equals("1w") ? "1week"
                 : interval.endsWith("m") ? interval + "in" : interval;
-        return TWELVE + "/time_series?symbol=" + ticker(symbol) + "&country=United%20States&interval=" + td
+        return TWELVE + "/time_series?symbol=" + ticker(symbol) + "&interval=" + td
                 + "&outputsize=" + size + "&timezone=UTC&apikey=" + Uri.encode(twelveKey);
     }
 

@@ -22,7 +22,7 @@ import java.util.List;
 
 /** Pantalla que sale al añadir un widget (y al reconfigurarlo). */
 public final class ConfigActivity extends Activity {
-    private static final String SYMBOL = "[A-Z0-9]{2,20}|US:[A-Z][A-Z0-9.]{0,9}";
+    private static final String SYMBOL = "[A-Z0-9]{2,20}|(US|CA):[A-Z][A-Z0-9.]{0,9}";
 
     private LinearLayout form;
 

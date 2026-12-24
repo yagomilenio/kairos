@@ -13,6 +13,14 @@ public class SearchTest {
     }
 
     @Test
+    public void torontoStocksAreStocksAndKeepTheirMarket() {
+        String symbol = Search.Hit.toronto("FFH", "Fairfax").symbol;
+        assertEquals("CA:FFH", symbol);
+        assertEquals(true, Config.isStock(symbol));
+        assertEquals("FFH.TO", Config.label(symbol));
+    }
+
+    @Test
     public void findsByNameAndPrefersQuote() {
         List<Search.Hit> all = Arrays.asList(market("BTCUSDT", 10), market("BTCEUR", 1), market("ETHUSDT", 5));
         assertEquals("BTCEUR", Search.markets(all, "bitcoin", "EUR").get(0).symbol);
