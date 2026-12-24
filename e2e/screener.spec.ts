@@ -100,11 +100,11 @@ test('las columnas de ticker y de mercado cargan sus fuentes y se formatean', as
 
   await enableColumns(screener, ['Vol. 24h', 'Cap. mercado', 'Ranking']);
 
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.23B');
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.20T');
-  await expect(rowOf(screener, 'ETHUSDT')).toContainText('45.60M');
-  await expect(rowOf(screener, 'ETHUSDT')).toContainText('360.00B');
-  await expect(rowOf(screener, 'SOLUSDT')).toContainText('987.00K');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,23B');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,20T');
+  await expect(rowOf(screener, 'ETHUSDT')).toContainText('45,60M');
+  await expect(rowOf(screener, 'ETHUSDT')).toContainText('360,00B');
+  await expect(rowOf(screener, 'SOLUSDT')).toContainText('987,00K');
 
   // Ticker y CoinGecko se piden en lote: una peticion por fuente con los 4 simbolos de la watchlist.
   expect(tickerReqs.length).toBeGreaterThan(0);
@@ -136,7 +136,7 @@ test('si CoinGecko responde 429 se avisa y el resto de la tabla sigue funcionand
 
   await expect(screener).toContainText('CoinGecko: CoinGecko 429');
   // La fuente que si funciona se pinta; la que fallo queda en blanco (raya), sin romper la fila.
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.23B');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,23B');
   await expect(rowOf(screener, 'BTCUSDT')).toContainText('\u2014');
   await expect(screener.getByText('Cargando')).toHaveCount(0);
 });

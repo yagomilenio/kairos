@@ -17,7 +17,7 @@ describe('herramientas nuevas', () => {
   });
 
   it('la medición muestra diferencia y porcentaje sobre el primer punto', () => {
-    expect(measureLabel({ t: 0, p: 200 }, { t: 1, p: 250 })).toBe('+50.00 (+25.00%)');
-    expect(measureLabel({ t: 0, p: 200 }, { t: 1, p: 150 })).toBe('-50.00 (-25.00%)');
+    expect(measureLabel({ t: 0, p: 200 }, { t: 1, p: 250 })).toBe('+50,00 (+25,00%)');
+    expect(measureLabel({ t: 0, p: 200 }, { t: 1, p: 150 })).toBe('-50,00 (-25,00%)');
   });
 });
