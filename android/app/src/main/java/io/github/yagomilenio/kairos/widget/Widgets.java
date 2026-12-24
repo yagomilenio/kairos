@@ -91,18 +91,23 @@ public class Widgets extends AppWidgetProvider {
         int h = o.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
         if (w <= 0) w = 250;
         if (h <= 0) h = 110;
-        int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        boolean dark = cfg.theme.equals("dark")
-                || (cfg.theme.equals("system") && night == Configuration.UI_MODE_NIGHT_YES);
+        // con el tema del sistema van las dos imágenes y el lanzador elige según su modo (layout-night)
+        boolean system = cfg.theme.equals("system");
+        boolean dark = cfg.theme.equals("dark");
         float density = c.getResources().getDisplayMetrics().density;
-        Bitmap bitmap = Draw.render(kind, cfg, Store.snapshot(c, id), w, h, density, dark);
+        Store.Snapshot data = Store.snapshot(c, id);
+        Bitmap bitmap = Draw.render(kind, cfg, data, w, h, density, dark);
 
-        RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget);
+        RemoteViews views = new RemoteViews(c.getPackageName(), system ? R.layout.widget_system : R.layout.widget);
         views.setImageViewBitmap(R.id.widget_image, bitmap);
         views.setViewVisibility(R.id.widget_hint, View.GONE);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        views.setOnClickPendingIntent(R.id.widget_image,
-                PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), flags));
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), flags);
+        views.setOnClickPendingIntent(R.id.widget_image, open);
+        if (system) {
+            views.setImageViewBitmap(R.id.widget_image_night, Draw.render(kind, cfg, data, w, h, density, true));
+            views.setOnClickPendingIntent(R.id.widget_image_night, open);
+        }
         // en los formatos pequeños el botón taparía el texto
         boolean button = kind == Kind.CHART || kind == Kind.LIST || kind == Kind.QUAD;
         views.setViewVisibility(R.id.widget_refresh, button ? View.VISIBLE : View.GONE);
