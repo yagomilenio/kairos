@@ -6,7 +6,7 @@ const DISMISSED_KEY = 'kairos.updateDismissed';
 
 export function UpdateBanner() {
   const [update, setUpdate] = useState<Update | null>(null);
-  const [state, setState] = useState<'idle' | 'downloading' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'downloading' | 'permission' | 'error'>('idle');
 
   useEffect(
     () =>
@@ -28,17 +28,19 @@ export function UpdateBanner() {
     try {
       await installUpdate(update);
       setState('idle');
-    } catch {
-      setState('error');
+    } catch (e) {
+      setState((e as { code?: string }).code === 'PERMISSION' ? 'permission' : 'error');
     }
   };
 
   return (
     <div className="update-banner" role="status">
       <span>
-        {state === 'error'
-          ? 'No se pudo descargar la actualización. Si Android te pidió permiso para instalar, dáselo y vuelve a intentarlo.'
-          : `Hay una versión nueva de Kairos: ${update.version}.`}
+        {state === 'permission'
+          ? 'Permite que Kairos instale aplicaciones en los ajustes de Android y pulsa Actualizar otra vez.'
+          : state === 'error'
+            ? 'No se pudo descargar la actualización. Vuelve a intentarlo.'
+            : `Hay una versión nueva de Kairos: ${update.version}.`}
       </span>
       <button className="on" disabled={state === 'downloading'} onClick={install}>
         {state === 'downloading' ? 'Descargando…' : 'Actualizar'}
