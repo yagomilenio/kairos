@@ -38,7 +38,7 @@ export function parseAlphaSeries(body: unknown): Candle[] {
     const notice = b.Information ?? b.Note;
     throw new Error(typeof notice === 'string' ? `Alpha Vantage: ${notice}` : 'Respuesta no válida de Alpha Vantage');
   }
-  return Object.entries(b[name] as Record<string, Record<string, string>>)
+  const rows = Object.entries(b[name] as Record<string, Record<string, string>>)
     .map(([date, v]) => ({
       time: Date.parse(`${date}T00:00:00Z`),
       open: Number(v['1. open']),
@@ -48,6 +48,9 @@ export function parseAlphaSeries(body: unknown): Candle[] {
       volume: Number(v['5. volume'] ?? 0),
     }))
     .sort((a, z) => a.time - z.time);
+  // una serie vacía no se guarda en caché como si fuera buena
+  if (rows.length === 0) throw new Error('Alpha Vantage no tiene datos de este valor');
+  return rows;
 }
 
 function readCache(id: string): { at: number; rows: Candle[] } | null {
@@ -67,6 +70,7 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
   try {
     rows = parseAlphaSeries(await res.json());
   } catch (e) {
+    if (e instanceof SyntaxError) throw e;
     // el aviso de cupo puede traer la clave: no se enseña en pantalla
     throw new Error((e as Error).message.split(p.get('apikey')!).join('***'));
   }
@@ -99,7 +103,8 @@ export async function fetchAlphaCandles(symbol: string, interval: Interval, limi
   try {
     return (await job).slice(-limit);
   } catch (e) {
-    failures.set(failKey, { at: Date.now(), error: e as Error });
+    // sin red no se ha gastado cupo: se puede reintentar enseguida
+    if (!(e instanceof TypeError)) failures.set(failKey, { at: Date.now(), error: e as Error });
     // mejor un cierre antiguo que nada
     if (hit) return hit.rows.slice(-limit);
     throw e;

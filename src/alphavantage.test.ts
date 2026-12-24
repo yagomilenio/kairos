@@ -50,3 +50,17 @@ describe('alphavantage', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('symbol=FFH.TRT');
   });
 });
+
+describe('fallos de Alpha Vantage', () => {
+  it('un fallo de red no bloquea el siguiente intento', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchAlphaCandles('CA:SINRED', '1d')).rejects.toThrow('Failed to fetch');
+    await expect(fetchAlphaCandles('CA:SINRED', '1d')).rejects.toThrow('Failed to fetch');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('rechaza una serie vacía', () => {
+    expect(() => parseAlphaSeries({ 'Time Series (Daily)': {} })).toThrow('no tiene datos');
+  });
+});

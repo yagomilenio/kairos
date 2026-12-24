@@ -405,7 +405,7 @@ export function App() {
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
-              {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('no válida'))) ? (
+              {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('Clave de Twelve Data no válida'))) ? (
                 <>
                   {error && <div className="error">{error}</div>}
                   <StockKeyForm onSaved={onKeySaved} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
@@ -423,9 +423,9 @@ export function App() {
                 )
               )}
               {fx.error && <div className="error">{fx.error}</div>}
-              {isStock && <LimitNotice />}
+              {isStock && !usesAlpha(settings.symbol) && <LimitNotice />}
               {!error && !fx.error && (!isStock || stockReady) && (
-                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
+                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock && !usesAlpha(settings.symbol)} />
               )}
               <Chart
                 bars={bars}
