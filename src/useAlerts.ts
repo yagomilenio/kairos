@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
+import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission } from './widgetSync';
 
 export interface AlertNotice {
   id: string;
@@ -36,9 +37,20 @@ export function useAlerts(symbol: string, live: Candle[]) {
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
       saveAlerts(localStorage, symbol, next);
+      window.dispatchEvent(new Event(ALERTS_SAVED));
     },
     [symbol],
   );
+
+  useEffect(() => {
+    const reload = () => {
+      const next = loadAlerts(localStorage, symbol);
+      alertsRef.current = next;
+      setSt({ symbol, alerts: next });
+    };
+    window.addEventListener(ALERTS_FIRED, reload);
+    return () => window.removeEventListener(ALERTS_FIRED, reload);
+  }, [symbol]);
 
   useEffect(() => {
     const t = track.current;
@@ -67,6 +79,7 @@ export function useAlerts(symbol: string, live: Candle[]) {
     (level: number): boolean => {
       if (price === null || !Number.isFinite(level) || level <= 0) return false;
       commit([...alertsRef.current, newAlert(symbol, inferDir(level, price), level, Date.now(), makeAlertId())]);
+      askAlertPermission();
       return true;
     },
     [price, symbol, commit],

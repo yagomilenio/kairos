@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Consultas de una tanda de actualización; las repetidas salen de la caché para no gastar cupo. */
 final class Api {
@@ -24,6 +25,15 @@ final class Api {
 
     Api(String twelveKey) {
         this.twelveKey = twelveKey;
+    }
+
+    /** Último precio, para las alertas. */
+    double price(String symbol) throws IOException, JSONException, ApiException {
+        if (!Config.isStock(symbol)) {
+            return new JSONObject(get(BINANCE + "/ticker/price?symbol=" + Uri.encode(symbol))).getDouble("price");
+        }
+        if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
+        return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
     }
 
     /** «bars»: velas de acciones ya descargadas que aún valen, para no pedirlas otra vez. */
