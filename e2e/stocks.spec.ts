@@ -184,3 +184,40 @@ test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock 
   // Sin conversión EUR/USD: el precio de Toronto va en dólares canadienses.
   await expect(page.getByLabel('Moneda de la acción')).toHaveCount(0);
 });
+
+test('FFH con clave gratuita explica el plan de Toronto y ofrece FRFHF', async ({ page, mock: _mock }) => {
+  await page.route('https://api.twelvedata.com/time_series*', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { status: 'error', code: 403, message: 'Symbol not available with your plan' },
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('FFH');
+  await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(page.getByText('Los valores de Toronto (TSX) necesitan un plan de pago')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir FRFHF' }).click();
+  await expect(search).toHaveValue('US:FRFHF');
+});
+
+test('un fallo de Toronto que no es de plan no habla de planes', async ({ page, mock: _mock }) => {
+  await page.route('https://api.twelvedata.com/time_series*', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { status: 'error', code: 500, message: 'Internal server error' },
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('FFH');
+  await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(page.locator('.error').filter({ hasText: 'Internal server error' })).not.toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Abrir FRFHF' })).toHaveCount(0);
+});

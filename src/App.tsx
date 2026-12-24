@@ -11,12 +11,12 @@ import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { stockKey, fitInterval, intervalsFor } from './market';
 import { SettingsPanel } from './SettingsPanel';
-import { StockKeyForm } from './StockKeyForm';
+import { StockKeyForm, TorontoNotice } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
-import { isStockSymbol, isUsStockSymbol } from './stockSymbol';
+import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
@@ -400,10 +400,19 @@ export function App() {
               {isStock && (!hasKey || error?.includes('no válida')) ? (
                 <>
                   {error && <div className="error">{error}</div>}
-                  <StockKeyForm onSaved={onKeySaved} />
+                  <StockKeyForm onSaved={onKeySaved} symbol={settings.symbol} onOpen={changeSymbol} />
                 </>
               ) : (
-                error && <div className="error">{error}</div>
+                error && (
+                  <div className="error">
+                    {error}
+                    {stockParts(settings.symbol)?.country === 'Canada' && /\bplan\b/i.test(error) && (
+                      <div>
+                        <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} />
+                      </div>
+                    )}
+                  </div>
+                )
               )}
               {fx.error && <div className="error">{fx.error}</div>}
               {isStock && <LimitNotice />}
