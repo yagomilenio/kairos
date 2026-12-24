@@ -16,7 +16,20 @@ const SERIES: Partial<Record<Interval, string>> = {
 const TTL_MS = 6 * 3_600_000;
 /** Tras un error no se vuelve a preguntar enseguida: cada intento gasta cupo. */
 const ERROR_TTL_MS = 3_600_000;
-const failures = new Map<string, { at: number; error: Error }>();
+/** Una ráfaga o un timeout se pasan pronto: no dejan la gráfica bloqueada una hora. */
+const SHORT_TTL_MS = 5 * 60_000;
+const failures = new Map<string, { until: number; error: Error }>();
+
+class TransientError extends Error {}
+
+/** Los avisos de cupo llegan en inglés. El de ráfaga también menciona el cupo diario: se mira antes. */
+function noticeError(notice: string): Error {
+  if (/spreading out|per second|per minute/i.test(notice)) {
+    return new TransientError('Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos');
+  }
+  if (/per day|daily/i.test(notice)) return new Error('Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana');
+  return new Error(`Alpha Vantage: ${notice}`);
+}
 const pending = new Map<string, Promise<Candle[]>>();
 
 export function alphaKey(): string {
@@ -36,7 +49,7 @@ export function parseAlphaSeries(body: unknown): Candle[] {
   if (!name) {
     if (b['Error Message']) throw new Error('Alpha Vantage no reconoce el valor o la clave');
     const notice = b.Information ?? b.Note;
-    throw new Error(typeof notice === 'string' ? `Alpha Vantage: ${notice}` : 'Respuesta no válida de Alpha Vantage');
+    throw typeof notice === 'string' ? noticeError(notice) : new Error('Respuesta no válida de Alpha Vantage');
   }
   const rows = Object.entries(b[name] as Record<string, Record<string, string>>)
     .map(([date, v]) => ({
@@ -70,9 +83,9 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
   try {
     rows = parseAlphaSeries(await res.json());
   } catch (e) {
-    if (e instanceof SyntaxError) throw e;
-    // el aviso de cupo puede traer la clave: no se enseña en pantalla
-    throw new Error((e as Error).message.split(p.get('apikey')!).join('***'));
+    // el aviso puede traer la clave: no se enseña en pantalla (se conserva la clase del error)
+    if (e instanceof Error && !(e instanceof SyntaxError)) e.message = e.message.split(p.get('apikey')!).join('***');
+    throw e;
   }
   try {
     localStorage.setItem(id, JSON.stringify({ at: Date.now(), rows }));
@@ -91,7 +104,7 @@ export async function fetchAlphaCandles(symbol: string, interval: Interval, limi
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows.slice(-limit);
   const failKey = `${alphaKey()}|${id}`;
   const failure = failures.get(failKey);
-  if (failure && Date.now() - failure.at < ERROR_TTL_MS) {
+  if (failure && Date.now() < failure.until) {
     if (hit) return hit.rows.slice(-limit);
     throw failure.error;
   }
@@ -104,7 +117,10 @@ export async function fetchAlphaCandles(symbol: string, interval: Interval, limi
     return (await job).slice(-limit);
   } catch (e) {
     // sin red no se ha gastado cupo: se puede reintentar enseguida
-    if (!(e instanceof TypeError)) failures.set(failKey, { at: Date.now(), error: e as Error });
+    if (!(e instanceof TypeError)) {
+      const short = e instanceof TransientError || (e as Error).name === 'TimeoutError';
+      failures.set(failKey, { until: Date.now() + (short ? SHORT_TTL_MS : ERROR_TTL_MS), error: e as Error });
+    }
     // mejor un cierre antiguo que nada
     if (hit) return hit.rows.slice(-limit);
     throw e;

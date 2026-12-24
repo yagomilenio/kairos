@@ -24,7 +24,9 @@ describe('alphavantage', () => {
   });
 
   it('muestra el aviso de cupo', () => {
-    expect(() => parseAlphaSeries({ Information: '25 requests per day' })).toThrow('25 requests per day');
+    expect(() => parseAlphaSeries({ Information: '25 requests per day' })).toThrow('consultas de hoy');
+    const burst = 'spreading out your requests (1 request per second); free limit 25 requests per day';
+    expect(() => parseAlphaSeries({ Information: burst })).toThrow('Demasiadas consultas seguidas');
   });
 
   it('solo se usa en Toronto y con clave guardada', () => {
@@ -36,8 +38,8 @@ describe('alphavantage', () => {
 
   it('no enseña la clave que repite el aviso de cupo', async () => {
     store.set(ALPHA_KEY_STORAGE, 'SECRETA123');
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ Information: 'API key SECRETA123: 25 requests per day' }))));
-    await expect(fetchAlphaCandles('CA:RY', '1d')).rejects.toThrow('API key ***: 25 requests per day');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ Information: 'API key SECRETA123: premium endpoint' }))));
+    await expect(fetchAlphaCandles('CA:RY', '1d')).rejects.toThrow('API key ***: premium endpoint');
   });
 
   it('pide una vez y luego tira de la caché', async () => {
@@ -62,5 +64,29 @@ describe('fallos de Alpha Vantage', () => {
 
   it('rechaza una serie vacía', () => {
     expect(() => parseAlphaSeries({ 'Time Series (Daily)': {} })).toThrow('no tiene datos');
+  });
+});
+
+describe('espera tras un fallo de Alpha Vantage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['CA:LENTO', () => Promise.reject(new DOMException('lento', 'TimeoutError')), 5],
+    ['CA:RAFAGA', async () => new Response(JSON.stringify({ Information: '1 request per second' })), 5],
+    ['CA:CUPO', async () => new Response(JSON.stringify({ Information: '25 requests per day' })), 60],
+  ])('%s se reintenta pasado su plazo', async (symbol, answer, minutes) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(answer);
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchAlphaCandles(symbol, '1d')).rejects.toThrow();
+    vi.advanceTimersByTime(minutes * 60_000 - 1000);
+    await expect(fetchAlphaCandles(symbol, '1d')).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2000);
+    await expect(fetchAlphaCandles(symbol, '1d')).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
