@@ -199,6 +199,7 @@ summary.home-option::-webkit-details-marker { display: none; }
 .hero-up { --tint: var(--up); --from: translate(14px, 29px) rotate(0deg) scale(0.8, 0.63); transform: translate(16px, 15px) rotate(45deg); }
 .hero-stem { --tint: var(--up); --from: translate(50px, 3px) rotate(0deg) scale(0.8, 0.42); transform: translate(10px, 16px); }
 .hero { animation: form 1.1s 3.2s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.intro-tag { position: absolute; bottom: 56px; margin: 0; padding: 0 24px; text-align: center; font-size: 18px; color: var(--muted); opacity: calc(1 - var(--p, 0) * 1.25); }
 .intro-hint { position: absolute; bottom: 24px; color: var(--muted); font-size: 14px; opacity: calc(1 - var(--p, 0) * 1.25); animation: appear 0.4s 5.2s backwards; }
 @keyframes pop { from { opacity: 0; transform: scaleY(0); } }
 @keyframes appear { from { opacity: 0; } }
@@ -217,7 +218,7 @@ summary.home-option::-webkit-details-marker { display: none; }
   .home > .intro { height: auto; }
   .journey { display: none; }
   .home-caption { animation: none; }
-  .intro-stage { position: static; height: 50vh; }
+  .intro-stage { position: relative; height: 50vh; }
   .intro-hint { display: none; }
   .intro-logo, .intro-logo span, .intro-logo path, .hero, .intro-chart, .order, .pop { animation: none; }
   .intro-logo { transform: none; opacity: 1; }
@@ -240,7 +241,7 @@ summary.home-option::-webkit-details-marker { display: none; }
 /* Arranque en la app */
 .splash { position: fixed; inset: 0; z-index: 100; background: var(--bg); }
 .splash .intro, .splash .intro-stage { height: 100%; }
-.splash .intro-hint { display: none; }
+.splash .intro-hint, .splash .intro-tag { display: none; }
 .welcome { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 32px 24px 24px; font-size: 16px; line-height: 1.4; }
 .welcome .brand { font-size: 40px; }
 .welcome h1 { margin: 16px 0 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }

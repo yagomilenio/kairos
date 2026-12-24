@@ -78,6 +78,7 @@ export function Intro() {
           </svg>
           <span>airos</span>
         </div>
+        <p className="intro-tag">Gráficas de cripto y acciones, con dibujo, indicadores y alertas.</p>
         <div className="intro-hint">Desliza ↓</div>
       </div>
     </div>
