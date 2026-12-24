@@ -57,9 +57,9 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace }: Props) {
           if (e.key === 'Enter') save();
         }}
       />{' '}
-      <button onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>{replace ? 'Cancelar' : 'Ahora no'}</button>}
-      {failed && <div>No se pudo guardar la clave en este navegador.</div>}
-      <div className="muted">La clave se guarda solo en este navegador. El plan gratuito admite 8 peticiones por minuto y 800 al día.</div>
+      <button className="on" onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>{replace ? 'Cancelar' : 'Ahora no'}</button>}
+      {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
+      <div className="muted">La clave se guarda solo en este dispositivo. El plan gratuito admite 8 peticiones por minuto y 800 al día.</div>
     </div>
   );
 }

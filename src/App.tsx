@@ -264,7 +264,7 @@ export function App() {
 
   const doSignOut = () => {
     signOut();
-    setSync({ busy: false, msg: 'Sesión cerrada. Tus datos siguen en este navegador.' });
+    setSync({ busy: false, msg: 'Sesión cerrada. Tus datos siguen en este dispositivo.' });
   };
 
   // En replay se ocultan: con datos en vivo enseñarían lo que pasa después del corte.
