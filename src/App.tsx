@@ -6,6 +6,7 @@ import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
+import { useWatchAlerts } from './watchAlerts';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { stockKey, fitInterval, intervalsFor } from './market';
@@ -106,6 +107,7 @@ export function App() {
     onCandle: (c) => setReplay((r) => pushLive(r, c)),
   });
   const alertsApi = useAlerts(settings.symbol, live);
+  const watched = useWatchAlerts(settings.watchlist, settings.symbol);
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
@@ -471,7 +473,17 @@ export function App() {
               </li>
             ))}
           </ul>
-          <AlertsPanel api={alertsApi} readOnly={eur} />
+          <AlertsPanel
+            api={{
+              ...alertsApi,
+              notices: [...alertsApi.notices, ...watched.notices],
+              dismiss: (id) => {
+                alertsApi.dismiss(id);
+                watched.dismiss(id);
+              },
+            }}
+            readOnly={eur}
+          />
         </aside>
       </div>
 
