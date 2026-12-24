@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
+import { ALPHA_KEY_STORAGE } from './alphavantage';
 
 interface Props {
   onSaved: () => void;
@@ -12,6 +13,7 @@ interface Props {
   /** Valor abierto: los de Toronto piden un plan de pago. */
   symbol?: string;
   onOpen?: (symbol: string) => void;
+  onAlphaSaved?: () => void;
 }
 
 const BANNER: CSSProperties = {
@@ -19,7 +21,34 @@ const BANNER: CSSProperties = {
   borderBottom: '1px solid var(--border)',
 };
 
-export function TorontoNotice({ ticker, onOpen }: { ticker: string; onOpen?: (symbol: string) => void }) {
+export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
+  const [key, setKey] = useState('');
+  const [failed, setFailed] = useState(false);
+  const save = () => {
+    if (!key.trim()) return;
+    try {
+      localStorage.setItem(ALPHA_KEY_STORAGE, key.trim());
+    } catch {
+      setFailed(true);
+      return;
+    }
+    onSaved();
+  };
+  return (
+    <div>
+      Alternativa gratuita, solo con cierres diarios, semanales y mensuales y 25 peticiones al día:{' '}
+      <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">
+        pide una clave de Alpha Vantage
+      </a>
+      .{' '}
+      <input type="password" aria-label="Clave de Alpha Vantage" value={key} onChange={(e) => setKey(e.target.value)} />{' '}
+      <button onClick={save}>Guardar clave de Alpha Vantage</button>
+      {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
+    </div>
+  );
+}
+
+export function TorontoNotice({ ticker, onOpen, onAlphaSaved }: { ticker: string; onOpen?: (symbol: string) => void; onAlphaSaved?: () => void }) {
   return (
     <>
       <strong>Los valores de Toronto (TSX) necesitan un plan de pago de Twelve Data.</strong> La clave gratuita no los cubre.
@@ -29,11 +58,12 @@ export function TorontoNotice({ ticker, onOpen }: { ticker: string; onOpen?: (sy
           <button onClick={() => onOpen('US:FRFHF')}>Abrir FRFHF</button>
         </div>
       )}
+      {onAlphaSaved && <AlphaKeyForm onSaved={onAlphaSaved} />}
     </>
   );
 }
 
-export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOpen }: Props) {
+export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOpen, onAlphaSaved }: Props) {
   const parts = symbol ? stockParts(symbol) : null;
   const toronto = parts?.country === 'Canada';
   const [key, setKey] = useState('');
@@ -56,7 +86,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
       aria-label="Configurar acciones"
     >
       {toronto ? (
-        <TorontoNotice ticker={parts.ticker} onOpen={onOpen} />
+        <TorontoNotice ticker={parts.ticker} onOpen={onOpen} onAlphaSaved={onAlphaSaved} />
       ) : (
         <>
           <strong>{replace ? 'Cambiar la clave de acciones.' : 'Las acciones de EE. UU. no están configuradas.'}</strong> Necesitas una clave gratuita de

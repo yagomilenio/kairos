@@ -221,3 +221,72 @@ test('un fallo de Toronto que no es de plan no habla de planes', async ({ page, 
   await expect(page.locator('.error').filter({ hasText: 'Internal server error' })).not.toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Abrir FRFHF' })).toHaveCount(0);
 });
+
+const alphaDaily = {
+  'Time Series (Daily)': Object.fromEntries(
+    Array.from({ length: 40 }, (_, i) => [
+      new Date(Date.UTC(2025, 10, 1 + i)).toISOString().slice(0, 10),
+      { '1. open': `${100 + i}`, '2. high': `${102 + i}`, '3. low': `${99 + i}`, '4. close': `${101 + i}`, '5. volume': '1000' },
+    ]),
+  ),
+};
+
+async function mockAlpha(page: Page, body: unknown) {
+  const urls: URL[] = [];
+  await page.route('https://www.alphavantage.co/query*', (route) => {
+    urls.push(new URL(route.request().url()));
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: body });
+  });
+  return urls;
+}
+
+async function openFairfax(page: Page) {
+  await page.goto('/#/graficas');
+  await page.keyboard.press('/');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.fill('FFH');
+  await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(search).toHaveValue('CA:FFH');
+}
+
+test('con clave de Alpha Vantage, FFH carga cierres sin pasar por Twelve Data', async ({ page, mock: _mock }) => {
+  const urls = await mockAlpha(page, alphaDaily);
+  let twelve = 0;
+  await page.route('https://api.twelvedata.com/time_series*', (route) => {
+    twelve++;
+    return route.abort();
+  });
+  await page.addInitScript(() => localStorage.setItem('kairos:alphavantage:key', 'alfa'));
+  await openFairfax(page);
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+  expect(urls[0].searchParams.get('symbol')).toBe('FFH.TRT');
+  expect(urls[0].searchParams.get('function')).toBe('TIME_SERIES_DAILY');
+  await expect(page.getByRole('button', { name: 'Tendencia' })).toBeEnabled();
+  await expect(page.getByText('necesitan un plan de pago')).toHaveCount(0);
+  expect(twelve).toBe(0);
+});
+
+test('la clave de Alpha Vantage se puede guardar desde el aviso de Toronto', async ({ page, mock: _mock }) => {
+  const urls = await mockAlpha(page, alphaDaily);
+  await page.route('https://api.twelvedata.com/time_series*', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { status: 'error', code: 403, message: 'Symbol not available with your plan' },
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await openFairfax(page);
+  await page.getByLabel('Clave de Alpha Vantage').fill('alfa');
+  await page.getByRole('button', { name: 'Guardar clave de Alpha Vantage' }).click();
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+  await expect(page.getByText('necesitan un plan de pago')).toHaveCount(0);
+});
+
+test('el aviso de cupo de Alpha Vantage no enseña la clave', async ({ page, mock: _mock }) => {
+  await mockAlpha(page, { Information: 'Your API key secretisima has reached the daily limit' });
+  await page.addInitScript(() => localStorage.setItem('kairos:alphavantage:key', 'secretisima'));
+  await openFairfax(page);
+  await expect(page.locator('.error').filter({ hasText: 'daily limit' })).not.toHaveCount(0);
+  await expect(page.getByText('secretisima')).toHaveCount(0);
+});
