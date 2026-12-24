@@ -63,3 +63,12 @@ export function baselinePrice(bars: readonly Candle[], window: number = INITIAL_
   if (bars.length === 0) return 0;
   return bars[Math.max(bars.length - window, 0)].close;
 }
+
+/** Indicadores con panel propio bajo el precio, en el orden en que se crean. */
+const SUB_PANES = [
+  ['rsi', 'RSI'], ['macd', 'MACD'], ['kdj', 'KDJ'], ['atr', 'ATR'], ['cci', 'CCI'],
+  ['willr', 'Williams %R'], ['momentum', 'Momentum'], ['stoch', 'Estocástico'], ['adx', 'ADX'],
+] as const;
+
+export const subPaneLabels = (on: Partial<Record<(typeof SUB_PANES)[number][0], boolean>>): string[] =>
+  SUB_PANES.filter(([key]) => on[key]).map(([, label]) => label);

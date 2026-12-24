@@ -9,6 +9,7 @@ import {
   LineSeries,
   LineStyle,
   createChart,
+  createTextWatermark,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -16,7 +17,7 @@ import {
   type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, type ChartType } from './chartTypes';
+import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, subPaneLabels, type ChartType } from './chartTypes';
 import { adx, atr, bollinger, cci, ema, kdj, macd, momentum, rsi, sma, stochastic, williamsR, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
@@ -673,6 +674,16 @@ export function Chart(props: Props) {
       });
     }
 
+    // el precio pesa el triple que cada panel inferior, y cada uno lleva su nombre
+    const panes = chart.panes();
+    panes[0]?.setStretchFactor(3);
+    const labels = subPaneLabels(ind).flatMap((text, i) => {
+      const p = panes[i + 1];
+      if (!p) return [];
+      p.setStretchFactor(1);
+      return [createTextWatermark(p, { horzAlign: 'left', vertAlign: 'top', lines: [{ text, color: '#888888', fontSize: 11 }] })];
+    });
+
     const apply = (bars: Candle[]) => {
       for (const f of fns) f(bars);
     };
@@ -681,6 +692,11 @@ export function Chart(props: Props) {
 
     return () => {
       applyRef.current = null;
+      try {
+        for (const l of labels) l.detach();
+      } catch {
+        /* el gráfico ya se ha destruido */
+      }
       for (const r of remove) {
         try {
           r();
