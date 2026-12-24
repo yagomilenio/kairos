@@ -31,7 +31,7 @@ Abre http://localhost:5173.
 - **Usar 13 indicadores.** SMA, EMA, Bollinger, volumen, RSI, MACD, KDJ, ATR, estocástico, CCI, Williams %R, momentum y ADX.
 - **Practicar con replay.** Avanza barra a barra, de 0.5x a 10x.
 - **Filtrar con el screener.** Tu watchlist en una tabla con las columnas que elijas.
-- **Recibir alertas de precio** mientras la app o la pestaña estén abiertas, con ese símbolo en pantalla. No hay notificaciones del móvil.
+- **Recibir alertas de precio.** En la web, con la pestaña abierta; en la app de Android, también con notificaciones estando cerrada.
 - **Llevarte los datos.** Gráfico en PNG, velas en CSV y copia opcional en tu Google Drive.
 
 ## Acciones de EE. UU. y España
@@ -41,7 +41,11 @@ La gráfica de EE. UU. usa una clave gratuita propia, que se guarda solo en el n
 - **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
 - **Screener de España:** widget de TradingView, sin clave.
 
-Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita: según Twelve Data requieren el plan Grow o superior y sus datos son de fin de día.
+Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de Twelve Data: requieren el plan Grow o superior y sus datos son de fin de día. Como alternativa gratuita, la app acepta una clave de [Alpha Vantage](https://www.alphavantage.co/support/#api-key), con estos límites:
+
+- Solo velas diarias, semanales, mensuales y anuales, sin intradía.
+- 25 peticiones al día.
+- En Android, las alertas con la app cerrada y los widgets no usan esta clave, así que no cubren Toronto.
 
 ## Tus datos se quedan contigo
 
@@ -62,6 +66,7 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - Binance: velas y ticker de cripto.
 - CoinGecko: datos de mercado del screener.
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
+- Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 
@@ -115,13 +120,17 @@ Cómo funciona:
 
 ## Alertas de precio
 
-**Solo funcionan con la pestaña abierta.** No hay backend que vigile el precio: si cierras la pestaña o el navegador, las alertas no se evalúan y no avisan.
+No hay backend que vigile el precio. **En la web solo funcionan con la pestaña abierta.** La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
+
+- Como mucho una vez cada 15 minutos, y Android puede retrasarlo para ahorrar batería. Si el precio cruza el nivel y vuelve entre dos lecturas, no hay aviso.
+- Hace falta conceder el permiso de notificaciones y tener conexión.
+- Las de acciones necesitan tu clave de Twelve Data, gastan su cuota y solo se miran con la bolsa abierta.
 
 - Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
 - Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
 - Cada alerta se dispara una sola vez y queda marcada como disparada; su línea pasa a punteada gris.
 - La primera lectura de precio tras abrir la página, cambiar de símbolo o de intervalo no dispara nada: solo cuenta un cruce entre dos lecturas consecutivas. Llegar exactamente al nivel cuenta como cruce; partir exactamente del nivel, no.
-- El aviso sale solo dentro de la página; no se usan las notificaciones del navegador. Las del móvil dependen de una app que aún no está disponible.
+- En la web el aviso sale solo dentro de la página; no se usan las notificaciones del navegador.
 - Persistencia en `localStorage` con clave `kairos:alerts:<SIMBOLO>`. No entran en la copia de seguridad de Drive.
 - Como el precio llega por WebSocket, un movimiento rápido entre dos mensajes puede saltarse un nivel sin ser leído; la comparación es entre lecturas, no entre máximos y mínimos de la vela.
 
@@ -144,7 +153,7 @@ Cómo funciona:
 - Acciones: sujetas a los límites de los planes de Twelve Data.
 - Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin trading, sin Pine.
-- Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").
+- Alertas: solo de precio y fuera de la copia de Drive; con la app cerrada solo avisa Android, sin tiempo real (ver "Alertas de precio").
 - Sincronización:
   - No hay bloqueo entre leer y escribir en Drive: dos dispositivos sincronizando a la vez pueden pisarse.
   - Gana la marca más alta según el reloj de cada dispositivo; un reloj muy adelantado ganaría siempre.

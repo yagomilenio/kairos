@@ -10,6 +10,7 @@ import { useWatchAlerts } from './watchAlerts';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { stockKey, fitInterval, intervalsFor } from './market';
+import { usesAlpha } from './alphavantage';
 import { SettingsPanel } from './SettingsPanel';
 import { StockKeyForm, TorontoNotice } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
@@ -117,6 +118,13 @@ export function App() {
     setKeyVersion((v) => v + 1);
   };
   const [showSettings, setShowSettings] = useState(false);
+  /** Hay una clave que sirve para el valor abierto. */
+  const stockReady = hasKey || usesAlpha(settings.symbol);
+  const onAlphaSaved = () => {
+    // Alpha Vantage no tiene intradía: se ajustan las temporalidades abiertas.
+    changeSymbol(settings.symbol);
+    setKeyVersion((v) => v + 1);
+  };
   useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
@@ -368,10 +376,10 @@ export function App() {
         <button onClick={() => setShowScreener(true)}>
           Screener
         </button>
-        {(!isStock || hasKey) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {(!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
       {showSettings && (
-        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
+        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <div className="main">
@@ -397,10 +405,10 @@ export function App() {
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
-              {isStock && (!hasKey || error?.includes('no válida')) ? (
+              {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('no válida'))) ? (
                 <>
                   {error && <div className="error">{error}</div>}
-                  <StockKeyForm onSaved={onKeySaved} symbol={settings.symbol} onOpen={changeSymbol} />
+                  <StockKeyForm onSaved={onKeySaved} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
                 </>
               ) : (
                 error && (
@@ -408,7 +416,7 @@ export function App() {
                     {error}
                     {stockParts(settings.symbol)?.country === 'Canada' && /\bplan\b/i.test(error) && (
                       <div>
-                        <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} />
+                        <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
                       </div>
                     )}
                   </div>
@@ -416,7 +424,7 @@ export function App() {
               )}
               {fx.error && <div className="error">{fx.error}</div>}
               {isStock && <LimitNotice />}
-              {!error && !fx.error && (!isStock || hasKey) && (
+              {!error && !fx.error && (!isStock || stockReady) && (
                 <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
               )}
               <Chart

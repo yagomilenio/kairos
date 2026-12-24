@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { syncAvailable } from './google-auth';
 import { stockKey } from './market';
-import { StockKeyForm } from './StockKeyForm';
+import { AlphaKeyForm, StockKeyForm } from './StockKeyForm';
 
 interface Props {
   hasKey: boolean;
   onKeySaved: () => void;
+  onAlphaSaved: () => void;
   sync: { busy: boolean; msg: string | null };
   onSync: () => void;
   signedIn: boolean;
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /** Apartado de ajustes: clave de acciones y cuenta de Google. */
-export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
+export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   const [editing, setEditing] = useState(false);
   return (
     <section className="settings" aria-label="Ajustes">
@@ -59,6 +60,8 @@ export function SettingsPanel({ hasKey, onKeySaved, sync, onSync, signedIn, onSi
           }}
         />
       )}
+      <h3>Acciones de Toronto (TSX)</h3>
+      <AlphaKeyForm onSaved={onAlphaSaved} />
     </section>
   );
 }

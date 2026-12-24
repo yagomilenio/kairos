@@ -1,5 +1,6 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
+import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
 import { RateLimitError } from './rateLimit';
@@ -9,7 +10,10 @@ import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelve
 export const STOCK_POLL_MS = 60_000;
 
 /** Temporalidades que ofrece la fuente del símbolo. */
-export const intervalsFor = (symbol: string): readonly Interval[] => (isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS);
+export const intervalsFor = (symbol: string): readonly Interval[] => {
+  if (usesAlpha(symbol)) return ALPHA_INTERVALS;
+  return isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS;
+};
 
 /** La temporalidad pedida o, si la fuente no la tiene (12h en acciones), la diaria. */
 export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
@@ -25,6 +29,7 @@ export function stockKey(): string {
 export function fetchCandles(symbol: string, interval: Interval, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
   // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
   if (interval === '1y') return fetchCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
+  if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
   return isStockSymbol(symbol)
     ? fetchStockCandles(symbol, interval, stockKey(), limit, undefined, signal)
     : fetchKlines(symbol, interval, limit, undefined, signal);
@@ -55,6 +60,8 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
   // La primera carga anual ya trae todos los meses disponibles.
   if (interval === '1y') return Promise.resolve([]);
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
+  // la primera carga de Alpha Vantage ya trae todo lo que da la clave gratuita
+  if (usesAlpha(symbol)) return Promise.resolve([]);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
 }
@@ -67,7 +74,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
   let busy = false;
   const poll = () => {
     if (busy) return;
-    const key = stockKey();
+    const key = usesAlpha(symbol) || stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     busy = true;
@@ -85,7 +92,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
         busy = false;
       });
   };
-  opts.onStatus?.(stockKey() ? 'polling' : 'closed');
+  opts.onStatus?.(usesAlpha(symbol) || stockKey() ? 'polling' : 'closed');
   const id = setInterval(poll, STOCK_POLL_MS);
   return {
     close: () => {

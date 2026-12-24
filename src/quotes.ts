@@ -1,4 +1,5 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
+import { fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
@@ -30,6 +31,12 @@ export function parseQuote(body: unknown): Quote {
 }
 
 export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal): Promise<Quote> {
+  if (usesAlpha(symbol)) {
+    // último cierre frente al anterior, con la misma caché que la gráfica
+    const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
+    if (!last) throw new Error('Sin datos de Alpha Vantage');
+    return { price: last.close, changePct: (last.close / prev.close - 1) * 100 };
+  }
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.quote;
