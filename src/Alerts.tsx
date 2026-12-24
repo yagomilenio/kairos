@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useRef, useState } from 'react';
 import type { AlertsApi } from './useAlerts';
 
@@ -63,11 +64,13 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
           Kairos tiene app para Android, pero todavía no envía notificaciones. Las alertas solo avisan con la app
           abierta y ese símbolo en pantalla.
         </p>
-        <p>
-          <a href="https://github.com/yagomilenio/kairos/releases/latest" target="_blank" rel="noreferrer">
-            Descargar el APK
-          </a>
-        </p>
+        {!Capacitor.isNativePlatform() && (
+          <p>
+            <a href="https://github.com/yagomilenio/kairos/releases/latest" target="_blank" rel="noreferrer">
+              Descargar el APK
+            </a>
+          </p>
+        )}
         <button onClick={() => mobile.current?.close()}>Cerrar</button>
       </dialog>
     </section>
