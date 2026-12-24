@@ -8,6 +8,15 @@ export const GAP_RETRY_MS = 5000;
 const GAP_RETRY_MAX_MS = 60_000;
 const MAX_GAP_PAGES = 10;
 
+export const NO_DATA = 'No hay datos de este valor en esta temporalidad';
+
+/** Los errores de red y de formato del navegador llegan en inglés y en jerga. */
+const feedError = (e: unknown): string => {
+  if (e instanceof TypeError) return 'Sin conexión con la fuente de datos';
+  if (e instanceof SyntaxError) return 'La fuente de datos ha respondido con un error';
+  return errMsg(e);
+};
+
 export interface FeedHandlers {
   /** Histórico (carga inicial o tramo antiguo): no pisa lo que ya haya llegado en directo. */
   onHistory: (rows: Candle[]) => void;
@@ -31,10 +40,11 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
       if (ac.signal.aborted) return;
       track(rows);
       handlers.onHistory(rows);
+      if (rows.length === 0) handlers.onError(NO_DATA);
     })
     .catch((e: unknown) => {
       // El límite de consultas tiene su propio aviso (LimitNotice).
-      if (!ac.signal.aborted && !(e instanceof RateLimitError)) handlers.onError(errMsg(e));
+      if (!ac.signal.aborted && !(e instanceof RateLimitError)) handlers.onError(feedError(e));
     });
 
   const update = (rows: Candle[]) => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamOptions } from './binance';
-import { GAP_RETRY_MS, openCandleFeed } from './candleFeed';
+import { GAP_RETRY_MS, NO_DATA, openCandleFeed } from './candleFeed';
 import { fetchCandles, fetchOlderCandles } from './market';
 import { RateLimitError } from './rateLimit';
 
@@ -58,6 +58,27 @@ describe('openCandleFeed', () => {
     expect(h.onError).toHaveBeenLastCalledWith('fallo');
     stream.onStatus?.('polling' as never);
     expect(h.onError).toHaveBeenLastCalledWith(null);
+  });
+
+  it('avisa si no llega ninguna vela', async () => {
+    vi.mocked(fetchCandles).mockResolvedValue([]);
+    const h = handlers();
+    openCandleFeed('AAPL', '1d', h);
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith(NO_DATA);
+  });
+
+  it('traduce los errores de red y de formato', async () => {
+    for (const [error, text] of [
+      [new TypeError('Failed to fetch'), 'Sin conexión con la fuente de datos'],
+      [new SyntaxError('Unexpected token'), 'La fuente de datos ha respondido con un error'],
+    ] as const) {
+      vi.mocked(fetchCandles).mockRejectedValue(error);
+      const h = handlers();
+      openCandleFeed('AAPL', '1d', h);
+      await flush();
+      expect(h.onError).toHaveBeenLastCalledWith(text);
+    }
   });
 
   it('no muestra el límite de consultas como error', async () => {

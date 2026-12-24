@@ -82,7 +82,8 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
       .then((rows) => {
         if (ac.signal.aborted) return;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
-        opts.onStatus?.('polling');
+        // Sin velas no se anuncia «polling»: borraría el aviso y volvería la rueda.
+        opts.onStatus?.(rows.length > 0 ? 'polling' : 'reconnecting');
       })
       .catch((e: unknown) => {
         // Con el límite diario agotado no hay reintentos: no se anuncia «reconectando».
