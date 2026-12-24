@@ -45,7 +45,7 @@ test('crea una alerta, la persiste, sobrevive a una recarga y se borra', async (
   await expect(page.locator('.status')).toHaveText('en vivo');
   await expect(page.locator('.alert-list li')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Borrar alerta 90000' }).click();
+  await page.getByRole('button', { name: 'Borrar alerta 90.000' }).click();
   await expect(page.locator('.alert-list li')).toHaveCount(0);
   await expect.poll(async () => (await stored(page)).length).toBe(0);
 });
@@ -88,7 +88,7 @@ test('la línea de la alerta sigue dibujada al cambiar el tipo de gráfico', asy
   const withAlert = await alertPixels(page);
   expect(withAlert).toBeGreaterThan(50);
 
-  await page.getByRole('button', { name: 'Borrar alerta 61000' }).click();
+  await page.getByRole('button', { name: 'Borrar alerta 61.000' }).click();
   await expect(page.locator('.alert-list li')).toHaveCount(0);
   // Si la línea se hubiera perdido al cambiar de tipo, borrar la alerta no cambiaría nada.
   await expect.poll(() => alertPixels(page)).toBeLessThan(withAlert - 50);

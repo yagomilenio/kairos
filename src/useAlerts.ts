@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
+import { exact } from './format';
 import type { Candle } from './indicators';
 
 export interface AlertNotice {
@@ -8,7 +9,7 @@ export interface AlertNotice {
 }
 
 export const alertText = (a: PriceAlert): string =>
-  `${a.symbol}: el precio ${a.dir === 'above' ? 'ha subido hasta' : 'ha bajado hasta'} ${a.price}`;
+  `${a.symbol}: el precio ${a.dir === 'above' ? 'ha subido hasta' : 'ha bajado hasta'} ${exact(a.price)}`;
 
 /**
  * Estado y efectos de las alertas del símbolo activo.

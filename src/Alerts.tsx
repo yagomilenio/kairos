@@ -1,11 +1,12 @@
 import { Capacitor } from '@capacitor/core';
 import { useRef, useState } from 'react';
+import { parseNumber, exact } from './format';
 import type { AlertsApi } from './useAlerts';
 
 export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
   const [text, setText] = useState('');
-  const level = Number(text.replace(',', '.'));
-  const valid = text.trim() !== '' && Number.isFinite(level) && level > 0 && api.price !== null;
+  const level = parseNumber(text);
+  const valid = Number.isFinite(level) && level > 0 && api.price !== null;
   const mobile = useRef<HTMLDialogElement>(null);
 
   const submit = () => {
@@ -30,7 +31,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         <input
           value={text}
           inputMode="decimal"
-          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${api.price}`}
+          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${exact(api.price)}`}
           aria-label="Precio de la alerta"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -46,10 +47,10 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         {api.alerts.map((a) => (
           <li key={a.id} className={a.firedAt !== null ? 'fired' : ''}>
             <span>
-              {a.dir === 'above' ? '▲' : '▼'} {a.price}
+              {a.dir === 'above' ? '▲' : '▼'} {exact(a.price)}
               {a.firedAt !== null && ' · disparada'}
             </span>
-            <button className="x" aria-label={`Borrar alerta ${a.price}`} onClick={() => api.remove(a.id)}>
+            <button className="x" aria-label={`Borrar alerta ${exact(a.price)}`} onClick={() => api.remove(a.id)}>
               ×
             </button>
           </li>
