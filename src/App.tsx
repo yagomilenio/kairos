@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Chart, type Tool } from './Chart';
-import { CHART_TYPES, CHART_TYPE_LABELS, isChartType } from './chartTypes';
+import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './chartTypes';
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
@@ -401,7 +401,7 @@ export function App() {
           </button>
         </aside>
 
-        <section className="chart">
+        <section className="chart" style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">

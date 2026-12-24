@@ -20,3 +20,14 @@ test('los indicadores y herramientas nuevos se activan sin errores', async ({ pa
     .toContain('"measure"');
   expect(errors).toEqual([]);
 });
+
+test('en móvil la gráfica crece con cada panel de indicador', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto('/#/graficas');
+  await expect(page.locator('.status')).toHaveText('en vivo');
+  const height = async () => (await page.locator('section.chart').boundingBox())!.height;
+  const before = await height();
+  await page.locator('summary', { hasText: 'Indicadores' }).click();
+  for (const name of ['RSI', 'MACD', 'ATR']) await page.getByLabel(name, { exact: true }).check();
+  await expect.poll(height).toBeCloseTo(before + 3 * 70, 0);
+});
