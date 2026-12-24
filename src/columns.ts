@@ -588,7 +588,7 @@ export function formatValue(kind: FormatKind, v: number | null): string {
   if (v === null) return DASH;
   switch (kind) {
     case 'price':
-      return v >= 1000 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
+      return v >= 10 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
     case 'pct':
       return `${v > 0 ? '+' : ''}${fixed(v, 2)}%`;
     case 'pctPlain':
