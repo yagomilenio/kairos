@@ -226,7 +226,7 @@ summary.home-option::-webkit-details-marker { display: none; }
 }
 
 .settings { max-height: 70vh; overflow: auto; border-bottom: 1px solid var(--border); }
-.settings-head, .settings > h3, .settings > p, .settings-row { padding: 0 20px; }
+.settings-head, .settings > h3, .settings > p, .settings-row, .settings-block { padding: 0 20px; }
 .settings-head, .settings-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .settings-head { justify-content: space-between; }
 .settings h2 { font-size: 16px; }

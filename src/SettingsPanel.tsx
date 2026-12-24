@@ -62,7 +62,9 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
         />
       )}
       <h3>Acciones de Toronto (TSX)</h3>
-      <AlphaKeyForm onSaved={onAlphaSaved} />
+      <div className="settings-block">
+        <AlphaKeyForm onSaved={onAlphaSaved} />
+      </div>
       <Legal />
     </section>
   );
