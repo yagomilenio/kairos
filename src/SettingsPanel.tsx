@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { syncAvailable } from './google-auth';
+import { Legal } from './Legal';
 import { stockKey } from './market';
 import { AlphaKeyForm, StockKeyForm } from './StockKeyForm';
 
@@ -62,6 +63,7 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
       )}
       <h3>Acciones de Toronto (TSX)</h3>
       <AlphaKeyForm onSaved={onAlphaSaved} />
+      <Legal />
     </section>
   );
 }
