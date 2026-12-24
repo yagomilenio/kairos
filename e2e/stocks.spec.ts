@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
@@ -289,4 +290,31 @@ test('el aviso de cupo de Alpha Vantage no enseña la clave', async ({ page, moc
   await openFairfax(page);
   await expect(page.locator('.error').filter({ hasText: 'daily limit' })).not.toHaveCount(0);
   await expect(page.getByText('secretisima')).toHaveCount(0);
+});
+
+test('al volver de 1y a 1d el gráfico se vuelve a encuadrar', async ({ page, mock: _mock }, info) => {
+  await mockAlpha(page, alphaDaily);
+  await page.addInitScript(() => localStorage.setItem('kairos:alphavantage:key', 'alfa'));
+  await openFairfax(page);
+  const chart = page.locator('.tv-lightweight-charts').first();
+  const shot = async () => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(500);
+    return chart.screenshot();
+  };
+  const day = page.getByRole('button', { name: '1d', exact: true });
+  const year = page.getByRole('button', { name: '1y', exact: true });
+  // la primera vuelta deja las dos temporalidades en caché, que es cuando fallaba
+  const before = await shot();
+  await year.click();
+  await shot();
+  await day.click();
+  await shot();
+  await year.click();
+  await shot();
+  await day.click();
+  // la vista de referencia se guarda en esta misma ejecución; se toleran diferencias de suavizado
+  await mkdir(dirname(info.snapshotPath('antes.png')), { recursive: true });
+  await writeFile(info.snapshotPath('antes.png'), before);
+  expect(await shot()).toMatchSnapshot('antes.png', { maxDiffPixelRatio: 0.01 });
 });
