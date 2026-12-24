@@ -171,23 +171,23 @@ describe('formatValue', () => {
   });
 
   it('porcentajes con y sin signo', () => {
-    expect(formatValue('pct', 2.5)).toBe('+2.50%');
-    expect(formatValue('pct', -1)).toBe('-1.00%');
-    expect(formatValue('pctPlain', 12.345)).toBe('12.35%');
-    expect(formatValue('pct3', 0.0123)).toBe('0.012%');
+    expect(formatValue('pct', 2.5)).toBe('+2,50%');
+    expect(formatValue('pct', -1)).toBe('-1,00%');
+    expect(formatValue('pctPlain', 12.345)).toBe('12,35%');
+    expect(formatValue('pct3', 0.0123)).toBe('0,012%');
   });
 
   it('cantidades compactas', () => {
-    expect(formatValue('compact', 1_234_000_000)).toBe('1.23B');
-    expect(formatValue('compact', 5_600_000)).toBe('5.60M');
-    expect(formatValue('compact', 1500)).toBe('1.50K');
-    expect(formatValue('compact', 42)).toBe('42.00');
+    expect(formatValue('compact', 1_234_000_000)).toBe('1,23B');
+    expect(formatValue('compact', 5_600_000)).toBe('5,60M');
+    expect(formatValue('compact', 1500)).toBe('1,50K');
+    expect(formatValue('compact', 42)).toBe('42,00');
   });
 
   it('precio, múltiplo y entero', () => {
-    expect(formatValue('price', 47082.012)).toBe('47082.01');
-    expect(formatValue('price', 2.5)).toBe('2.5000');
-    expect(formatValue('multiple', 1.5)).toBe('1.50x');
+    expect(formatValue('price', 47082.012)).toBe('47.082,01');
+    expect(formatValue('price', 2.5)).toBe('2,5000');
+    expect(formatValue('multiple', 1.5)).toBe('1,50x');
     expect(formatValue('int', 6.9)).toBe('7');
   });
 

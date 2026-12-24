@@ -32,6 +32,7 @@ import {
   type DrawingKind,
   type Pt,
 } from './drawings';
+import { axisPrice, fixed, LOCALE } from './format';
 import { hitAnchor, hitTest, moveAnchor, translateDrawing, type Projector } from './drawing-edit';
 import type { IndicatorToggles } from './settings';
 
@@ -280,7 +281,7 @@ export function Chart(props: Props) {
           ctx.moveTo(x0, y);
           ctx.lineTo(x1, y);
           ctx.stroke();
-          ctx.fillText(`${(level * 100).toFixed(1)}%  ${price.toFixed(2)}`, x0 + 4, y - 3);
+          ctx.fillText(`${fixed(level * 100, 1)}%  ${fixed(price, 2)}`, x0 + 4, y - 3);
         }
         break;
       }
@@ -363,6 +364,8 @@ export function Chart(props: Props) {
       layout: { attributionLogo: false, background: { type: ColorType.Solid, color: PAPER }, textColor: '#6b6b6b' },
       grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } },
       timeScale: { timeVisible: true, rightOffset: 5, borderColor: '#e6e6e6' },
+      // Sin fijar el idioma, las fechas del eje salen en el del navegador («Dec») y los precios con punto.
+      localization: { locale: LOCALE, priceFormatter: axisPrice, percentageFormatter: (v: number) => `${fixed(v, 2)}%` },
       rightPriceScale: { borderColor: '#e6e6e6' },
     });
     chartRef.current = chart;

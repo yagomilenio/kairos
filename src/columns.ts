@@ -13,6 +13,7 @@ import {
 } from './marketStats';
 import { dropOpenCandle, levelOf, type RatingLevel, type ScreenerMetrics } from './screener';
 import { rangePosition24h, spreadPct, type Ticker24h } from './ticker';
+import { fixed, significant } from './format';
 
 /**
  * Registro de columnas del screener. Cada columna declara de qué fuente sale su dato,
@@ -576,36 +577,36 @@ export const DASH = '—';
 
 function compact(v: number): string {
   const a = Math.abs(v);
-  if (a >= 1e12) return `${(v / 1e12).toFixed(2)}T`;
-  if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
-  if (a >= 1e3) return `${(v / 1e3).toFixed(2)}K`;
-  return v.toFixed(a >= 100 ? 0 : 2);
+  if (a >= 1e12) return `${fixed(v / 1e12, 2)}T`;
+  if (a >= 1e9) return `${fixed(v / 1e9, 2)}B`;
+  if (a >= 1e6) return `${fixed(v / 1e6, 2)}M`;
+  if (a >= 1e3) return `${fixed(v / 1e3, 2)}K`;
+  return fixed(v, a >= 100 ? 0 : 2);
 }
 
 export function formatValue(kind: FormatKind, v: number | null): string {
   if (v === null) return DASH;
   switch (kind) {
     case 'price':
-      return v >= 1000 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
+      return v >= 1000 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
     case 'pct':
-      return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+      return `${v > 0 ? '+' : ''}${fixed(v, 2)}%`;
     case 'pctPlain':
-      return `${v.toFixed(2)}%`;
+      return `${fixed(v, 2)}%`;
     case 'pct3':
-      return `${v.toFixed(3)}%`;
+      return `${fixed(v, 3)}%`;
     case 'compact':
       return compact(v);
     case 'multiple':
-      return `${v.toFixed(2)}x`;
+      return `${fixed(v, 2)}x`;
     case 'int':
       return String(Math.round(v));
     case 'd1':
-      return v.toFixed(1);
+      return fixed(v, 1);
     case 'd2':
-      return v.toFixed(2);
+      return fixed(v, 2);
     case 'sig3':
-      return v.toPrecision(3);
+      return significant(v, 3);
     case 'trend':
       return v > 0 ? TREND_LABEL.up : v < 0 ? TREND_LABEL.down : TREND_LABEL.flat;
     case 'rating':

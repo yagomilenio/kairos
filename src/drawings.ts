@@ -1,3 +1,4 @@
+import { fixed } from './format';
 export type DrawingKind = 'trend' | 'ray' | 'hline' | 'vline' | 'rect' | 'fib' | 'text' | 'extended' | 'arrow' | 'measure';
 
 /** Punto anclado a tiempo (ms del open de una barra, o cualquier instante) y precio. */
@@ -101,8 +102,8 @@ export function distToSegment(p: Pt, a: Pt, b: Pt, ray = false): number {
 export function measureLabel(a: Anchor, b: Anchor): string {
   const diff = b.p - a.p;
   const sign = diff > 0 ? '+' : '';
-  const pct = a.p === 0 ? '' : ` (${sign}${((diff / a.p) * 100).toFixed(2)}%)`;
-  return `${sign}${diff.toFixed(2)}${pct}`;
+  const pct = a.p === 0 ? '' : ` (${sign}${fixed((diff / a.p) * 100, 2)}%)`;
+  return `${sign}${fixed(diff, 2)}${pct}`;
 }
 
 export function fibPrices(a: Anchor, b: Anchor): { level: number; price: number }[] {
