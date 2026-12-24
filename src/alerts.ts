@@ -1,6 +1,6 @@
 import type { KV } from './drawings';
 
-/** Alertas de precio: lógica pura y persistencia por símbolo. Sin backend, solo evalúan con la pestaña abierta. */
+/** Alertas de precio: lógica pura y persistencia por símbolo. Sin backend: en la web solo evalúan con la pestaña abierta; en Android también AlertWorker. */
 
 export type AlertDir = 'above' | 'below';
 
@@ -109,4 +109,39 @@ export function saveAlerts(store: KV, symbol: string, alerts: PriceAlert[]): boo
   } catch {
     return false;
   }
+}
+
+/* ---------- intercambio con Android ---------- */
+
+type AlertStore = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
+
+const KEY_PREFIX = alertsKey('');
+
+function storedSymbols(store: AlertStore): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (key?.startsWith(KEY_PREFIX)) out.push(key.slice(KEY_PREFIX.length));
+  }
+  return out;
+}
+
+/** Alertas sin disparar de todos los símbolos. */
+export function activeAlerts(store: AlertStore): PriceAlert[] {
+  return storedSymbols(store).flatMap((s) => loadAlerts(store, s).filter((a) => a.firedAt === null));
+}
+
+/** Apunta las alertas que el móvil ha disparado (id → hora). Devuelve si ha cambiado algo. */
+export function markFired(store: AlertStore, fired: Record<string, number>): boolean {
+  let changed = false;
+  for (const symbol of storedSymbols(store)) {
+    let dirty = false;
+    const next = loadAlerts(store, symbol).map((a) => {
+      if (a.firedAt !== null || !(a.id in fired)) return a;
+      dirty = true;
+      return { ...a, firedAt: fired[a.id] };
+    });
+    if (dirty) changed = saveAlerts(store, symbol, next) || changed;
+  }
+  return changed;
 }

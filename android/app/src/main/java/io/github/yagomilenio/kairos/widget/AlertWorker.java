@@ -1,0 +1,116 @@
+package io.github.yagomilenio.kairos.widget;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import io.github.yagomilenio.kairos.MainActivity;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Comprueba las alertas de precio con la app cerrada, haya widgets o no. */
+public final class AlertWorker extends Worker {
+    private static final String PERIODIC = "kairos-alerts";
+    private static final String CHANNEL = "price-alerts";
+    /** Margen tras el cierre de la bolsa para mirar el último precio de la sesión. */
+    private static final long AFTER_CLOSE_MS = TimeUnit.MINUTES.toMillis(20);
+
+    public AlertWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    /** Guarda las alertas activas de la web y devuelve las que se han disparado aquí, con su hora. */
+    static synchronized JSONObject sync(Context c, String json) throws JSONException {
+        JSONArray alerts = new JSONArray(json);
+        JSONObject fired = fired(c);
+        JSONObject known = new JSONObject();
+        boolean pending = false;
+        for (int i = 0; i < alerts.length(); i++) {
+            String id = alerts.getJSONObject(i).getString("id");
+            if (fired.has(id)) known.put(id, fired.getLong(id));
+            else pending = true;
+        }
+        // lo que la web ya no envía como activo se olvida
+        Store.prefs(c).edit().putString("alerts", json).putString("firedAlerts", known.toString()).apply();
+        if (pending) {
+            PeriodicWorkRequest work = new PeriodicWorkRequest.Builder(AlertWorker.class, 15, TimeUnit.MINUTES)
+                    .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .build();
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, work);
+        } else {
+            WorkManager.getInstance(c).cancelUniqueWork(PERIODIC);
+        }
+        return known;
+    }
+
+    private static JSONObject fired(Context c) throws JSONException {
+        return new JSONObject(Store.prefs(c).getString("firedAlerts", "{}"));
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        Context c = getApplicationContext();
+        // sin permiso no se marca nada: la alerta sigue pendiente
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return Result.success();
+        SharedPreferences prefs = Store.prefs(c);
+        Api api = new Api(Store.twelveKey(c));
+        long now = System.currentTimeMillis();
+        boolean stocks = Calc.usMarketOpen(now) || Calc.usMarketOpen(now - AFTER_CLOSE_MS);
+        try {
+            JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
+            for (int i = 0; i < alerts.length(); i++) {
+                JSONObject alert = alerts.getJSONObject(i);
+                String id = alert.getString("id");
+                String symbol = alert.getString("symbol");
+                if (fired(c).has(id) || (Config.isStock(symbol) && !stocks)) continue;
+                try {
+                    if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), api.price(symbol))) continue;
+                } catch (ApiException | IOException | JSONException e) {
+                    continue; // se reintenta en el siguiente ciclo
+                }
+                fire(c, id, symbol, alert.getString("text"));
+            }
+        } catch (JSONException e) {
+            return Result.failure();
+        }
+        return Result.success();
+    }
+
+    private static synchronized void fire(Context c, String id, String symbol, String text) throws JSONException {
+        // la web puede haber borrado la alerta mientras se pedía el precio
+        if (!Store.prefs(c).getString("alerts", "[]").contains("\"" + id + "\"")) return;
+        NotificationManager manager = c.getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                    new NotificationChannel(CHANNEL, "Alertas de precio", NotificationManager.IMPORTANCE_HIGH));
+        }
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        manager.notify(id.hashCode(), new NotificationCompat.Builder(c, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(symbol)
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build());
+        Store.prefs(c).edit().putString("firedAlerts", fired(c).put(id, System.currentTimeMillis()).toString()).apply();
+    }
+}

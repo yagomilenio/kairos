@@ -62,8 +62,9 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
       <dialog ref={mobile} className="soon" aria-labelledby="soon-title">
         <h2 id="soon-title">Avisos en el móvil</h2>
         <p>
-          Kairos tiene app para Android, pero todavía no envía notificaciones. Las alertas solo avisan con la app
-          abierta y ese símbolo en pantalla.
+          La app de Android avisa también estando cerrada, si le das permiso de notificaciones. Comprueba los precios
+          como mucho cada 15 minutos y Android puede retrasarlo, así que no es un aviso en tiempo real. Las acciones de
+          Toronto con clave de Alpha Vantage solo avisan con la app abierta.
         </p>
         {!Capacitor.isNativePlatform() && (
           <p>

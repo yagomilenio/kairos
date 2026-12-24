@@ -7,6 +7,7 @@ import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
 import { alertText, type AlertNotice } from './useAlerts';
+import { ALERTS_SAVED } from './widgetSync';
 
 const POLL_MS = 30_000;
 
@@ -45,7 +46,9 @@ export function useWatchAlerts(watchlist: string[], active: string) {
       const show = (prices: Record<string, number>) => {
         if (ac.signal.aborted) return;
         const fired = checkWatched(localStorage, prices, prev, Date.now());
-        if (fired.length) setNotices((n) => [...n, ...fired]);
+        if (!fired.length) return;
+        setNotices((n) => [...n, ...fired]);
+        window.dispatchEvent(new Event(ALERTS_SAVED));
       };
       try {
         const crypto = watched.filter((s) => !isStockSymbol(s));
