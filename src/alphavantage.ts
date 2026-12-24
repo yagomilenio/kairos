@@ -1,4 +1,5 @@
 /** Toronto (TSX) con la clave gratuita de Alpha Vantage: solo cierres (diario, semanal y mensual) y 25 peticiones al día. */
+import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
@@ -60,7 +61,7 @@ function readCache(id: string): { at: number; rows: Candle[] } | null {
 async function request(id: string, fn: string, ticker: string): Promise<Candle[]> {
   // Toronto es «.TRT», y las clases van con guion: BBD.B → BBD-B.TRT.
   const p = new URLSearchParams({ function: fn, symbol: `${ticker.replace(/\./g, '-')}.TRT`, apikey: alphaKey() });
-  const res = await fetch(`https://www.alphavantage.co/query?${p.toString()}`, { signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(`https://www.alphavantage.co/query?${p.toString()}`, { signal: timeoutSignal(20_000) });
   if (!res.ok) throw new Error(`Alpha Vantage ${res.status}`);
   let rows: Candle[];
   try {
