@@ -1,5 +1,6 @@
 /** Inicio de la app: buscador, screener y los favoritos (la watchlist) con precio y variación. */
 import { useEffect, useState } from 'react';
+import { formatValue } from './columns';
 import { errMsg } from './errMsg';
 import { Logo } from './Logo';
 import { stockKey } from './market';
@@ -9,7 +10,6 @@ import { SymbolSearch } from './SymbolSearch';
 import { fetchTickers } from './ticker';
 
 const CRYPTO_POLL_MS = 30_000;
-const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 interface Props {
@@ -85,7 +85,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
-                <span className="num">{q ? price.format(q.price) : stock && !key ? 'Sin clave' : '…'}</span>
+                <span className="num">{q ? formatValue('price', q.price) : stock && !key ? 'Sin clave' : '…'}</span>
                 <span className={`num ${q && q.changePct < 0 ? 'neg' : 'pos'}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>
