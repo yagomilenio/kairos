@@ -16,9 +16,9 @@ async function ready(page: Page, mock: { requests: URL[] }) {
   await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
-test('la pantalla de próximamente en móvil se abre y se cierra', async ({ page, mock }) => {
+test('el diálogo de avisos en el móvil se abre y se cierra', async ({ page, mock }) => {
   await ready(page, mock);
-  const soon = page.getByRole('dialog', { name: 'Próximamente en móvil' });
+  const soon = page.getByRole('dialog', { name: 'Avisos en el móvil' });
   await expect(soon).toBeHidden();
   await page.getByRole('button', { name: 'Avisos en el móvil' }).click();
   await expect(soon).toBeVisible();
