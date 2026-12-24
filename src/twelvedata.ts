@@ -1,4 +1,5 @@
 /** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
+import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { limitKind, withLimit } from './rateLimit';
@@ -120,8 +121,7 @@ export async function fetchStockCandles(
     key,
     async () => {
       // Las consultas van en cola: una colgada no puede retener a las demás.
-      const timeout = AbortSignal.timeout(20_000);
-      const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+      const res = await fetch(url, { signal: timeoutSignal(20_000, signal) });
       const body = (await res.json()) as Series | null;
       return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
     },

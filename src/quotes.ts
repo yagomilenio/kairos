@@ -1,4 +1,5 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
+import { timeoutSignal } from './abort';
 import { fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
@@ -47,7 +48,7 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
   const quote = await withLimit<Quote>(
     key,
     async () => {
-      const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
+      const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
       const body = (await res.json()) as Body | null;
       return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseQuote(body) };
     },
