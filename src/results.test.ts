@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findStocks, mergeResults, POPULAR_STOCKS } from './results';
+import { combineStocks, findStocks, mergeResults, POPULAR_STOCKS } from './results';
 import { isStockSymbol } from './stockSymbol';
 
 const btc = { symbol: 'BTCUSDT', base: 'BTC', quote: 'USDT', price: 1, changePct: 0, quoteVolume: 1 };
@@ -33,5 +33,12 @@ describe('búsqueda por nombre', () => {
     ['disney', 'DIS'],
   ])('encuentra «%s»', (query, ticker) => {
     expect(findStocks(query, true).map((s) => s.ticker)).toContain(ticker);
+  });
+});
+
+describe('combineStocks', () => {
+  it('deja la entrada genérica detrás de lo que devuelve el buscador', () => {
+    const found = [{ symbol: 'US:AAPL', ticker: 'AAPL', name: 'Apple Inc.' }];
+    expect(combineStocks(findStocks('apple', true), found).map((s) => s.symbol)).toEqual(['US:AAPL', 'US:APPLE']);
   });
 });

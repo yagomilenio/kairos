@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } from './search';
-import { findStocks, mergeResults } from './results';
+import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
-import type { StockMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
@@ -47,9 +47,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
     () => {
       const local = findStocks(query, markets.length > 0);
       const found = remote.query === query ? remote.hits : [];
-      // lo que devuelve el buscador sustituye a la entrada genérica «Buscar como acción»
-      const known = local.filter((s) => !found.some((f) => f.symbol === s.symbol));
-      return mergeResults(searchMarkets(markets, query, query ? 8 : 5, splitSymbol(value)?.quote), [...known, ...found.slice(0, 5)], query);
+      return mergeResults(searchMarkets(markets, query, query ? 8 : 5, splitSymbol(value)?.quote), combineStocks(local, found.slice(0, 5)), query);
     },
     [markets, query, remote, value],
   );
@@ -162,7 +160,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{m.name}</span>
                   <span />
-                  <span className="muted num">Acción</span>
+                  <span className="muted num">{m.symbol.startsWith(CA_STOCK_PREFIX) ? 'Toronto' : 'Acción'}</span>
                 </>
               ) : (
                 <>
