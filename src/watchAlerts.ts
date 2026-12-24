@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, loadAlerts, saveAlerts } from './alerts';
 import type { KV } from './drawings';
 import { stockKey } from './market';
+import { alertPollDue } from './quota';
 import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
@@ -29,6 +30,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
   const [notices, setNotices] = useState<AlertNotice[]>([]);
   const list = watchlist.filter((s) => s !== active).join(',');
   const last = useRef(new Map<string, number>());
+  const stocksAt = useRef(0);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -55,7 +57,10 @@ export function useWatchAlerts(watchlist: string[], active: string) {
           show(prices);
         }
         const key = stockKey();
-        for (const s of key ? watched.filter(isStockSymbol) : []) {
+        const stocks = key ? watched.filter(isStockSymbol) : [];
+        const due = alertPollDue(stocks.length, stocksAt.current, Date.now());
+        if (due) stocksAt.current = Date.now();
+        for (const s of due ? stocks : []) {
           try {
             show({ [s]: (await fetchStockQuote(s, key, ac.signal)).price });
           } catch {

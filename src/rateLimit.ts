@@ -3,6 +3,8 @@
  * El cupo por minuto se restaura al empezar cada minuto y el diario a las 00:00 UTC:
  * https://support.twelvedata.com/en/articles/5615854-credits
  */
+import { countRequest } from './quota';
+
 export type LimitKind = 'minute' | 'day';
 
 export interface Limit {
@@ -97,6 +99,7 @@ export function withLimit<T>(
           await sleep(wait, signal);
         }
       }
+      if (typeof localStorage !== 'undefined') countRequest(localStorage, Date.now());
       const result = await request();
       if ('value' in result) {
         setLimit(null);
