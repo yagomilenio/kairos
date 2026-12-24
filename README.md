@@ -72,6 +72,8 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 
 Los datos, ratings y alertas son orientativos y no son una recomendación de inversión.
 
+Qué datos salen del dispositivo y con qué condiciones: [PRIVACY.md](PRIVACY.md).
+
 ## App Android y actualizaciones
 
 La app es la misma web empaquetada con Capacitor (`android/`). Al abrirse comprueba la

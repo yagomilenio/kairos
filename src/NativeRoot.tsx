@@ -15,7 +15,7 @@ const STILL_MS = 600;
 
 const FEATURES = [
   ['Dibujo', 'Tendencias, niveles, Fibonacci y texto.'],
-  ['Alertas', 'Te avisa cuando el precio cruza tu nivel, con la app abierta.'],
+  ['Alertas', 'Te avisa cuando el precio cruza tu nivel.'],
   ['Screener', 'Toda tu watchlist en una tabla.'],
   ['Widgets', 'Tus precios en la pantalla de inicio.'],
 ] as const;
