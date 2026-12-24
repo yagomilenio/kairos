@@ -187,6 +187,8 @@ describe('formatValue', () => {
   it('precio, múltiplo y entero', () => {
     expect(formatValue('price', 47082.012)).toBe('47.082,01');
     expect(formatValue('price', 2.5)).toBe('2,5000');
+    expect(formatValue('price', 463.1)).toBe('463,10');
+    expect(formatValue('price', 60.5)).toBe('60,50');
     expect(formatValue('multiple', 1.5)).toBe('1,50x');
     expect(formatValue('int', 6.9)).toBe('7');
   });
