@@ -31,7 +31,7 @@ Abre http://localhost:5173.
 - **Usar 13 indicadores.** SMA, EMA, Bollinger, volumen, RSI, MACD, KDJ, ATR, estocástico, CCI, Williams %R, momentum y ADX.
 - **Practicar con replay.** Avanza barra a barra, de 0.5x a 10x.
 - **Filtrar con el screener.** Tu watchlist en una tabla con las columnas que elijas.
-- **Recibir alertas de precio** mientras la pestaña esté abierta.
+- **Recibir alertas de precio** mientras la app o la pestaña estén abiertas, con ese símbolo en pantalla. No hay notificaciones del móvil.
 - **Llevarte los datos.** Gráfico en PNG, velas en CSV y copia opcional en tu Google Drive.
 
 ## Acciones de EE. UU. y España
@@ -40,6 +40,8 @@ La gráfica de EE. UU. usa una clave gratuita propia, que se guarda solo en el n
 
 - **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
 - **Screener de España:** widget de TradingView, sin clave.
+
+Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita: según Twelve Data requieren el plan Grow o superior y sus datos son de fin de día.
 
 ## Tus datos se quedan contigo
 
