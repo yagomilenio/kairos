@@ -75,7 +75,14 @@ public final class UpdateWorker extends Worker {
             next.updated = old == null ? 0 : old.updated;
             next.checked = now;
             // acciones: todo cada 15 min; entre medias, solo el precio y con la bolsa abierta
-            boolean stocksDue = forced || old == null || now - old.stocksAt >= 14 * 60_000L;
+            boolean complete = old != null;
+            for (int i = 0; complete && i < Math.min(kind.maxSymbols, cfg.symbols.size()); i++) {
+                String symbol = cfg.symbols.get(i);
+                if (!Config.isStock(symbol)) continue;
+                Asset previous = old.find(symbol);
+                complete = previous != null && previous.hasData() && previous.error.isEmpty();
+            }
+            boolean stocksDue = forced || old == null || Calc.stocksDue(complete, old.stocksAt, now);
             next.stocksAt = stocksDue ? now : old.stocksAt;
             boolean priceDue = stocksDue || (cfg.refreshMin < 15 && Calc.usMarketOpen(now));
             for (int i = 0; i < Math.min(kind.maxSymbols, cfg.symbols.size()); i++) {

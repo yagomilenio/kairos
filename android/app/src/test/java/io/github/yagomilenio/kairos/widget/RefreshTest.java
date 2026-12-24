@@ -22,4 +22,19 @@ public class RefreshTest {
         assertFalse(Calc.needsAlarm(30));
         assertFalse(Calc.needsAlarm(0));
     }
+
+    @Test
+    public void sparesQuotaWhileTheMarketIsClosed() {
+        long hour = 3_600_000L;
+        // jueves 17-12-2026, 12:00 en Nueva York
+        long open = java.time.Instant.parse("2026-12-17T17:00:00Z").toEpochMilli();
+        assertTrue(Calc.stocksDue(true, open - hour, open));
+        assertFalse(Calc.stocksDue(true, open - 60_000, open));
+        // primera consulta tras el cierre: recoge el último precio
+        assertTrue(Calc.stocksDue(true, open, open + 6 * hour));
+        long night = open + 8 * hour;
+        assertFalse(Calc.stocksDue(true, night, night + hour));
+        assertTrue(Calc.stocksDue(false, night, night + hour));
+        assertTrue(Calc.stocksDue(true, night, night + 6 * hour));
+    }
 }

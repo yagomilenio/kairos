@@ -60,6 +60,16 @@ final class Calc {
         return day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 9 * 60 + 30 && minute <= 16 * 60 + 1;
     }
 
+    /**
+     * ¿Toca volver a pedir las acciones? Con la bolsa cerrada solo se recoge el cierre y, después, una vez
+     * cada 6 h (por si hubo una sesión sin consultar). «complete»: no falta ni falló ninguna acción.
+     */
+    static boolean stocksDue(boolean complete, long last, long now) {
+        long age = now - last;
+        if (age < 14 * 60_000L) return false;
+        return !complete || age >= 6 * 3_600_000L || usMarketOpen(now) || usMarketOpen(last);
+    }
+
     /** Los intervalos que no son múltiplos de 15 necesitan la alarma: la tarea periódica no los cumple. */
     static boolean needsAlarm(int refreshMin) {
         return refreshMin > 0 && refreshMin % 15 != 0;
