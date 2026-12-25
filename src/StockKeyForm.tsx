@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { setKey as storeKey } from './keys';
 import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { ALPHA_KEY_STORAGE } from './alphavantage';
@@ -26,13 +27,7 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
   const [failed, setFailed] = useState(false);
   const save = () => {
     if (!key.trim()) return;
-    try {
-      localStorage.setItem(ALPHA_KEY_STORAGE, key.trim());
-    } catch {
-      setFailed(true);
-      return;
-    }
-    onSaved();
+    storeKey(ALPHA_KEY_STORAGE, key.trim()).then(onSaved, () => setFailed(true));
   };
   return (
     <div>
@@ -70,13 +65,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
   const [failed, setFailed] = useState(false);
   const save = () => {
     if (!key.trim()) return;
-    try {
-      localStorage.setItem(TWELVE_KEY_STORAGE, key.trim());
-    } catch {
-      setFailed(true);
-      return;
-    }
-    onSaved();
+    storeKey(TWELVE_KEY_STORAGE, key.trim()).then(onSaved, () => setFailed(true));
   };
   return (
     <div

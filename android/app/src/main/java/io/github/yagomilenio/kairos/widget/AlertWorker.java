@@ -4,7 +4,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import androidx.annotation.NonNull;
@@ -17,7 +16,6 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
-import io.github.yagomilenio.kairos.MainActivity;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,8 +109,7 @@ public final class AlertWorker extends Worker {
             // con el canal silenciado no se vería: la alerta sigue pendiente
             if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         }
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = Open.app(c, symbol);
         manager.notify(id.hashCode(), new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(symbol)

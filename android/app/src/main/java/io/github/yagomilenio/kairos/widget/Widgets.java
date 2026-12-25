@@ -12,7 +12,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
-import io.github.yagomilenio.kairos.MainActivity;
 import io.github.yagomilenio.kairos.R;
 
 /** Un provider por formato; todos se comportan igual y solo cambia lo que dibuja Draw. */
@@ -102,7 +101,8 @@ public class Widgets extends AppWidgetProvider {
         views.setImageViewBitmap(R.id.widget_image, bitmap);
         views.setViewVisibility(R.id.widget_hint, View.GONE);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), flags);
+        // los formatos con varios activos son una sola imagen: abren la app sin elegir ninguno
+        PendingIntent open = Open.app(c, kind.maxSymbols == 1 && !cfg.symbols.isEmpty() ? cfg.symbols.get(0) : null);
         views.setOnClickPendingIntent(R.id.widget_image, open);
         if (system) {
             views.setImageViewBitmap(R.id.widget_image_night, Draw.render(kind, cfg, data, w, h, density, true));

@@ -93,3 +93,38 @@ test('la línea de la alerta sigue dibujada al cambiar el tipo de gráfico', asy
   // Si la línea se hubiera perdido al cambiar de tipo, borrar la alerta no cambiaría nada.
   await expect.poll(() => alertPixels(page)).toBeLessThan(withAlert - 50);
 });
+
+test('la ronda de alertas de acciones no repite el precio en caché', async ({ page, mock }) => {
+  // Lunes, 10:00 en Nueva York: en sesión.
+  await page.clock.install({ time: new Date('2026-01-05T15:00:00Z') });
+  await page.addInitScript(() => {
+    localStorage.setItem('kairos:twelvedata:key', 'buena');
+    localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['US:AAPL'] }));
+    const alert = { id: 'a1', symbol: 'US:AAPL', dir: 'above', price: 200, createdAt: 0, firedAt: null };
+    localStorage.setItem('kairos:alerts:US:AAPL', JSON.stringify([alert]));
+  });
+  let calls = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('https://api.twelvedata.com/quote*', async (route) => {
+    const first = ++calls === 1;
+    if (first) await held;
+    await route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ close: first ? '190' : '210', percent_change: '1' }),
+    });
+  });
+  await ready(page, mock);
+  await expect.poll(() => calls).toBe(1);
+
+  // La respuesta tarda: en la ronda siguiente la caché aún no habrá cumplido los 5 min.
+  await page.clock.runFor(2000);
+  const answered = page.waitForResponse('https://api.twelvedata.com/quote*');
+  release();
+  await (await answered).finished();
+
+  await page.clock.runFor(5 * 60_000);
+  await expect(page.getByText('US:AAPL: el precio ha subido hasta 200')).toBeVisible();
+  expect(calls).toBe(2);
+});

@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   screenerColumns: [...DEFAULT_COLUMN_KEYS],
 };
 
-const KEY = 'kairos:settings';
+export const SETTINGS_KEY = 'kairos:settings';
 const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
 
 export const normalizeSymbol = (s: string) => s.trim().toUpperCase();
@@ -83,9 +83,20 @@ export function sanitize(raw: unknown): Settings {
   return { extraIntervals: extraIntervals.map((iv) => fitInterval(symbol, iv)), symbol, interval: fitInterval(symbol, interval), indicators, watchlist, chartType, screenerColumns, stockCurrency };
 }
 
+/**
+ * Lo que otra pestaña ha guardado y vale para todas. El símbolo y las temporalidades son de cada
+ * pestaña. Sin cambios devuelve `current` tal cual: así no se vuelve a guardar y no hay rebote.
+ */
+export function adoptShared(current: Settings, stored: Settings): Settings {
+  const { symbol, interval, extraIntervals } = current;
+  const next: Settings = { ...stored, symbol, interval, extraIntervals };
+  const keys = Object.keys(next) as (keyof Settings)[];
+  return keys.every((k) => JSON.stringify(next[k]) === JSON.stringify(current[k])) ? current : next;
+}
+
 export function loadSettings(store: KV): Settings {
   try {
-    const raw = store.getItem(KEY);
+    const raw = store.getItem(SETTINGS_KEY);
     return sanitize(raw ? JSON.parse(raw) : null);
   } catch {
     return sanitize(null);
@@ -94,7 +105,7 @@ export function loadSettings(store: KV): Settings {
 
 export function saveSettings(store: KV, s: Settings): void {
   try {
-    store.setItem(KEY, JSON.stringify(s));
+    store.setItem(SETTINGS_KEY, JSON.stringify(s));
   } catch {
     /* almacenamiento lleno o bloqueado */
   }

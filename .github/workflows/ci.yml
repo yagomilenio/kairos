@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -66,5 +66,5 @@ jobs:
       - run: npm run build
       - run: npx cap sync android
       - working-directory: android
-        name: Compile debug APK
-        run: ./gradlew assembleDebug
+        name: Test, lint and compile debug APK
+        run: ./gradlew testDebugUnitTest :app:lintDebug assembleDebug

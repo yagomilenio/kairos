@@ -57,7 +57,7 @@ export function parseStockSearch(body: unknown): StockMatch[] {
 
 export async function searchStocks(query: string, signal?: AbortSignal): Promise<StockMatch[]> {
   const p = new URLSearchParams({ symbol: query, outputsize: '30' });
-  const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal });
+  const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
   return parseStockSearch(await res.json());
 }

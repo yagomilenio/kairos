@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { touchDrawings, touchSettings, type Snapshot } from './backup';
-import { BACKUP_NAME, createDriveClient, DriveError, InvalidBackupError, syncWithDrive } from './drive';
+import { BACKUP_NAME, createDriveClient, DRIVE_TIMEOUT_MS, DriveError, InvalidBackupError, syncWithDrive } from './drive';
 import { loadDrawings, newDrawing, saveDrawings, type KV } from './drawings';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
 
@@ -38,7 +38,7 @@ const fakeDrive = (token = 'tok') => {
       const found = [...files.entries()]
         .filter(([, f]) => q.includes(`name='${f.name}'`) && (!inAppData || f.parents.includes('appDataFolder')))
         .map(([id]) => ({ id }));
-      return Response.json({ files: found.slice(0, 1) });
+      return Response.json({ files: found.slice(0, Number(url.searchParams.get('pageSize') ?? 100)) });
     }
     if (method === 'GET' && url.pathname.startsWith('/drive/v3/files/')) {
       const f = files.get(decodeURIComponent(url.pathname.split('/').pop()!));
@@ -60,6 +60,10 @@ const fakeDrive = (token = 'tok') => {
       if (!f) return new Response('nf', { status: 404 });
       f.content = String(init.body);
       return Response.json({ id: url.pathname.split('/').pop() });
+    }
+    if (method === 'DELETE' && url.pathname.startsWith('/drive/v3/files/')) {
+      files.delete(decodeURIComponent(url.pathname.split('/').pop()!));
+      return new Response(null, { status: 204 });
     }
     return new Response('ruta no simulada', { status: 500 });
   }) as typeof fetch;
@@ -117,6 +121,24 @@ describe('drive: cliente', () => {
     }, d.fetchFn);
     await expect(c.read()).rejects.toThrow('caducada');
     expect(d.calls).toEqual([]);
+  });
+
+  it('una petición que no responde vence en vez de quedarse colgada', async () => {
+    vi.useFakeTimers();
+    try {
+      const hung = ((_u: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_ok, fail) => {
+          init?.signal?.addEventListener('abort', () => fail(init.signal!.reason));
+        })) as typeof fetch;
+      let err: unknown;
+      void createDriveClient(() => 'tok', hung)
+        .read()
+        .catch((e: unknown) => (err = e));
+      await vi.advanceTimersByTimeAsync(DRIVE_TIMEOUT_MS);
+      expect((err as DOMException | undefined)?.name).toBe('TimeoutError');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('un JSON roto en Drive se devuelve como data null (no revienta)', async () => {
@@ -249,5 +271,41 @@ describe('drive: sincronización', () => {
     expect(d.calls.some((c) => c.startsWith('PATCH') || c.startsWith('POST'))).toBe(false);
     expect(loadSettings(s).symbol).toBe('ETHUSDT');
     expect(loadDrawings(s, 'ETHUSDT')).toEqual([dr]);
+  });
+});
+
+describe('drive: copias duplicadas', () => {
+  const copy = (symbol: string, at: number) => snap({ drawings: { [symbol]: { updatedAt: at, value: [line()] } } });
+  const file = (content: string): FakeFile => ({ name: BACKUP_NAME, parents: ['appDataFolder'], content });
+
+  it('fusiona todas en la primera y borra las demás', async () => {
+    const d = fakeDrive();
+    d.files.set('a', file(JSON.stringify(copy('BTCUSDT', 100))));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const s = mem();
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 1000);
+    expect([...d.files.keys()]).toEqual(['a']);
+    expect(Object.keys(d.remote().drawings).sort()).toEqual(['BTCUSDT', 'ETHUSDT']);
+    expect(loadDrawings(s, 'ETHUSDT')).toHaveLength(1);
+  });
+
+  it('no borra una copia que no sabe leer, y sincroniza con las válidas', async () => {
+    const d = fakeDrive();
+    d.files.set('rota', file('no es json{'));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const s = mem();
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 1000);
+    expect(d.files.get('rota')!.content).toBe('no es json{');
+    expect(loadDrawings(s, 'ETHUSDT')).toHaveLength(1);
+  });
+
+  it('si la subida falla no borra ninguna copia', async () => {
+    const d = fakeDrive();
+    d.files.set('a', file(JSON.stringify(copy('BTCUSDT', 100))));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
+    await expect(syncWithDrive(mem(), createDriveClient(() => 'tok', failing), 1000)).rejects.toBeInstanceOf(DriveError);
+    expect([...d.files.keys()]).toEqual(['a', 'b']);
   });
 });

@@ -1,6 +1,7 @@
 package io.github.yagomilenio.kairos.widget;
 
 import android.Manifest;
+import android.content.Intent;
 import android.os.Build;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -10,6 +11,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.IOException;
 import org.json.JSONException;
 
 /** La web guarda su estado en el WebView, al que el código nativo no llega: aquí lo recibe. */
@@ -17,16 +19,60 @@ import org.json.JSONException;
         name = "WidgetBridge",
         permissions = @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS}))
 public class WidgetBridge extends Plugin {
+    @Override
+    public void load() {
+        openSymbol(getActivity().getIntent());
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        openSymbol(intent);
+    }
+
+    /** Retenido hasta que la web escuche: al arrancar en frío todavía no ha cargado. */
+    private void openSymbol(Intent intent) {
+        String symbol = intent == null ? null : intent.getStringExtra(Open.SYMBOL);
+        // al volver desde recientes Android repite el intent original
+        if (symbol == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        intent.removeExtra(Open.SYMBOL);
+        notifyListeners("openSymbol", new JSObject().put("symbol", symbol), true);
+    }
+
     @PluginMethod
     public void sync(PluginCall call) {
         Store.prefs(getContext()).edit()
-                .putString("twelveKey", call.getString("twelveKey", ""))
                 .putString("appSymbols", call.getString("symbols", ""))
                 .apply();
         try {
             call.resolve(new JSObject().put("fired", AlertWorker.sync(getContext(), call.getString("alerts", "[]"))));
         } catch (JSONException e) {
             call.reject("Alertas no válidas", e);
+        }
+    }
+
+    @PluginMethod
+    public void loadKeys(PluginCall call) {
+        Store.twelveKey(getContext()); // mueve la de versiones anteriores
+        try {
+            call.resolve(JSObject.fromJSONObject(Store.keys(getContext())));
+        } catch (JSONException e) {
+            call.reject("No se pudieron leer las claves", e);
+        }
+    }
+
+    @PluginMethod
+    public void saveKey(PluginCall call) {
+        String name = call.getString("name");
+        String value = call.getString("value");
+        if (name == null || value == null) {
+            call.reject("Falta la clave");
+            return;
+        }
+        try {
+            Store.saveKey(getContext(), name, value);
+            call.resolve();
+        } catch (IOException | JSONException e) {
+            call.reject("No se pudo guardar la clave", e);
         }
     }
 

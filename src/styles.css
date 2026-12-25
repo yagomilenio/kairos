@@ -132,6 +132,8 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
   .app { height: auto; min-height: 100%; }
   .bar, .replay { gap: 10px; padding: 10px 12px; }
   .search, .sym { width: 100%; }
+  .bar .intervals { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .bar .intervals button { flex: none; }
   .main { flex: none; flex-direction: column; }
   .chart { flex: none; height: calc(65vh + var(--subpanes, 0) * 70px); min-height: 360px; order: -1; }
   .tools { width: auto; flex-direction: row; padding: 8px 12px; overflow-x: auto; border-right: 0; border-top: 1px solid var(--border); }

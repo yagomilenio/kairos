@@ -89,8 +89,45 @@ final class Store {
         file(c, id).delete();
     }
 
-    static String twelveKey(Context c) {
-        return prefs(c).getString("twelveKey", "");
+    /** Auto Backup nunca copia esta carpeta. */
+    private static AtomicFile keysFile(Context c) {
+        return new AtomicFile(new File(c.getNoBackupFilesDir(), "keys.json"));
+    }
+
+    static synchronized JSONObject keys(Context c) {
+        try {
+            return new JSONObject(new String(keysFile(c).readFully(), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    static synchronized void saveKey(Context c, String name, String value) throws IOException, JSONException {
+        byte[] bytes = keys(c).put(name, value).toString().getBytes(StandardCharsets.UTF_8);
+        AtomicFile f = keysFile(c);
+        FileOutputStream out = f.startWrite();
+        try {
+            out.write(bytes);
+            f.finishWrite(out);
+        } catch (IOException e) {
+            f.failWrite(out);
+            throw e;
+        }
+    }
+
+    static synchronized String twelveKey(Context c) {
+        String name = "kairos:twelvedata:key";
+        // las versiones anteriores la dejaban en las preferencias, que sí entran en la copia
+        String old = prefs(c).getString("twelveKey", null);
+        if (old != null) {
+            try {
+                if (!old.isEmpty() && !keys(c).has(name)) saveKey(c, name, old);
+                prefs(c).edit().remove("twelveKey").apply();
+            } catch (IOException | JSONException e) {
+                return old;
+            }
+        }
+        return keys(c).optString(name, "");
     }
 
     /** Símbolos que la app tiene en su lista, como sugerencias al configurar. */

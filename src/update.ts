@@ -1,4 +1,5 @@
 /** Comprobación de actualizaciones de la app Android contra las releases de GitHub. */
+import { timeoutSignal } from './abort';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const LATEST_RELEASE_URL = 'https://api.github.com/repos/yagomilenio/kairos/releases/latest';
@@ -49,7 +50,10 @@ export function updateFromRelease(json: unknown, installed: string): Update | nu
 export async function checkUpdate(fetchFn: typeof fetch = fetch): Promise<Update | null> {
   if (Capacitor.getPlatform() !== 'android') return null;
   const { versionName } = await bridge.version();
-  const res = await fetchFn(LATEST_RELEASE_URL, { headers: { accept: 'application/vnd.github+json' } });
+  const res = await fetchFn(LATEST_RELEASE_URL, {
+    headers: { accept: 'application/vnd.github+json' },
+    signal: timeoutSignal(20_000),
+  });
   if (!res.ok) return null;
   return updateFromRelease(await res.json(), versionName);
 }

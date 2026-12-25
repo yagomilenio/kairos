@@ -21,7 +21,7 @@ import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
 import { saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
-import { History, loadDrawings, type Drawing } from './drawings';
+import { drawingsKey, History, loadDrawings, type Drawing } from './drawings';
 import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, signOut } from './google-auth';
 import {
   cycleSpeed,
@@ -39,11 +39,13 @@ import {
 } from './replay';
 import {
   addToWatchlist,
+  adoptShared,
   isValidSymbol,
   loadSettings,
   MAX_EXTRA_PANES,
   normalizeSymbol,
   removeFromWatchlist,
+  SETTINGS_KEY,
   type IndicatorToggles,
   type Settings,
 } from './settings';
@@ -52,6 +54,8 @@ import { Favorites } from './Favorites';
 import { SymbolSearch } from './SymbolSearch';
 import { QuoteSelect } from './QuoteSelect';
 import { errMsg } from './errMsg';
+import { onOpenSymbol } from './openSymbol';
+import { Menu } from './Menu';
 import { useBackClose } from './native-back';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
@@ -150,6 +154,21 @@ export function App() {
     history.clear();
   }, [settings.symbol, history]);
 
+  // Lo guardado desde otra pestaña se recoge antes de que esta lo pise.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SETTINGS_KEY) {
+        setSettings((v) => adoptShared(v, loadSettings(localStorage)));
+      } else if (e.key === drawingsKey(settings.symbol)) {
+        setDrawings(loadDrawings(localStorage, settings.symbol));
+        setSelected(null);
+        history.clear();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [settings.symbol, history]);
+
   const commit = (next: Drawing[], key = '') => {
     history.remember(drawings, key);
     setDrawings(next);
@@ -195,6 +214,10 @@ export function App() {
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
       // En un desplegable, Supr y Retroceso no deben borrar dibujos; el resto de atajos sí valen.
       if (t.tagName === 'SELECT' && (e.key === 'Delete' || e.key === 'Backspace')) return;
+      if (showSettings && e.key === 'Escape') {
+        setShowSettings(false);
+        return;
+      }
       // Con el screener abierto la gráfica no se ve: los atajos no deben tocar sus dibujos.
       if (showScreener || home) {
         if (e.key === 'Escape') setShowScreener(false);
@@ -256,6 +279,17 @@ export function App() {
     setShowSettings(false);
     setHome(false);
   };
+
+  const openChartRef = useRef(openChart);
+  openChartRef.current = openChart;
+  useEffect(
+    () =>
+      onOpenSymbol((symbol) => {
+        setShowScreener(false);
+        openChartRef.current(symbol);
+      }),
+    [],
+  );
 
   const toggleIndicator = (k: keyof IndicatorToggles) =>
     setSettings((v) => ({ ...v, indicators: { ...v.indicators, [k]: !v.indicators[k] } }));
@@ -334,7 +368,7 @@ export function App() {
           </select>
         )}
         {eur && <span className="sync-msg">Dibujos y alertas, solo en USD</span>}
-        <div className="group">
+        <div className="group intervals">
           {intervalsFor(settings.symbol).map((iv) => (
             <button
               key={iv}
@@ -367,17 +401,16 @@ export function App() {
             </option>
           ))}
         </select>
-        <details className="menu">
-          <summary>Indicadores</summary>
-          <div className="menu-body">
-          {INDICATOR_LABELS.map(([k, label]) => (
-            <label key={k} className="chk">
-              <input type="checkbox" checked={settings.indicators[k]} onChange={() => toggleIndicator(k)} />
-              {label}
-            </label>
-          ))}
-          </div>
-        </details>
+        <Menu label="Indicadores">
+          {() =>
+            INDICATOR_LABELS.map(([k, label]) => (
+              <label key={k} className="chk">
+                <input type="checkbox" checked={settings.indicators[k]} onChange={() => toggleIndicator(k)} />
+                {label}
+              </label>
+            ))
+          }
+        </Menu>
         <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
         {/* En la app, Ajustes está en la pantalla de inicio. */}
         {!Capacitor.isNativePlatform() && (
