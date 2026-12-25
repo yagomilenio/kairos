@@ -41,7 +41,7 @@ public class Updater extends Plugin {
     @PluginMethod
     public void install(PluginCall call) {
         String url = call.getString("url");
-        if (url == null || !url.startsWith("https://")) {
+        if (!UpdateUrl.isAllowed(url)) {
             call.reject("URL de descarga no válida");
             return;
         }
