@@ -18,7 +18,10 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -94,10 +97,22 @@ public final class AlertWorker extends Worker {
                 fire(c, id, symbol, alert.getString("text"));
             }
             if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).apply();
+            stopIfAllFired(c);
         } catch (JSONException e) {
             return Result.failure();
         }
         return Result.success();
+    }
+
+    /** Sin alertas pendientes no hay por qué despertar; «sync» vuelve a programar la tarea. */
+    private static synchronized void stopIfAllFired(Context c) throws JSONException {
+        // se releen: la web puede haber añadido alertas durante la ronda
+        JSONArray alerts = new JSONArray(Store.prefs(c).getString("alerts", "[]"));
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < alerts.length(); i++) ids.add(alerts.getJSONObject(i).getString("id"));
+        Set<String> done = new HashSet<>();
+        for (Iterator<String> it = fired(c).keys(); it.hasNext(); ) done.add(it.next());
+        if (AlertRule.allFired(ids, done)) WorkManager.getInstance(c).cancelUniqueWork(PERIODIC);
     }
 
     private static synchronized void fire(Context c, String id, String symbol, String text) throws JSONException {
