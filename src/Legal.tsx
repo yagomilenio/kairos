@@ -23,6 +23,11 @@ export function Legal() {
       </ul>
       <p>Quien aloje la web puede registrar las visitas según sus propias condiciones.</p>
       <p>Para borrar tus datos, borra los del sitio o la app. La copia de Drive se elimina desde los ajustes de Google Drive.</p>
+      <p>
+        <a href="./licencias.txt" target="_blank" rel="noreferrer">
+          Licencias de las bibliotecas de terceros
+        </a>
+      </p>
       <h4>Condiciones</h4>
       <p>
         Los datos, indicadores y alertas son orientativos, pueden tener errores o retrasos y no son una recomendación de
