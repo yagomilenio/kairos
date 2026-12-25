@@ -38,6 +38,17 @@ describe('openCandleFeed', () => {
     expect(h.onUpdate).toHaveBeenCalledWith([candle(120)]);
   });
 
+  it('borra el error de la carga inicial al recuperar las velas tras reconectar', async () => {
+    vi.mocked(fetchCandles).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([candle(120)]);
+    const h = handlers();
+    openCandleFeed('BTCUSDT', '1m', h);
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith('Sin conexión con la fuente de datos');
+    stream.onReconnect?.();
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith(null);
+  });
+
   it('cerrado (otro símbolo o clave) ignora las respuestas pendientes', async () => {
     const h = handlers();
     const feed = openCandleFeed('BTCUSDT', '1m', h);

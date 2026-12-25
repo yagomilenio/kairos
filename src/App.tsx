@@ -408,7 +408,7 @@ export function App() {
               {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('Clave de Twelve Data no válida'))) ? (
                 <>
                   {error && <div className="error">{error}</div>}
-                  <StockKeyForm onSaved={onKeySaved} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
+                  <StockKeyForm onSaved={onKeySaved} replace={hasKey} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
                 </>
               ) : (
                 error && (

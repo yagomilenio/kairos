@@ -24,6 +24,7 @@ interface Props {
 export function Favorites({ symbols, current, onSelect, onScreener, onSettings }: Props) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
   const [cryptoError, setCryptoError] = useState<string | null>(null);
   const list = symbols.join(',');
   const key = stockKey();
@@ -32,9 +33,6 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
     const ac = new AbortController();
     const all = list ? list.split(',') : [];
     const crypto = all.filter((s) => !isStockSymbol(s));
-    const fail = (e: unknown) => {
-      if (!ac.signal.aborted) setError(errMsg(e));
-    };
     const loadCrypto = () => {
       if (document.hidden || crypto.length === 0) return;
       fetchTickers(crypto, ac.signal).then((rows) => {
@@ -45,20 +43,30 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
         setQuotes((q) => ({ ...q, ...next }));
         setCryptoError(null);
       }, (e: unknown) => {
-        if (!ac.signal.aborted) setCryptoError(errMsg(e));
+        if (ac.signal.aborted) return;
+        setCryptoError(errMsg(e));
+        // Los que ya tenían precio lo conservan; el resto deja de parecer que carga.
+        setFailed((f) => ({ ...f, ...Object.fromEntries(crypto.map((s) => [s, true])) }));
       });
     };
     // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
     const loadStocks = async () => {
       for (const s of all.filter((x) => isStockSymbol(x) && (key || usesAlpha(x)))) {
-        const quote = await fetchStockQuote(s, key, ac.signal);
-        setQuotes((q) => ({ ...q, [s]: quote }));
+        try {
+          const quote = await fetchStockQuote(s, key, ac.signal);
+          setQuotes((q) => ({ ...q, [s]: quote }));
+        } catch (e) {
+          if (ac.signal.aborted) return;
+          setError(errMsg(e));
+          setFailed((f) => ({ ...f, [s]: true }));
+        }
       }
     };
     setError(null);
     setCryptoError(null);
+    setFailed({});
     loadCrypto();
-    loadStocks().catch(fail);
+    void loadStocks();
     const id = setInterval(loadCrypto, CRYPTO_POLL_MS);
     return () => {
       clearInterval(id);
@@ -86,7 +94,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
-                <span className="num">{q ? formatValue('price', q.price) : stock && !key && !usesAlpha(s) ? 'Sin clave' : '…'}</span>
+                <span className="num">{q ? formatValue('price', q.price) : stock && !key && !usesAlpha(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q && q.changePct < 0 ? 'neg' : 'pos'}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>

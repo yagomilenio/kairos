@@ -288,7 +288,7 @@ test('el aviso de cupo de Alpha Vantage no enseña la clave', async ({ page, moc
   await mockAlpha(page, { Information: 'Your API key secretisima has reached the daily limit' });
   await page.addInitScript(() => localStorage.setItem('kairos:alphavantage:key', 'secretisima'));
   await openFairfax(page);
-  await expect(page.locator('.error').filter({ hasText: 'daily limit' })).not.toHaveCount(0);
+  await expect(page.locator('.error').filter({ hasText: 'Has agotado las consultas de hoy' })).not.toHaveCount(0);
   await expect(page.getByText('secretisima')).toHaveCount(0);
 });
 

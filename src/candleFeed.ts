@@ -75,6 +75,8 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
       }
       if (run !== latestRun) return;
       gapFrom = undefined;
+      // Si la carga inicial falló sin red, su aviso ya no vale.
+      if (rows.length > 0) handlers.onError(null);
       // La paginación puede traer velas anteriores al corte: no son nuevas.
       update(from === undefined ? rows : rows.filter((c) => c.time >= from));
     } catch {
