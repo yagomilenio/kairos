@@ -57,6 +57,7 @@ import { errMsg } from './errMsg';
 import { onOpenSymbol } from './openSymbol';
 import { Menu } from './Menu';
 import { useBackClose } from './native-back';
+import { focusAfterRemove } from './focusAfterRemove';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
@@ -155,6 +156,13 @@ export function App() {
     setTool('cursor');
     history.clear();
   }, [settings.symbol, history]);
+
+  // En EUR no se dibuja, venga el cambio de este selector, de otra pestaña o de una sincronización.
+  useEffect(() => {
+    if (!eur) return;
+    setTool('cursor');
+    setSelected(null);
+  }, [eur]);
 
   // Una sincronización puede haber empezado en Home y terminar con las gráficas ya abiertas.
   useEffect(
@@ -541,7 +549,10 @@ export function App() {
                 <button
                   className="x"
                   aria-label={`Quitar ${s}`}
-                  onClick={() => setSettings((v) => ({ ...v, watchlist: removeFromWatchlist(v.watchlist, s) }))}
+                  onClick={(e) => {
+                    focusAfterRemove(e.currentTarget, ':scope > button');
+                    setSettings((v) => ({ ...v, watchlist: removeFromWatchlist(v.watchlist, s) }));
+                  }}
                 >
                   ×
                 </button>

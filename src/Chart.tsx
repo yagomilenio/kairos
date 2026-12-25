@@ -814,7 +814,7 @@ export function Chart(props: Props) {
       const d = newDrawing(tool, [a]);
       if (tool === 'text') {
         const txt = window.prompt('Texto:');
-        if (!txt) return;
+        if (!txt?.trim()) return;
         d.text = txt;
       }
       propsRef.current.onCreate(d);

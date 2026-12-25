@@ -51,7 +51,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .chk { display: flex; align-items: center; gap: 3px; }
 .status { margin-left: auto; font-size: 11px; color: var(--muted); }
 .status.open { color: var(--up); }
-.status.reconnecting { color: #f5a623; }
+.status.reconnecting { color: #8a5a00; }
 .error { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; padding: 6px 10px; background: #fff; color: var(--down); border: 1px solid var(--down); }
 .limit { display: flex; align-items: center; gap: 8px; }
 .update-banner { position: fixed; z-index: 20; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 18%); }
@@ -97,6 +97,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .soon button { border-color: var(--border-strong); }
 .alert-form { display: flex; gap: 4px; }
 .alert-form input { flex: 1; min-width: 0; }
+.alert-form input[aria-invalid='true'] { border-color: var(--down); }
 .alert-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .alert-list li { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
 .alert-list li.fired { color: #5b6573; }
