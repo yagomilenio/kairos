@@ -125,6 +125,6 @@ test('la ronda de alertas de acciones no repite el precio en caché', async ({ p
   await (await answered).finished();
 
   await page.clock.runFor(5 * 60_000);
-  await expect(page.getByText('US:AAPL: el precio ha subido hasta 200')).toBeVisible();
+  await expect(page.getByText('AAPL: el precio ha subido hasta 200', { exact: true })).toBeVisible();
   expect(calls).toBe(2);
 });

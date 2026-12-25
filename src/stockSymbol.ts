@@ -19,6 +19,13 @@ export function stockParts(s: string): StockParts | null {
   return null;
 }
 
+/** Nombre para enseñar: sin el prefijo interno de mercado; Toronto lleva «.TO», como en los widgets. */
+export function symbolLabel(s: string): string {
+  const parts = stockParts(s);
+  if (!parts) return s;
+  return parts.country === 'Canada' ? `${parts.ticker}.TO` : parts.ticker;
+}
+
 export const isStockSymbol = (s: string) => stockParts(s) !== null;
 export const isUsStockSymbol = (s: string) => stockParts(s)?.country === 'United States';
 
