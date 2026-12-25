@@ -1,3 +1,4 @@
+import { alertsKey, saveAlerts, type PriceAlert } from './alerts';
 import { isDrawing, loadDrawings, saveDrawings, type Drawing, type KV } from './drawings';
 import { adoptShared, DEFAULT_SETTINGS, isValidSymbol, loadSettings, normalizeSymbol, sanitize, saveSettings, type Settings } from './settings';
 
@@ -56,6 +57,29 @@ function saveMeta(store: KV, m: Meta): void {
   }
 }
 
+const failed = new Set<string>();
+const failListeners = new Set<() => void>();
+
+/** Apunta si cada escritura ha salido bien, para avisar mientras quede algo sin guardar. */
+function report(key: string, ok: boolean): boolean {
+  const before = failed.size;
+  if (ok) failed.delete(key);
+  else failed.add(key);
+  if (failed.size !== before) failListeners.forEach((listener) => listener());
+  return ok;
+}
+
+export const saveFailed = (): boolean => failed.size > 0;
+
+export function onSaveFailedChange(listener: () => void): () => void {
+  failListeners.add(listener);
+  return () => void failListeners.delete(listener);
+}
+
+/** saveAlerts que además cuenta el fallo para el aviso de cambios sin guardar. */
+export const saveAlertsTracked = (store: KV, symbol: string, alerts: PriceAlert[]): boolean =>
+  report(alertsKey(symbol), saveAlerts(store, symbol, alerts));
+
 /** Marca los ajustes como modificados ahora. Llamar tras cada saveSettings real. */
 export function touchSettings(store: KV, now: number): void {
   const m = loadMeta(store);
@@ -80,15 +104,18 @@ const edited = (s: Settings) => JSON.stringify({ ...sanitize(s), symbol: null, i
  */
 export function saveSettingsTracked(store: KV, s: Settings, now: number): boolean {
   const changed = edited(loadSettings(store)) !== edited(s);
-  saveSettings(store, s);
-  if (changed) touchSettings(store, now);
-  return changed;
+  if (!report('settings', saveSettings(store, s)) || !changed) return false;
+  touchSettings(store, now);
+  return true;
 }
 
 /** Igual que saveSettingsTracked para los dibujos de un símbolo; vaciar la lista también cuenta como cambio. */
 export function saveDrawingsTracked(store: KV, symbol: string, drawings: Drawing[], now: number): boolean {
-  if (JSON.stringify(loadDrawings(store, symbol)) === JSON.stringify(drawings)) return false;
-  saveDrawings(store, symbol, drawings);
+  if (JSON.stringify(loadDrawings(store, symbol)) === JSON.stringify(drawings)) {
+    report(normalizeSymbol(symbol), true); // ya está guardado: retira el aviso de un fallo anterior
+    return false;
+  }
+  if (!report(normalizeSymbol(symbol), saveDrawings(store, symbol, drawings))) return false;
   touchDrawings(store, symbol, now);
   return true;
 }
@@ -199,11 +226,12 @@ export function applySnapshot(store: KV, snap: Snapshot): void {
   // símbolo e intervalos abiertos son de este dispositivo, salvo que esté sin estrenar
   const current = loadSettings(store);
   const untouched = JSON.stringify(current) === JSON.stringify(sanitize(DEFAULT_SETTINGS));
-  saveSettings(store, untouched ? snap.settings.value : adoptShared(current, snap.settings.value));
-  const meta: Meta = { settings: snap.settings.updatedAt, drawings: {} };
+  // Lo que no se pueda escribir conserva su marca anterior (o 0): así lo viejo nunca gana a lo de Drive.
+  const before = loadMeta(store);
+  const wrote = report('settings', saveSettings(store, untouched ? snap.settings.value : adoptShared(current, snap.settings.value)));
+  const meta: Meta = { settings: wrote ? snap.settings.updatedAt : (before.settings ?? 0), drawings: {} };
   for (const [sym, d] of Object.entries(snap.drawings)) {
-    saveDrawings(store, sym, d.value);
-    meta.drawings[sym] = d.updatedAt;
+    meta.drawings[sym] = report(sym, saveDrawings(store, sym, d.value)) ? d.updatedAt : (before.drawings[sym] ?? 0);
   }
   saveMeta(store, meta);
   appliedListeners.forEach((listener) => listener());

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { evaluateAlerts, loadAlerts, saveAlerts } from './alerts';
+import { evaluateAlerts, loadAlerts } from './alerts';
 import { alphaStale, usesAlpha } from './alphavantage';
+import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
 import type { KV } from './drawings';
 import { stockKey } from './market';
@@ -17,14 +18,21 @@ const QUOTE_MAX_AGE_MS = 60_000;
 
 export const hasActiveAlerts = (store: KV, symbol: string): boolean => loadAlerts(store, symbol).some((a) => a.firedAt === null);
 
+/** Disparos ya avisados que no se han podido guardar: siguen activos en disco y no hay que repetirlos. */
+const unsavedNotices = new Set<string>();
+
 /** Evalúa las alertas guardadas con precios nuevos. */
 export function checkWatched(store: KV, prices: Record<string, number>, now: number): AlertNotice[] {
   const out: AlertNotice[] = [];
   for (const [symbol, price] of Object.entries(prices)) {
     const r = evaluateAlerts(loadAlerts(store, symbol), symbol, price, now);
     if (!r.fired.length) continue;
-    saveAlerts(store, symbol, r.alerts);
-    out.push(...r.fired.map((a) => ({ id: a.id, text: alertText(a) })));
+    const saved = saveAlertsTracked(store, symbol, r.alerts);
+    for (const a of r.fired) {
+      if (!unsavedNotices.has(a.id)) out.push({ id: a.id, text: alertText(a) });
+      if (saved) unsavedNotices.delete(a.id);
+      else unsavedNotices.add(a.id);
+    }
   }
   return out;
 }

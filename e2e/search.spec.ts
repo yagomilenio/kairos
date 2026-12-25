@@ -49,3 +49,14 @@ test('con poca altura, las flechas mantienen a la vista la opción activa', asyn
   await search.press('ArrowDown');
   await expect(page.getByRole('listbox').getByRole('option').first()).toBeInViewport({ ratio: 1 });
 });
+
+test('avisa si falla la búsqueda de acciones', async ({ page, mock: _mock }) => {
+  await page.route('https://api.twelvedata.com/symbol_search*', (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { status: 'error', code: 429 } }),
+  );
+  await page.goto('/#/graficas');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.click();
+  await search.fill('zzzzzzzz');
+  await expect(page.getByRole('listbox')).toContainText('No se ha podido buscar en las acciones');
+});

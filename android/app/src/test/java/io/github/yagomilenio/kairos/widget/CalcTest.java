@@ -89,4 +89,13 @@ public class CalcTest {
         assertEquals(0, Calc.quickStockCalls(4, 0));
         assertEquals(0, Calc.quickStockCalls(0, 1));
     }
+
+    @Test
+    public void soloLosFallosTransitoriosAdelantanElReintento() {
+        for (int code : new int[] {429, 500, 401, 404}) {
+            String body = "{\"status\":\"error\",\"code\":" + code + "}";
+            ApiException e = assertThrows(ApiException.class, () -> Parse.quote(body));
+            assertEquals(code == 429 || code == 500, e.temporary);
+        }
+    }
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alphaStale } from './alphavantage';
+import { saveAlertsTracked } from './backup';
 import type { Interval } from './binance';
-import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
+import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
 import { symbolLabel } from './stockSymbol';
@@ -38,7 +39,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
     (next: PriceAlert[]) => {
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
-      saveAlerts(localStorage, symbol, next);
+      saveAlertsTracked(localStorage, symbol, next);
       window.dispatchEvent(new Event(ALERTS_SAVED));
     },
     [symbol],

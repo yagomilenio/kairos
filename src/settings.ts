@@ -103,11 +103,13 @@ export function loadSettings(store: KV): Settings {
   }
 }
 
-export function saveSettings(store: KV, s: Settings): void {
+/** Devuelve false si no se ha podido escribir: entonces sigue lo anterior. */
+export function saveSettings(store: KV, s: Settings): boolean {
   try {
     store.setItem(SETTINGS_KEY, JSON.stringify(s));
+    return true;
   } catch {
-    /* almacenamiento lleno o bloqueado */
+    return false; // almacenamiento lleno o bloqueado
   }
 }
 

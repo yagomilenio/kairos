@@ -46,4 +46,15 @@ public class AlertRuleTest {
         assertFalse(AlertRule.reached("above", 100, Double.POSITIVE_INFINITY));
         assertFalse(AlertRule.reached("otra", 100, 100));
     }
+
+    @Test
+    public void soloRedCupoYServidorRepitenLaRonda() {
+        org.junit.Assert.assertTrue(AlertRule.retrySoon(new java.io.IOException()));
+        org.junit.Assert.assertTrue(AlertRule.retrySoon(Api.httpError(429)));
+        org.junit.Assert.assertTrue(AlertRule.retrySoon(Api.httpError(503)));
+        for (int status : new int[] {400, 401, 403, 404}) {
+            org.junit.Assert.assertFalse(AlertRule.retrySoon(Api.httpError(status)));
+        }
+        org.junit.Assert.assertFalse(AlertRule.retrySoon(new ApiException("Dato antiguo")));
+    }
 }

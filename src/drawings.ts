@@ -197,12 +197,14 @@ export function isDrawing(x: unknown): x is Drawing {
   );
 }
 
-export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): void {
+/** Devuelve false si no se ha podido escribir: entonces sigue lo anterior. */
+export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): boolean {
   try {
     if (drawings.length === 0) store.removeItem(drawingsKey(symbol));
     else store.setItem(drawingsKey(symbol), JSON.stringify(drawings));
+    return true;
   } catch {
-    /* cuota llena o almacenamiento bloqueado: se ignora */
+    return false; // cuota llena o almacenamiento bloqueado
   }
 }
 

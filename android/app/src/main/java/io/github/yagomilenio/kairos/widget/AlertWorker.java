@@ -96,8 +96,8 @@ public final class AlertWorker extends Worker {
                     if (Config.isStock(symbol)) prefs.edit().putString("alertCursor", id).apply();
                     if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
                 } catch (ApiException | IOException | JSONException e) {
-                    if (Config.isStock(symbol)) complete = false;
-                    continue; // se reintenta en el siguiente ciclo
+                    if (Config.isStock(symbol) && AlertRule.retrySoon(e)) complete = false;
+                    continue;
                 }
                 fire(c, id, symbol, alert.getString("text"));
             }

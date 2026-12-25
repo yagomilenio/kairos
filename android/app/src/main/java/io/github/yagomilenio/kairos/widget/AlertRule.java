@@ -15,6 +15,14 @@ final class AlertRule {
         return ids.isEmpty() ? 0 : (ids.indexOf(lastChecked) + 1) % ids.size();
     }
 
+    /**
+     * ¿Hay que repetir la ronda de acciones en el siguiente ciclo? Un fallo permanente no: pediría otra vez las
+     * demás y gastaría cupo.
+     */
+    static boolean retrySoon(Exception e) {
+        return !(e instanceof ApiException) || ((ApiException) e).temporary;
+    }
+
     /** ¿Están ya disparadas todas? También con la lista vacía. */
     static boolean allFired(List<String> ids, Set<String> fired) {
         return fired.containsAll(ids);

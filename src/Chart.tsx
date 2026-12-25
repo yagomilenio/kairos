@@ -707,6 +707,8 @@ export function Chart(props: Props) {
     };
     applyRef.current = apply;
     apply(propsRef.current.bars);
+    // los paneles y márgenes nuevos se aplican en el siguiente fotograma: redibujar los dibujos después
+    requestAnimationFrame(() => requestAnimationFrame(() => redrawRef.current()));
 
     return () => {
       applyRef.current = null;

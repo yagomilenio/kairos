@@ -85,7 +85,11 @@ export function NativeRoot() {
       return (
         <KeyStep
           onDone={() => {
-            localStorage.setItem(WELCOMED_KEY, '1');
+            try {
+              localStorage.setItem(WELCOMED_KEY, '1');
+            } catch {
+              // Sin poder guardarlo, la bienvenida vuelve en el siguiente arranque.
+            }
             setWelcomed(true);
           }}
         />

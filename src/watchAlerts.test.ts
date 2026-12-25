@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAlerts, newAlert, saveAlerts } from './alerts';
 import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
+import { saveFailed } from './backup';
 import { checkWatched, hasActiveAlerts, pollableStocks, stockAlertPrice } from './watchAlerts';
 
 const memStore = (): KV => {
@@ -50,5 +51,41 @@ describe('cierres caducados de Alpha Vantage', () => {
     store.setItem(id, JSON.stringify({ at: Date.now() - age, rows: [row(10), row(11)] }));
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     expect(await stockAlertPrice(symbol, '', new AbortController().signal)).toBe(expected);
+  });
+});
+
+describe('alertas que no se pueden guardar', () => {
+  const flaky = () => {
+    const base = memStore();
+    let full = false;
+    const store: KV = {
+      ...base,
+      setItem: (k, v) => {
+        if (full) throw new Error('lleno');
+        base.setItem(k, v);
+      },
+    };
+    return { store, fill: (on: boolean) => void (full = on) };
+  };
+
+  it('avisa del fallo de guardado hasta que se consigue escribir', () => {
+    const { store, fill } = flaky();
+    saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
+    fill(true);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 1)).toHaveLength(1);
+    expect(saveFailed()).toBe(true);
+    fill(false);
+    checkWatched(store, { BTCUSDT: 101 }, 2);
+    expect(saveFailed()).toBe(false);
+  });
+
+  it('no repite el mismo aviso en cada ronda', () => {
+    const { store, fill } = flaky();
+    saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
+    fill(true);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 1).map((n) => n.id)).toEqual(['a']);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 2)).toEqual([]);
+    fill(false);
+    checkWatched(store, { BTCUSDT: 101 }, 3);
   });
 });
