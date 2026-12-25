@@ -6,7 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.Test;
 
 public class AlertRuleTest {
@@ -27,6 +29,14 @@ public class AlertRuleTest {
         assertEquals(0, AlertRule.start(ids, "c"));
         assertEquals(0, AlertRule.start(ids, "borrada"));
         assertEquals(0, AlertRule.start(Collections.<String>emptyList(), "a"));
+    }
+
+    @Test
+    public void sabeCuandoNoQuedaNingunaPendiente() {
+        Set<String> fired = new HashSet<>(Arrays.asList("a", "b"));
+        assertTrue(AlertRule.allFired(Arrays.asList("a", "b"), fired));
+        assertTrue(AlertRule.allFired(Collections.<String>emptyList(), fired));
+        assertFalse(AlertRule.allFired(Arrays.asList("a", "c"), fired));
     }
 
     @Test

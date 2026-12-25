@@ -1,6 +1,7 @@
 package io.github.yagomilenio.kairos.widget;
 
 import java.util.List;
+import java.util.Set;
 
 /** Cuándo avisa una alerta con la app cerrada: basta con que el precio haya alcanzado el nivel. */
 final class AlertRule {
@@ -12,6 +13,11 @@ final class AlertRule {
      */
     static int start(List<String> ids, String lastChecked) {
         return ids.isEmpty() ? 0 : (ids.indexOf(lastChecked) + 1) % ids.size();
+    }
+
+    /** ¿Están ya disparadas todas? También con la lista vacía. */
+    static boolean allFired(List<String> ids, Set<String> fired) {
+        return fired.containsAll(ids);
     }
 
     /** «dir» es «above» o «below», como la guarda la web al crear la alerta. */
