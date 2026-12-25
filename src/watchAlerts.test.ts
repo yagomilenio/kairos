@@ -26,11 +26,10 @@ describe('alertas de la watchlist', () => {
     const store = memStore();
     saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
     saveAlerts(store, 'ETHUSDT', [newAlert('ETHUSDT', 'below', 10, 0, 'b')]);
-    const prev = new Map<string, number>();
-    expect(checkWatched(store, { BTCUSDT: 90, ETHUSDT: 11 }, prev, 1)).toEqual([]);
-    expect(checkWatched(store, { BTCUSDT: 101, ETHUSDT: 9 }, prev, 2).map((n) => n.id)).toEqual(['a', 'b']);
+    expect(checkWatched(store, { BTCUSDT: 90, ETHUSDT: 11 }, 1)).toEqual([]);
+    expect(checkWatched(store, { BTCUSDT: 101, ETHUSDT: 9 }, 2).map((n) => n.id)).toEqual(['a', 'b']);
     expect(loadAlerts(store, 'ETHUSDT')[0].firedAt).toBe(2);
     expect(hasActiveAlerts(store, 'BTCUSDT')).toBe(false);
-    expect(checkWatched(store, { BTCUSDT: 90 }, prev, 3)).toEqual([]);
+    expect(checkWatched(store, { BTCUSDT: 90 }, 3)).toEqual([]);
   });
 });

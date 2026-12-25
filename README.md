@@ -131,7 +131,7 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 - Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
 - Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
 - Cada alerta se dispara una sola vez y queda marcada como disparada; su línea pasa a punteada gris.
-- La primera lectura de precio tras abrir la página, cambiar de símbolo o de intervalo no dispara nada: solo cuenta un cruce entre dos lecturas consecutivas. Llegar exactamente al nivel cuenta como cruce; partir exactamente del nivel, no.
+- Avisan cuando el precio alcanza o cruza el nivel, igual en la web y en Android. Si al abrir la página el nivel ya está superado, avisan con la primera lectura.
 - En la web el aviso sale solo dentro de la página; no se usan las notificaciones del navegador.
 - Persistencia en `localStorage` con clave `kairos:alerts:<SIMBOLO>`. No entran en la copia de seguridad de Drive.
 - Como el precio llega por WebSocket, un movimiento rápido entre dos mensajes puede saltarse un nivel sin ser leído; la comparación es entre lecturas, no entre máximos y mínimos de la vela.
@@ -145,7 +145,7 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 - `src/backup.ts`: snapshot, marcas de tiempo, fusión y validación (lógica pura).
 - `src/drive.ts`: cliente de Drive (`appDataFolder`) y `syncWithDrive`.
 - `src/google-auth.ts`: autorización con Google Identity Services.
-- `src/alerts.ts`: alertas de precio (cruce, evaluación y persistencia; lógica pura).
+- `src/alerts.ts`: alertas de precio (regla de disparo, evaluación y persistencia; lógica pura).
 - `src/useAlerts.ts`, `src/Alerts.tsx`: estado, avisos y panel de alertas.
 - `src/Chart.tsx`, `src/App.tsx`: interfaz.
 

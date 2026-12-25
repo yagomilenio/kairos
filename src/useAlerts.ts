@@ -27,11 +27,7 @@ export function useAlerts(symbol: string, live: Candle[]) {
   alertsRef.current = alerts;
 
   const [notices, setNotices] = useState<AlertNotice[]>([]);
-  const track = useRef<{ symbol: string; prev: number | null; armed: boolean }>({
-    symbol,
-    prev: null,
-    armed: price === null,
-  });
+  const track = useRef({ symbol, armed: price === null });
 
   const commit = useCallback(
     (next: PriceAlert[]) => {
@@ -66,18 +62,14 @@ export function useAlerts(symbol: string, live: Candle[]) {
     if (t.symbol !== symbol) {
       // Al cambiar de símbolo `live` aún trae un instante las velas del anterior: no evaluar hasta verlo vacío.
       t.symbol = symbol;
-      t.prev = null;
       t.armed = false;
     }
     if (price === null) {
       t.armed = true;
-      t.prev = null;
       return;
     }
     if (!t.armed) return;
-    const prev = t.prev;
-    t.prev = price;
-    const r = evaluateAlerts(alertsRef.current, symbol, prev, price, Date.now());
+    const r = evaluateAlerts(alertsRef.current, symbol, price, Date.now());
     if (!r.fired.length) return;
     commit(r.alerts);
     const shown: AlertNotice[] = r.fired.map((a) => ({ id: a.id, text: alertText(a) }));
