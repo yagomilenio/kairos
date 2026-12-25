@@ -20,7 +20,9 @@ const TTL_MS = 6 * 3_600_000;
 const ERROR_TTL_MS = 3_600_000;
 /** Una ráfaga o un timeout se pasan pronto: no dejan la gráfica bloqueada una hora. */
 const SHORT_TTL_MS = 5 * 60_000;
-const failures = new Map<string, { until: number; error: Error }>();
+/** Al tercer fallo pasajero seguido ya no es un bache: se deja de gastar cupo cada poco. */
+const MAX_FAILURES = 3;
+const failures = new Map<string, { until: number; error: Error; count: number }>();
 
 export class TransientError extends Error {}
 
@@ -130,6 +132,15 @@ export async function fetchAlphaCandles(symbol: string, interval: Interval, limi
   return rows.map((c) => ({ ...c, time: periodStart(c.time, interval) }));
 }
 
+function noteFailure(failKey: string, error: Error): void {
+  // sin red no se ha gastado cupo: se puede reintentar enseguida
+  if (error instanceof TypeError) return;
+  const transient = error instanceof TransientError || error.name === 'TimeoutError';
+  const count = (failures.get(failKey)?.count ?? 0) + (transient ? 1 : 0);
+  const wait = transient && count < MAX_FAILURES ? SHORT_TTL_MS : ERROR_TTL_MS;
+  failures.set(failKey, { until: Date.now() + wait, error, count });
+}
+
 async function fetchSeries(symbol: string, interval: Interval, limit: number): Promise<Candle[]> {
   const parts = stockParts(symbol);
   const fn = SERIES[interval];
@@ -145,17 +156,24 @@ async function fetchSeries(symbol: string, interval: Interval, limit: number): P
   }
   let job = pending.get(id);
   if (!job) {
-    job = request(id, fn, parts.ticker).finally(() => pending.delete(id));
+    // el fallo se anota aquí, una vez por descarga, aunque la esperen varias llamadas
+    job = request(id, fn, parts.ticker)
+      .then(
+        (rows) => {
+          failures.delete(failKey);
+          return rows;
+        },
+        (e: unknown) => {
+          noteFailure(failKey, e as Error);
+          throw e;
+        },
+      )
+      .finally(() => pending.delete(id));
     pending.set(id, job);
   }
   try {
     return (await job).slice(-limit);
   } catch (e) {
-    // sin red no se ha gastado cupo: se puede reintentar enseguida
-    if (!(e instanceof TypeError)) {
-      const short = e instanceof TransientError || (e as Error).name === 'TimeoutError';
-      failures.set(failKey, { until: Date.now() + (short ? SHORT_TTL_MS : ERROR_TTL_MS), error: e as Error });
-    }
     // mejor un cierre antiguo que nada
     if (hit) return hit.rows.slice(-limit);
     throw e;

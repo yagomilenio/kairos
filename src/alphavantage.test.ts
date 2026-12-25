@@ -147,3 +147,53 @@ describe('antigüedad del cierre de Alpha Vantage', () => {
     expect(alphaStale(symbol, '1d')).toBe(stale);
   });
 });
+
+describe('fallos pasajeros seguidos de Alpha Vantage', () => {
+  const down = async () => new Response('', { status: 503 });
+  const up = async () => new Response(JSON.stringify(body));
+  const MIN = 60_000;
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const ask = (symbol: string) => fetchAlphaCandles(symbol, '1d').catch(() => null);
+  const after = async (minutes: number, symbol: string) => {
+    vi.advanceTimersByTime(minutes * MIN + 1000);
+    await ask(symbol);
+  };
+
+  it('al tercero espera una hora', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await ask('CA:LARGO');
+    await after(5, 'CA:LARGO');
+    await after(5, 'CA:LARGO');
+    await after(5, 'CA:LARGO');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await after(55, 'CA:LARGO');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('las llamadas que comparten descarga cuentan como un solo fallo', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await Promise.all([ask('CA:JUNTAS'), ask('CA:JUNTAS'), ask('CA:JUNTAS')]);
+    await after(5, 'CA:JUNTAS');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('un éxito reinicia la cuenta', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await ask('CA:VUELVE');
+    await after(5, 'CA:VUELVE');
+    fetchMock.mockImplementation(up);
+    await after(5, 'CA:VUELVE');
+    fetchMock.mockImplementation(down);
+    await after(6 * 60, 'CA:VUELVE');
+    await after(5, 'CA:VUELVE');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+});
