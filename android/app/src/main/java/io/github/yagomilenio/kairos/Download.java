@@ -9,8 +9,17 @@ final class Download {
 
     private volatile boolean cancelled;
 
+    private Runnable abort;
+
     synchronized void cancel() {
         cancelled = true;
+        if (abort != null) abort.run();
+    }
+
+    /** Cómo cortar la conexión en curso, para no esperar a que venza una lectura parada. */
+    synchronized void onCancel(Runnable action) {
+        abort = action;
+        if (cancelled) action.run();
     }
 
     boolean isCancelled() {

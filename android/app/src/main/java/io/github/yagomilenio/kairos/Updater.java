@@ -92,6 +92,7 @@ public class Updater extends Plugin {
         conn.setInstanceFollowRedirects(true);
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(60000);
+        job.onCancel(conn::disconnect);
         int expected;
         try {
             int status = conn.getResponseCode();
