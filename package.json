@@ -22,7 +22,7 @@
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
-    "@capacitor/share": "^7.0.4",
+    "@capacitor/share": "^9.0.3",
     "lightweight-charts": "^5.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
