@@ -112,7 +112,7 @@ public final class AlertWorker extends Worker {
         PendingIntent open = Open.app(c, symbol);
         manager.notify(id.hashCode(), new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(symbol)
+                .setContentTitle(Config.label(symbol))
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(open)
