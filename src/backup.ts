@@ -97,7 +97,7 @@ const isDefaultSettings = (s: Settings) => JSON.stringify(s) === JSON.stringify(
  * se adopta con `now`, y la marca se guarda. Unos ajustes sin tocar (valores por defecto)
  * llevan marca 0, para que un dispositivo nuevo nunca pise lo que haya en Drive.
  */
-export function buildSnapshot(store: KV, now: number): Snapshot {
+export function buildSnapshot(store: KV, now: number, extraSymbols: string[] = []): Snapshot {
   const settings = loadSettings(store);
   const meta = loadMeta(store);
   let dirty = false;
@@ -107,7 +107,7 @@ export function buildSnapshot(store: KV, now: number): Snapshot {
     dirty = true;
   }
 
-  const symbols = new Set<string>([...Object.keys(meta.drawings), ...settings.watchlist, settings.symbol]);
+  const symbols = new Set<string>([...Object.keys(meta.drawings), ...settings.watchlist, settings.symbol, ...extraSymbols]);
   const drawings: Snapshot['drawings'] = {};
   for (const sym of [...symbols].sort()) {
     const items = loadDrawings(store, sym);
@@ -137,6 +137,29 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
 }
 
 /**
+ * Fusiona lo local con las copias remotas. Una lista local sin marca no se sabe si es más
+ * nueva o más vieja que la remota: en vez de elegir una, se unen por id (en empate, la local).
+ */
+export function mergeWithRemote(store: KV, now: number, copies: Snapshot[]): Snapshot {
+  // Las marcas se leen antes: buildSnapshot fecha lo que no la tiene.
+  const stamped = loadMeta(store).drawings;
+  const local = buildSnapshot(store, now, copies.flatMap((c) => Object.keys(c.drawings)));
+  const merged = copies.reduce(mergeSnapshots, local);
+  for (const [sym, l] of Object.entries(local.drawings)) {
+    if (stamped[sym] !== undefined) continue;
+    const [first, ...rest] = copies.filter((c) => c.drawings[sym]);
+    if (!first) continue;
+    const remote = rest.reduce(mergeSnapshots, first).drawings[sym];
+    const ids = new Set(l.value.map((d) => d.id));
+    merged.drawings[sym] = {
+      updatedAt: Math.max(now, remote.updatedAt),
+      value: [...remote.value.filter((d) => !ids.has(d.id)), ...l.value],
+    };
+  }
+  return merged;
+}
+
+/**
  * Valida lo que llega de fuera (Drive o un fichero). Devuelve null si no es un snapshot
  * de esta versión; lo que sí lo es se limpia con sanitize e isDrawing.
  */
@@ -160,6 +183,14 @@ export function parseSnapshot(raw: unknown): Snapshot | null {
   return { version: SNAPSHOT_VERSION, settings, drawings };
 }
 
+const appliedListeners = new Set<() => void>();
+
+/** Avisa en esta pestaña cada vez que se aplica un snapshot. Devuelve la baja. */
+export function onSnapshotApplied(listener: () => void): () => void {
+  appliedListeners.add(listener);
+  return () => void appliedListeners.delete(listener);
+}
+
 /** Vuelca un snapshot (normalmente ya fusionado) en el almacenamiento local, con sus marcas. */
 export function applySnapshot(store: KV, snap: Snapshot): void {
   saveSettings(store, snap.settings.value);
@@ -169,4 +200,5 @@ export function applySnapshot(store: KV, snap: Snapshot): void {
     meta.drawings[sym] = d.updatedAt;
   }
   saveMeta(store, meta);
+  appliedListeners.forEach((listener) => listener());
 }

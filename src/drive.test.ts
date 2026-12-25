@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { touchDrawings, touchSettings, type Snapshot } from './backup';
+import { onSnapshotApplied, touchDrawings, touchSettings, type Snapshot } from './backup';
 import { BACKUP_NAME, createDriveClient, DRIVE_TIMEOUT_MS, DriveError, InvalidBackupError, syncWithDrive } from './drive';
 import { loadDrawings, newDrawing, saveDrawings, type KV } from './drawings';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
@@ -234,10 +234,12 @@ describe('drive: sincronización', () => {
     const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
       init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
     let seen: unknown;
-    const run = syncWithDrive(s, createDriveClient(() => 'tok', failing), 9000, () => {
+    const off = onSnapshotApplied(() => {
       seen = loadDrawings(s, 'BTCUSDT');
     });
+    const run = syncWithDrive(s, createDriveClient(() => 'tok', failing), 9000);
     await expect(run).rejects.toBeInstanceOf(DriveError);
+    off();
     expect(seen).toEqual([theirs]);
   });
 
@@ -307,5 +309,40 @@ describe('drive: copias duplicadas', () => {
       init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
     await expect(syncWithDrive(mem(), createDriveClient(() => 'tok', failing), 1000)).rejects.toBeInstanceOf(DriveError);
     expect([...d.files.keys()]).toEqual(['a', 'b']);
+  });
+});
+
+describe('syncWithDrive: dibujos sin marca', () => {
+  it('un borrado remoto antiguo no elimina un dibujo local sin marca fuera de la watchlist', async () => {
+    const s = mem();
+    saveDrawings(s, 'XYZUSDT', [newDrawing('hline', [{ t: 1, p: 1 }])]);
+    const data: Snapshot = {
+      version: 1,
+      settings: { updatedAt: 0, value: DEFAULT_SETTINGS },
+      drawings: { XYZUSDT: { updatedAt: 100, value: [] } },
+    };
+    const client = {
+      read: async () => ({ id: 'f', data }),
+      write: async () => 'f',
+      remove: async () => undefined,
+    };
+    await syncWithDrive(s, client, 9000);
+    expect(loadDrawings(s, 'XYZUSDT')).toHaveLength(1);
+  });
+});
+
+describe('syncWithDrive: listas sin marca frente a una remota', () => {
+  it('une por id en vez de sustituir la lista remota', async () => {
+    const s = mem();
+    const mine = line();
+    const theirs = line();
+    saveDrawings(s, 'BTCUSDT', [mine]);
+    const d = fakeDrive();
+    d.seed(JSON.stringify(snap({ drawings: { BTCUSDT: { updatedAt: 100, value: [theirs] } } })));
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 9000);
+    const ids = [theirs.id, mine.id];
+    expect(loadDrawings(s, 'BTCUSDT').map((x) => x.id)).toEqual(ids);
+    expect(d.remote().drawings.BTCUSDT.value.map((x) => x.id)).toEqual(ids);
+    expect(d.remote().drawings.BTCUSDT.updatedAt).toBe(9000);
   });
 });

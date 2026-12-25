@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { alertsKey, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
+import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
 import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission } from './widgetSync';
@@ -85,7 +85,7 @@ export function useAlerts(symbol: string, live: Candle[]) {
 
   const add = useCallback(
     (level: number): boolean => {
-      if (price === null || !Number.isFinite(level) || level <= 0) return false;
+      if (price === null || !canCreateAlert(level, price)) return false;
       commit([...alertsRef.current, newAlert(symbol, inferDir(level, price), level, Date.now(), makeAlertId())]);
       askAlertPermission();
       return true;

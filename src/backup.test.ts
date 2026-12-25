@@ -3,6 +3,7 @@ import {
   applySnapshot,
   buildSnapshot,
   mergeSnapshots,
+  onSnapshotApplied,
   parseSnapshot,
   saveDrawingsTracked,
   saveSettingsTracked,
@@ -212,5 +213,18 @@ describe('backup: aplicar', () => {
     const reloaded = loadSettings(s);
     expect(saveSettingsTracked(s, reloaded, 5000)).toBe(false);
     expect(buildSnapshot(s, 9999).settings.updatedAt).toBe(700);
+  });
+});
+
+describe('onSnapshotApplied', () => {
+  it('avisa tras aplicar, con los datos ya escritos, hasta darse de baja', () => {
+    const s = mem();
+    const seen: string[] = [];
+    const off = onSnapshotApplied(() => seen.push(loadSettings(s).symbol));
+    const remote = snap({ settings: { updatedAt: 5, value: { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT' } } });
+    applySnapshot(s, remote);
+    off();
+    applySnapshot(s, remote);
+    expect(seen).toEqual(['ETHUSDT']);
   });
 });

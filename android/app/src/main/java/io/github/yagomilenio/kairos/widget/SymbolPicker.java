@@ -32,12 +32,13 @@ final class SymbolPicker {
     private boolean failed;
     private Runnable pending;
 
-    SymbolPicker(Activity activity, LinearLayout form, List<String> initial, int max) {
+    SymbolPicker(Activity activity, LinearLayout form, List<String> initial, int max, int fieldId) {
         this.activity = activity;
         this.max = max;
         chosen = new ArrayList<>(initial);
         selected = column(form);
         field = new EditText(activity);
+        field.setId(fieldId);
         field.setHint("Buscar: bitcoin, ETH/EUR, Apple…");
         field.setSingleLine();
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

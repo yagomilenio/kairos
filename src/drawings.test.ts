@@ -4,6 +4,7 @@ import {
   fibPrices,
   History,
   indexToTime,
+  isDrawing,
   loadDrawings,
   newDrawing,
   saveDrawings,
@@ -158,5 +159,22 @@ describe('persistencia', () => {
     saveDrawings(s, 'BTCUSDT', [newDrawing('hline', [{ t: 1, p: 1 }])]);
     saveDrawings(s, 'BTCUSDT', []);
     expect(s.data.size).toBe(0);
+  });
+});
+
+describe('isDrawing: estilo y texto', () => {
+  const base = newDrawing('hline', [{ t: 1, p: 2 }]);
+
+  it('acepta un dibujo recién creado, con o sin texto', () => {
+    expect(isDrawing(base)).toBe(true);
+    expect(isDrawing({ ...base, text: 'nota' })).toBe(true);
+  });
+  it('rechaza un grosor que no sea un número positivo', () => {
+    for (const width of [undefined, '2', NaN, 0, -1]) {
+      expect(isDrawing({ ...base, style: { color: '#000', width } })).toBe(false);
+    }
+  });
+  it('rechaza un texto que no sea una cadena', () => {
+    expect(isDrawing({ ...base, text: { a: 1 } })).toBe(false);
   });
 });
