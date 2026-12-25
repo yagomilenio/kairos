@@ -97,7 +97,6 @@ export function distToSegment(p: Pt, a: Pt, b: Pt, ray = false): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-/** Precio de cada nivel de Fibonacci entre dos anclas (0 en la primera, 1 en la segunda). */
 /** Variación de `a` a `b`: diferencia de precio y porcentaje sobre `a`. */
 export function measureLabel(a: Anchor, b: Anchor): string {
   const diff = b.p - a.p;
@@ -106,6 +105,7 @@ export function measureLabel(a: Anchor, b: Anchor): string {
   return `${sign}${fixed(diff, 2)}${pct}`;
 }
 
+/** Precio de cada nivel de Fibonacci entre dos anclas (0 en la primera, 1 en la segunda). */
 export function fibPrices(a: Anchor, b: Anchor): { level: number; price: number }[] {
   return FIB_LEVELS.map((level) => ({ level, price: a.p + (b.p - a.p) * level }));
 }
