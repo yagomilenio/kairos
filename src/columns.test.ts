@@ -3,6 +3,7 @@ import type { CoinMarket } from './coingecko';
 import {
   COLUMN_BY_KEY,
   COLUMNS,
+  columnLabel,
   computeRow,
   DAY_MS,
   DEFAULT_COLUMN_KEYS,
@@ -250,5 +251,14 @@ describe('velas diarias y medianoche UTC', () => {
     const n = COLUMN_BY_KEY.beta90.dailyDays as number;
     const ctx: RowContext = { daily: series(n, today + DAY_MS), btcDaily: series(n, today), now: today + DAY_MS + 10_000 };
     expect(COLUMN_BY_KEY.beta90.compute(ctx)).not.toBeNull();
+  });
+});
+
+describe('columnLabel', () => {
+  it('pone el intervalo solo en la columna de cierre', () => {
+    const by = (key: string) => COLUMNS.find((c) => c.key === key)!;
+    expect(columnLabel(by('price'), '1h')).toBe('Cierre 1h');
+    expect(columnLabel(by('price'), '4h')).toBe('Cierre 4h');
+    expect(columnLabel(by('last'), '1h')).toBe('Último');
   });
 });
