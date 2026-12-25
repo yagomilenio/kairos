@@ -47,7 +47,7 @@ public final class UpdateWorker extends Worker {
         int only = getInputData().getInt(ID, 0);
         // si el sistema ha borrado la alarma, se recupera en el ciclo de 15 min
         if (only == 0) Tick.schedule(c);
-        Api api = new Api(Store.twelveKey(c));
+        Api api = new Api(c);
         for (int id : only != 0 ? new int[] {only} : Widgets.allIds(c)) {
             update(c, api, id, only != 0);
         }
@@ -55,7 +55,7 @@ public final class UpdateWorker extends Worker {
     }
 
     static void updateEveryMinute(Context c) {
-        Api api = new Api(Store.twelveKey(c));
+        Api api = new Api(c);
         for (int id : Widgets.allIds(c)) {
             Config cfg = Store.config(c, id);
             if (cfg != null && Calc.needsAlarm(cfg.refreshMin)) update(c, api, id, false);
@@ -97,7 +97,7 @@ public final class UpdateWorker extends Worker {
                     next.updated = now;
                 } else {
                     Asset previous = old == null ? null : old.find(symbol);
-                    if (previous != null && previous.hasData()) {
+                    if (!a.dated && previous != null && previous.hasData()) {
                         previous.error = a.error;
                         a = previous;
                     }

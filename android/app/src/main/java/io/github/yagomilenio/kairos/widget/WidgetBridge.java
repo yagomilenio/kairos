@@ -76,6 +76,35 @@ public class WidgetBridge extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void torontoQuote(PluginCall call) {
+        String ticker = call.getString("ticker");
+        if (ticker == null) {
+            call.reject("Falta el símbolo");
+            return;
+        }
+        // fuera del hilo de los plugins: la red puede tardar y bloquearía las demás llamadas
+        new Thread(() -> {
+            try {
+                long now = System.currentTimeMillis();
+                Eodhd.Quote q = Toronto.quote(getContext(), ticker, now);
+                call.resolve(new JSObject()
+                        .put("time", q.time)
+                        .put("open", q.open)
+                        .put("high", q.high)
+                        .put("low", q.low)
+                        .put("close", q.close)
+                        .put("previousClose", q.previousClose)
+                        .put("stale", Eodhd.stale(q.time, now)));
+            } catch (ApiException e) {
+                call.reject(e.getMessage());
+            } catch (IOException | JSONException e) {
+                // sin el mensaje original, que puede llevar la URL con la clave
+                call.reject("No se pudo consultar EODHD");
+            }
+        }).start();
+    }
+
     /** Antes de Android 13 las notificaciones no necesitan permiso. */
     @PluginMethod
     public void askNotifications(PluginCall call) {

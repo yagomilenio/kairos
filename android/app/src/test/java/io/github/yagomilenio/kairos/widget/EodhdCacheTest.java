@@ -1,0 +1,48 @@
+package io.github.yagomilenio.kairos.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
+
+import java.io.IOException;
+import java.time.Instant;
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class EodhdCacheTest {
+    private static final String BODY = "{\"timestamp\":1798039800,\"open\":1,\"high\":3,\"low\":1,\"close\":2,\"previousClose\":1}";
+
+    private static long at(String iso) {
+        return Instant.parse(iso).toEpochMilli();
+    }
+
+    private static final Eodhd.Source OFFLINE = () -> {
+        throw new IOException();
+    };
+
+    @Test
+    public void sirveLaGuardadaSiNoTocaOFalla() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.get(state, "FFH", at("2026-12-23T15:00:00Z"), () -> BODY, s -> {});
+        // a los 10 minutos no toca consultar
+        assertEquals(2, Eodhd.get(state, "FFH", at("2026-12-23T15:10:00Z"), OFFLINE, s -> {}).close, 0);
+        // a la hora sí, pero no hay red
+        assertEquals(2, Eodhd.get(state, "FFH", at("2026-12-23T16:00:00Z"), OFFLINE, s -> {}).close, 0);
+        assertEquals(2, state.getInt("used"));
+    }
+
+    @Test
+    public void unDatoViejoNoPasaPorActual() {
+        // cierre del viernes 18: vale el fin de semana, no el lunes tras cerrar
+        long friday = at("2026-12-18T21:00:00Z");
+        assertFalse(Eodhd.stale(friday, at("2026-12-20T15:00:00Z")));
+        assertTrue(Eodhd.stale(friday, at("2026-12-21T22:00:00Z")));
+    }
+
+    @Test
+    public void sinGuardadaElFalloSeVe() {
+        assertThrows(IOException.class,
+                () -> Eodhd.get(new JSONObject(), "FFH", at("2026-12-23T15:00:00Z"), OFFLINE, s -> {}));
+    }
+}

@@ -1,0 +1,141 @@
+package io.github.yagomilenio.kairos.widget;
+
+import java.io.IOException;
+import java.util.Calendar;
+import java.util.TimeZone;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Cotización de Toronto con retraso (EODHD, plan gratis: 20 consultas al día). */
+final class Eodhd {
+    static final int DAILY_CALLS = 20;
+    private static final long MIN_INTERVAL = 30 * 60_000L;
+    /** Con la bolsa cerrada, un fallo se reintenta despacio para no comerse el cupo de la sesión siguiente. */
+    private static final long CLOSED_RETRY = 2 * 60 * 60_000L;
+    /** La sesión acaba a las 16:00 de Toronto; los datos llegan hasta 20 min tarde. */
+    private static final int LAST_MINUTE = 16 * 60 + 20;
+
+    static final class Quote {
+        long time;
+        double open, high, low, close, previousClose;
+    }
+
+    static Quote parse(String body) throws JSONException {
+        JSONObject o = new JSONObject(body);
+        Quote q = new Quote();
+        // sin datos, EODHD manda "NA": getDouble falla y no se guarda un cero
+        q.time = o.getLong("timestamp") * 1000;
+        q.open = o.getDouble("open");
+        q.high = o.getDouble("high");
+        q.low = o.getDouble("low");
+        q.close = o.getDouble("close");
+        q.previousClose = o.getDouble("previousClose");
+        return q;
+    }
+
+    interface Source {
+        String download() throws IOException, ApiException;
+    }
+
+    interface Sink {
+        void save(JSONObject state) throws IOException;
+    }
+
+    /** Cotización nueva si el cupo lo permite; si no, o si falla, la última guardada. */
+    static Quote get(JSONObject state, String ticker, long now, Source source, Sink sink)
+            throws IOException, JSONException, ApiException {
+        boolean ask = reserve(state, ticker, now);
+        sink.save(state); // antes de llamar: el gasto queda apuntado aunque el proceso muera
+        JSONObject entry = state.getJSONObject("symbols").getJSONObject(ticker);
+        String cached = entry.optString("body");
+        if (ask) {
+            try {
+                String body = source.download();
+                Quote q = parse(body);
+                entry.put("body", body);
+                done(state, ticker, now);
+                sink.save(state);
+                return q;
+            } catch (IOException | JSONException | ApiException e) {
+                if (cached.isEmpty()) throw e;
+            }
+        }
+        if (cached.isEmpty()) throw new ApiException("Sin datos de EODHD todavía");
+        return parse(cached);
+    }
+
+    /** Anterior en más de un día al último cierre: ya no puede pasar por actual. */
+    static boolean stale(long time, long now) {
+        return time < lastClose(now) - 24 * 60 * 60_000L;
+    }
+
+    /** Último cierre de sesión (lunes a viernes; no conoce los festivos). */
+    private static long lastClose(long now) {
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
+        c.setTimeInMillis(now);
+        c.set(Calendar.HOUR_OF_DAY, LAST_MINUTE / 60);
+        c.set(Calendar.MINUTE, LAST_MINUTE % 60);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        while (c.getTimeInMillis() > now || c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY
+                || c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+            c.add(Calendar.DATE, -1);
+        }
+        return c.getTimeInMillis();
+    }
+
+    private static boolean open(long now) {
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
+        c.setTimeInMillis(now);
+        int day = c.get(Calendar.DAY_OF_WEEK);
+        int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+        return day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 9 * 60 + 30 && minute < LAST_MINUTE;
+    }
+
+    /**
+     * Decide si toca consultar y, si toca, apunta el gasto en «state» antes de la llamada: una fallida también cuenta.
+     * El contador se reinicia a medianoche UTC.
+     */
+    static boolean reserve(JSONObject state, String ticker, long now) throws JSONException {
+        long day = now / 86_400_000L;
+        if (state.optLong("day") != day) state.put("day", day).put("used", 0);
+        JSONObject symbols = state.optJSONObject("symbols");
+        if (symbols == null) state.put("symbols", symbols = new JSONObject());
+        JSONObject entry = symbols.optJSONObject(ticker);
+        if (entry == null) symbols.put(ticker, entry = new JSONObject());
+        entry.put("seen", day);
+
+        int used = state.optInt("used");
+        if (used >= DAILY_CALLS) return false;
+        int today = 0;
+        for (java.util.Iterator<String> i = symbols.keys(); i.hasNext(); ) {
+            if (symbols.getJSONObject(i.next()).optLong("seen") == day) today++;
+        }
+        long at = entry.optLong("at");
+        if (open(now)) {
+            if (at != 0 && now - at < interval(today, used, now)) return false;
+        } else {
+            long close = lastClose(now);
+            if (entry.optLong("ok") >= close) return false;
+            if (at >= close && now - at < CLOSED_RETRY) return false;
+        }
+        entry.put("at", now);
+        state.put("used", used + 1);
+        return true;
+    }
+
+    /** La consulta reservada ha traído datos. */
+    static void done(JSONObject state, String ticker, long now) throws JSONException {
+        state.getJSONObject("symbols").getJSONObject(ticker).put("ok", now);
+    }
+
+    /** Espera mínima entre consultas de un símbolo para que el cupo llegue al cierre. */
+    static long interval(int symbols, int usedToday, long now) {
+        int perSymbol = (DAILY_CALLS - usedToday) / Math.max(1, symbols);
+        if (perSymbol <= 0) return Long.MAX_VALUE;
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
+        c.setTimeInMillis(now);
+        int left = LAST_MINUTE - (c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE));
+        return Math.max(MIN_INTERVAL, left * 60_000L / perSymbol);
+    }
+}

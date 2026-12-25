@@ -13,6 +13,8 @@ final class Asset {
     final List<Bar> bars = new ArrayList<>();
     /** Motivo por el que la última consulta falló; vacío si fue bien. */
     String error = "";
+    /** El precio es antiguo y el error da su fecha: no se cambia por el de antes. No se guarda. */
+    boolean dated;
 
     Asset(String symbol) {
         this.symbol = symbol;

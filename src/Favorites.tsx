@@ -6,6 +6,7 @@ import { errMsg } from './errMsg';
 import { Logo } from './Logo';
 import { stockKey } from './market';
 import { usesAlpha } from './alphavantage';
+import { usesEodhd } from './eodhd';
 import { fetchStockQuote, type Quote } from './quotes';
 import { isStockSymbol, STOCK_PREFIX } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
@@ -52,7 +53,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
     };
     // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
     const loadStocks = async () => {
-      for (const s of all.filter((x) => isStockSymbol(x) && (key || usesAlpha(x)))) {
+      for (const s of all.filter((x) => isStockSymbol(x) && (key || usesAlpha(x) || usesEodhd(x)))) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
@@ -95,7 +96,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
-                <span className="num">{q ? formatValue('price', q.price) : stock && !key && !usesAlpha(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${q.stale ? ' (antiguo)' : ''}` : stock && !key && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>
