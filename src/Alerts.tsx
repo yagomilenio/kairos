@@ -70,7 +70,8 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         <p>
           La app de Android avisa también estando cerrada, si le das permiso de notificaciones. Comprueba los precios
           como mucho cada 15 minutos y Android puede retrasarlo, así que no es un aviso en tiempo real. Las acciones de
-          Toronto con clave de Alpha Vantage solo avisan con la app abierta.
+          Toronto avisan con la app cerrada si guardas una clave de EODHD (datos con retraso); solo con la de Alpha
+          Vantage, únicamente con la app abierta.
         </p>
         {!Capacitor.isNativePlatform() && (
           <p>

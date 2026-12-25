@@ -15,7 +15,7 @@ const FEATURES = [
   ['Alertas', 'El precio alcanza o cruza tu nivel y te avisa, con la pestaña abierta.'],
   ['Screener', 'Toda tu watchlist en una tabla, con las columnas que elijas.'],
   ['Exportar', 'Llévate el gráfico en PNG o los datos en CSV.'],
-  ['Acciones', 'Las de EE. UU., con tu clave gratuita de Twelve Data.'],
+  ['Acciones', 'EE. UU. con tu clave gratuita de Twelve Data; Toronto, con la de Alpha Vantage.'],
 ] as const;
 
 export function Home() {

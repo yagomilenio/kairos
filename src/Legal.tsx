@@ -23,6 +23,7 @@ export function Legal() {
       <ul>
         <li>Binance y CoinGecko: los datos de cripto que se consultan.</li>
         <li>Twelve Data y Alpha Vantage: los símbolos consultados y tu clave, solo si la guardas.</li>
+        <li>EODHD (solo la app de Android): los símbolos de Toronto consultados y tu clave, solo si la guardas.</li>
         <li>TradingView: el screener de España, incrustado desde su web, con sus propias cookies y condiciones.</li>
         <li>GitHub: la app de Android consulta si hay una versión nueva y descarga de ahí la actualización.</li>
         <li>
