@@ -185,3 +185,30 @@ test('arrastrar un dibujo no mueve el gráfico, arrastrar en vacío sí', async 
   await page.mouse.up();
   await expect.poll(candles).not.toBe(base);
 });
+
+test('un segundo dedo no mueve ni suelta el dibujo que se arrastra', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const before = await storedDrawings(page);
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  const mx = box.x + box.width * 0.475;
+  const my = box.y + box.height * 0.35;
+
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  await page.mouse.move(mx + 40, my + 30, { steps: 8 });
+  await page.evaluate(
+    ([x, y]) => {
+      for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+        window.dispatchEvent(new PointerEvent(type, { pointerId: 99, clientX: x, clientY: y }));
+      }
+    },
+    [mx - 80, my - 60],
+  );
+  // el arrastre sigue abierto: todavía no se ha guardado nada
+  expect(await storedDrawings(page)).toEqual(before);
+  await page.mouse.up();
+  await expect.poll(async () => (await storedDrawings(page))[0].points[0].t).toBeGreaterThan(before[0].points[0].t);
+});

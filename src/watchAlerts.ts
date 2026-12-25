@@ -53,11 +53,15 @@ export function useWatchAlerts(watchlist: string[], active: string) {
       try {
         const crypto = watched.filter((s) => !isStockSymbol(s));
         if (crypto.length) {
-          const prices: Record<string, number> = {};
-          for (const t of Object.values(await fetchTickers(crypto, ac.signal))) {
-            if (t.lastPrice !== null) prices[t.symbol] = t.lastPrice;
+          try {
+            const prices: Record<string, number> = {};
+            for (const t of Object.values(await fetchTickers(crypto, ac.signal))) {
+              if (t.lastPrice !== null) prices[t.symbol] = t.lastPrice;
+            }
+            show(prices);
+          } catch {
+            // Un fallo de cripto no deja sin revisar las acciones.
           }
-          show(prices);
         }
         const key = stockKey();
         const stocks = key ? watched.filter(isStockSymbol) : [];

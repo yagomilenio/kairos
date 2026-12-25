@@ -32,8 +32,10 @@ async function sync(): Promise<void> {
 
 export function initWidgetSync(): void {
   if (Capacitor.getPlatform() !== 'android') return;
-  void sync();
-  window.addEventListener(ALERTS_SAVED, () => void sync());
+  // si el puente falla, se reintenta en el siguiente evento
+  const run = () => void sync().catch(() => {});
+  run();
+  window.addEventListener(ALERTS_SAVED, run);
   // al salir, para los widgets; al volver, para recoger las alertas disparadas
-  document.addEventListener('visibilitychange', () => void sync());
+  document.addEventListener('visibilitychange', run);
 }

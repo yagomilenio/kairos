@@ -192,7 +192,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
       // Con el screener abierto la gráfica no se ve: los atajos no deben tocar sus dibujos.
       if (showScreener || home) {
         if (e.key === 'Escape') setShowScreener(false);
@@ -530,12 +530,13 @@ export function App() {
           </button>
         ) : (
           <>
-            <button onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
+            <button aria-label="Vela anterior" onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
             <button onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Play'}</button>
-            <button onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
-            <button onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
+            <button aria-label="Vela siguiente" onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
+            <button aria-label={`Velocidad ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
             <input
               type="range"
+              aria-label="Posición de la reproducción"
               min={0}
               max={Math.max(replay.full.length - 2, 0)}
               value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}

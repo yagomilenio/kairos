@@ -3,6 +3,7 @@ import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, typ
 import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
+import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
 import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelvedata';
@@ -66,26 +67,33 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
 }
 
-/** Las acciones no tienen stream: se piden las últimas 500 velas (cubre los huecos) cada minuto, solo con la pestaña visible. */
+/** Las acciones no tienen stream: se piden las últimas 500 velas (cubre los huecos) cada minuto, solo con la pestaña visible y la bolsa abierta. */
 export function openCandleStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   if (!isStockSymbol(symbol)) return interval === '1y' ? openYearStream(symbol, opts) : openKlineStream(symbol, interval, opts);
   const ac = new AbortController();
   // Con el límite por minuto la consulta queda en espera: no se apila otra encima.
   let busy = false;
+  // Última consulta con datos. Sin ella (al abrir o tras un fallo) se pide aunque la bolsa esté cerrada.
+  let lastOk: number | null = null;
   const poll = () => {
     if (busy) return;
     const key = usesAlpha(symbol) || stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
+    const now = Date.now();
+    // Tras una consulta en sesión se hace una más para recoger el cierre.
+    if (lastOk !== null && !stockMarketOpen(now) && !stockMarketOpen(lastOk)) return;
     busy = true;
     fetchCandles(symbol, interval, 500, ac.signal)
       .then((rows) => {
         if (ac.signal.aborted) return;
+        lastOk = rows.length > 0 ? now : null;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
         // Sin velas no se anuncia «polling»: borraría el aviso y volvería la rueda.
         opts.onStatus?.(rows.length > 0 ? 'polling' : 'reconnecting');
       })
       .catch((e: unknown) => {
+        lastOk = null;
         // Con el límite diario agotado no hay reintentos: no se anuncia «reconectando».
         if (!ac.signal.aborted) opts.onStatus?.(e instanceof RateLimitError ? 'closed' : 'reconnecting');
       })

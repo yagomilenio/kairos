@@ -75,6 +75,8 @@ interface DragState {
   start: Anchor;
   startPt: Pt;
   moved: boolean;
+  /** Dedo o puntero que arrastra; los demás se ignoran. */
+  pointerId: number;
 }
 
 /** El deslizamiento vertical con el dedo se deja a la página; el resto de gestos, al gráfico. */
@@ -483,7 +485,7 @@ export function Chart(props: Props) {
 
     function onMove(e: PointerEvent) {
       const drag = dragRef.current;
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.pointerId) return;
       const pt = local(e);
       if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < DRAG_THRESHOLD_PX) return;
       const a = fromPx(pt);
@@ -497,12 +499,12 @@ export function Chart(props: Props) {
       redrawRef.current();
     }
 
-    function onUp() {
-      finish(true);
+    function onUp(e: PointerEvent) {
+      if (e.pointerId === dragRef.current?.pointerId) finish(true);
     }
 
-    function onCancel() {
-      finish(false);
+    function onCancel(e: PointerEvent) {
+      if (e.pointerId === dragRef.current?.pointerId) finish(false);
     }
 
     const onDown = (e: PointerEvent) => {
@@ -526,7 +528,7 @@ export function Chart(props: Props) {
       const start = fromPx(pt);
       if (!start) return;
 
-      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false };
+      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false, pointerId: e.pointerId };
       setNavigation(false);
       if (p.selectedId !== target.id) p.onSelect(target.id);
       e.preventDefault();

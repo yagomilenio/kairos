@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Intervalos cortos o personalizados. WorkManager no baja de 15 minutos, así que se usa una alarma
@@ -14,6 +15,9 @@ import android.os.SystemClock;
  * No despierta el móvil: con la pantalla apagada se entrega al volver a encenderlo.
  */
 public final class Tick extends BroadcastReceiver {
+    /** Con red lenta, un tick puede llegar antes de que acabe el anterior. */
+    private static final AtomicBoolean RUNNING = new AtomicBoolean();
+
     static void schedule(Context c) {
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         PendingIntent tick = PendingIntent.getBroadcast(c, 0, new Intent(c, Tick.class),
@@ -39,11 +43,13 @@ public final class Tick extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         Context c = context.getApplicationContext();
         schedule(c);
+        if (!RUNNING.compareAndSet(false, true)) return;
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
                 UpdateWorker.updateEveryMinute(c);
             } finally {
+                RUNNING.set(false);
                 pending.finish();
             }
         }).start();
