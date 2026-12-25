@@ -1,5 +1,5 @@
 import { isDrawing, loadDrawings, saveDrawings, type Drawing, type KV } from './drawings';
-import { DEFAULT_SETTINGS, isValidSymbol, loadSettings, normalizeSymbol, sanitize, saveSettings, type Settings } from './settings';
+import { adoptShared, DEFAULT_SETTINGS, isValidSymbol, loadSettings, normalizeSymbol, sanitize, saveSettings, type Settings } from './settings';
 
 /**
  * Copia de seguridad sincronizable. La lógica es pura (sin red): trabaja sobre un KV
@@ -70,16 +70,19 @@ export function touchDrawings(store: KV, symbol: string, now: number): void {
   saveMeta(store, m);
 }
 
+/** Lo que cuenta como edición: navegar (símbolo e intervalos) no debe ganar a cambios de otro dispositivo. */
+const edited = (s: Settings) => JSON.stringify({ ...sanitize(s), symbol: null, interval: null, extraIntervals: null });
+
 /**
- * Guarda los ajustes y avanza la marca solo si cambian respecto a lo almacenado. Así el
+ * Guarda los ajustes y avanza la marca solo si cambia algo más que la navegación. Así el
  * efecto de guardado de la app, que corre también al montar, no marca una recarga como edición.
- * Devuelve true si hubo cambio.
+ * Devuelve true si avanzó la marca.
  */
 export function saveSettingsTracked(store: KV, s: Settings, now: number): boolean {
-  if (JSON.stringify(loadSettings(store)) === JSON.stringify(sanitize(s))) return false;
+  const changed = edited(loadSettings(store)) !== edited(s);
   saveSettings(store, s);
-  touchSettings(store, now);
-  return true;
+  if (changed) touchSettings(store, now);
+  return changed;
 }
 
 /** Igual que saveSettingsTracked para los dibujos de un símbolo; vaciar la lista también cuenta como cambio. */
@@ -90,7 +93,7 @@ export function saveDrawingsTracked(store: KV, symbol: string, drawings: Drawing
   return true;
 }
 
-const isDefaultSettings = (s: Settings) => JSON.stringify(s) === JSON.stringify(sanitize(DEFAULT_SETTINGS));
+const isDefaultSettings = (s: Settings) => edited(s) === edited(DEFAULT_SETTINGS);
 
 /**
  * Foto del estado local. Lo que existía antes de la sincronización y no tiene marca
@@ -193,7 +196,10 @@ export function onSnapshotApplied(listener: () => void): () => void {
 
 /** Vuelca un snapshot (normalmente ya fusionado) en el almacenamiento local, con sus marcas. */
 export function applySnapshot(store: KV, snap: Snapshot): void {
-  saveSettings(store, snap.settings.value);
+  // símbolo e intervalos abiertos son de este dispositivo, salvo que esté sin estrenar
+  const current = loadSettings(store);
+  const untouched = JSON.stringify(current) === JSON.stringify(sanitize(DEFAULT_SETTINGS));
+  saveSettings(store, untouched ? snap.settings.value : adoptShared(current, snap.settings.value));
   const meta: Meta = { settings: snap.settings.updatedAt, drawings: {} };
   for (const [sym, d] of Object.entries(snap.drawings)) {
     saveDrawings(store, sym, d.value);
