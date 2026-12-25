@@ -151,6 +151,16 @@ public final class ConfigActivity extends Activity {
             }
             next.theme = themes[theme.getSelectedItemPosition()];
             next.refreshMin = every;
+            int stocks = 0;
+            for (String s : list) {
+                if (Config.isStock(s)) stocks++;
+            }
+            int calls = Calc.quickStockCalls(stocks, every);
+            // 800 al día es el cupo gratuito; no impide guardar, porque la clave puede ser de pago
+            if (calls > 800) {
+                Toast.makeText(this, "Unas " + calls + " consultas por sesión: el plan gratuito de Twelve Data da 800 al día",
+                        Toast.LENGTH_LONG).show();
+            }
             Store.delete(this, id);
             Store.saveConfig(this, id, next);
             Widgets.render(this, id);

@@ -80,4 +80,13 @@ public class CalcTest {
         assertEquals("12,35", Calc.price(12.3456));
         assertEquals("0,000000004123", Calc.price(0.000000004123));
     }
+
+    @Test
+    public void cuentaLasConsultasDeUnRefrescoRapido() {
+        assertEquals(1170, Calc.quickStockCalls(3, 1));
+        assertEquals(780, Calc.quickStockCalls(4, 2));
+        assertEquals(0, Calc.quickStockCalls(4, 15));
+        assertEquals(0, Calc.quickStockCalls(4, 0));
+        assertEquals(0, Calc.quickStockCalls(0, 1));
+    }
 }
