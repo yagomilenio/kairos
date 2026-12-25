@@ -53,7 +53,8 @@ final class Store {
         return new AtomicFile(new File(c.getFilesDir(), "widget_" + id + ".json"));
     }
 
-    static Snapshot snapshot(Context c, int id) {
+    // AtomicFile no coordina hilos: leer durante una escritura puede descartar lo que se está guardando
+    static synchronized Snapshot snapshot(Context c, int id) {
         try {
             JSONObject o = new JSONObject(new String(file(c, id).readFully(), StandardCharsets.UTF_8));
             Snapshot s = new Snapshot();
@@ -84,7 +85,7 @@ final class Store {
         }
     }
 
-    static void delete(Context c, int id) {
+    static synchronized void delete(Context c, int id) {
         prefs(c).edit().remove("w" + id).apply();
         file(c, id).delete();
     }
