@@ -49,6 +49,8 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     key,
     async () => {
       const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
+      // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo.
+      if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Body | null;
       return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseQuote(body) };
     },
