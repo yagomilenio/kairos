@@ -16,15 +16,10 @@ export interface PriceAlert {
 
 export const alertsKey = (symbol: string): string => `kairos:alerts:${symbol.toUpperCase()}`;
 
-/**
- * ¿El paso de `prev` a `cur` atraviesa el nivel en la dirección dada?
- * - above: venía estrictamente por debajo y ahora está en el nivel o por encima.
- * - below: venía estrictamente por encima y ahora está en el nivel o por debajo.
- * Si `prev` ya estaba exactamente en el nivel, no cuenta como cruce.
- */
-export function crossed(dir: AlertDir, level: number, prev: number, cur: number): boolean {
-  if (![level, prev, cur].every(Number.isFinite)) return false;
-  return dir === 'above' ? prev < level && cur >= level : prev > level && cur <= level;
+/** ¿Ha alcanzado o superado el precio el nivel? Misma regla que AlertRule en Android. */
+export function reached(dir: AlertDir, level: number, price: number): boolean {
+  if (!(level > 0) || !(price > 0) || !Number.isFinite(price)) return false;
+  return dir === 'above' ? price >= level : price <= level;
 }
 
 export interface EvalResult {
@@ -33,23 +28,19 @@ export interface EvalResult {
 }
 
 /**
- * Evalúa las alertas de un símbolo con el precio anterior y el actual.
- * - `prev === null` (primera lectura): no dispara nada.
+ * Evalúa las alertas de un símbolo con el precio actual.
  * - Las alertas ya disparadas o de otro símbolo no se tocan.
- * - Un salto grande dispara todas las alertas cuyo nivel quedó atravesado.
  * No muta la entrada.
  */
 export function evaluateAlerts(
   alerts: PriceAlert[],
   symbol: string,
-  prev: number | null,
-  cur: number,
+  price: number,
   now: number,
 ): EvalResult {
-  if (prev === null) return { alerts, fired: [] };
   const fired: PriceAlert[] = [];
   const next = alerts.map((a) => {
-    if (a.firedAt !== null || a.symbol !== symbol || !crossed(a.dir, a.price, prev, cur)) return a;
+    if (a.firedAt !== null || a.symbol !== symbol || !reached(a.dir, a.price, price)) return a;
     const done = { ...a, firedAt: now };
     fired.push(done);
     return done;
@@ -57,7 +48,7 @@ export function evaluateAlerts(
   return fired.length ? { alerts: next, fired } : { alerts, fired };
 }
 
-/** Un nivel igual al precio actual no se admite: partir de él no cuenta como cruce. */
+/** Un nivel igual al precio actual no se admite: ya estaría alcanzado. */
 export function canCreateAlert(level: number, price: number | null): boolean {
   return price !== null && Number.isFinite(level) && level > 0 && level !== price;
 }

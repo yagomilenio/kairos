@@ -12,7 +12,7 @@ export const CHARTS_HASH = '#/graficas';
 
 const FEATURES = [
   ['Dibujo', 'Tendencias, niveles, Fibonacci y texto, con deshacer y rehacer.'],
-  ['Alertas', 'El precio cruza tu nivel y te avisa, con la pestaña abierta.'],
+  ['Alertas', 'El precio alcanza o cruza tu nivel y te avisa, con la pestaña abierta.'],
   ['Screener', 'Toda tu watchlist en una tabla, con las columnas que elijas.'],
   ['Exportar', 'Llévate el gráfico en PNG o los datos en CSV.'],
   ['Acciones', 'Las de EE. UU., con tu clave gratuita de Twelve Data.'],

@@ -16,12 +16,11 @@ const QUOTE_MAX_AGE_MS = 60_000;
 
 export const hasActiveAlerts = (store: KV, symbol: string): boolean => loadAlerts(store, symbol).some((a) => a.firedAt === null);
 
-/** Evalúa las alertas guardadas con precios nuevos. `prev` conserva la última lectura de cada símbolo. */
-export function checkWatched(store: KV, prices: Record<string, number>, prev: Map<string, number>, now: number): AlertNotice[] {
+/** Evalúa las alertas guardadas con precios nuevos. */
+export function checkWatched(store: KV, prices: Record<string, number>, now: number): AlertNotice[] {
   const out: AlertNotice[] = [];
   for (const [symbol, price] of Object.entries(prices)) {
-    const r = evaluateAlerts(loadAlerts(store, symbol), symbol, prev.get(symbol) ?? null, price, now);
-    prev.set(symbol, price);
+    const r = evaluateAlerts(loadAlerts(store, symbol), symbol, price, now);
     if (!r.fired.length) continue;
     saveAlerts(store, symbol, r.alerts);
     out.push(...r.fired.map((a) => ({ id: a.id, text: alertText(a) })));
@@ -37,22 +36,18 @@ export const pollableStocks = (symbols: string[], key: string): string[] =>
 export function useWatchAlerts(watchlist: string[], active: string) {
   const [notices, setNotices] = useState<AlertNotice[]>([]);
   const list = watchlist.filter((s) => s !== active).join(',');
-  const last = useRef(new Map<string, number>());
   const stocksAt = useRef(0);
 
   useEffect(() => {
     const ac = new AbortController();
-    const prev = last.current;
     let busy = false;
     const poll = async () => {
       if (busy) return;
       busy = true;
       const watched = (list ? list.split(',') : []).filter((s) => hasActiveAlerts(localStorage, s));
-      // Se olvida lo que ya no se vigila: una lectura vieja daría cruces falsos.
-      for (const s of prev.keys()) if (!watched.includes(s)) prev.delete(s);
       const show = (prices: Record<string, number>) => {
         if (ac.signal.aborted) return;
-        const fired = checkWatched(localStorage, prices, prev, Date.now());
+        const fired = checkWatched(localStorage, prices, Date.now());
         if (!fired.length) return;
         setNotices((n) => [...n, ...fired]);
         window.dispatchEvent(new Event(ALERTS_SAVED));
