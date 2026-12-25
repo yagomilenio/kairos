@@ -64,4 +64,20 @@ public class AlphaTest {
         assertThrows(ApiException.class, () -> get(NOW + 60_000, BODY));
         assertEquals(1, calls);
     }
+
+    @Test
+    public void unaRafagaSoloEsperaCincoMinutos() throws Exception {
+        String burst = "{\"Information\":\"Please consider spreading out your requests, 25 requests per day\"}";
+        assertTrue(assertThrows(ApiException.class, () -> get(NOW, burst)).temporary);
+        assertTrue(assertThrows(ApiException.class, () -> get(NOW + 60_000, BODY)).temporary);
+        assertEquals(22, get(NOW + 6 * 60_000, BODY).price, 0);
+        assertEquals(2, calls);
+    }
+
+    @Test
+    public void unCorteDeRedSoloEsperaCincoMinutos() throws Exception {
+        assertThrows(java.io.IOException.class, () -> get(NOW, null));
+        assertEquals(22, get(NOW + 6 * 60_000, BODY).price, 0);
+        assertEquals(2, calls);
+    }
 }

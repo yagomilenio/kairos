@@ -24,6 +24,8 @@ final class Alpha {
     private static final long TTL = 6 * 60 * 60_000L;
     /** Cada intento gasta cupo, también el fallido. */
     private static final long ERROR_TTL = 60 * 60_000L;
+    /** Un corte de red o una ráfaga se pasan pronto. */
+    private static final long SHORT_TTL = 5 * 60_000L;
 
     static final class Close {
         long time;
@@ -70,7 +72,7 @@ final class Alpha {
         String cached = entry.optString("body");
         boolean fresh = !cached.isEmpty() && now - entry.optLong("at") < TTL;
         if (!fresh && now >= entry.optLong("retry")) {
-            entry.put("retry", now + ERROR_TTL);
+            entry.put("retry", now + ERROR_TTL).put("temporary", false);
             sink.save(state); // antes de llamar, por si el proceso muere
             try {
                 String body = source.download();
@@ -80,10 +82,17 @@ final class Alpha {
                 c.stale = oldSession(c, now);
                 return c;
             } catch (IOException | JSONException | ApiException e) {
+                if (e instanceof IOException || e instanceof ApiException && ((ApiException) e).temporary) {
+                    entry.put("retry", now + SHORT_TTL).put("temporary", true);
+                    sink.save(state);
+                }
                 if (cached.isEmpty()) throw e;
             }
         }
-        if (cached.isEmpty()) throw new ApiException("Sin datos de Alpha Vantage");
+        if (cached.isEmpty()) {
+            String message = "Sin datos de Alpha Vantage";
+            throw entry.optBoolean("temporary") ? new ApiException(message, 429) : new ApiException(message);
+        }
         Close c = parse(cached);
         c.stale = !fresh || oldSession(c, now);
         return c;
@@ -95,7 +104,13 @@ final class Alpha {
     }
 
     private static Close parse(String body) throws JSONException, ApiException {
-        JSONObject days = new JSONObject(body).optJSONObject("Time Series (Daily)");
+        JSONObject json = new JSONObject(body);
+        JSONObject days = json.optJSONObject("Time Series (Daily)");
+        // el aviso de ráfaga también menciona el cupo diario
+        String notice = json.optString("Information", json.optString("Note")).toLowerCase(Locale.ROOT);
+        if (days == null && notice.matches("(?s).*(spreading out|per second|per minute).*")) {
+            throw new ApiException("Demasiadas consultas", 429);
+        }
         // los avisos de cupo y los errores llegan sin serie
         if (days == null) throw new ApiException("Alpha Vantage no ha dado datos");
         List<String> dates = new ArrayList<>();
