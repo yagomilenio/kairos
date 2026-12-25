@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAlerts, newAlert, saveAlerts } from './alerts';
 import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
-import { checkWatched, hasActiveAlerts, pollableStocks } from './watchAlerts';
+import { checkWatched, hasActiveAlerts, pollableStocks, stockAlertPrice } from './watchAlerts';
 
 const memStore = (): KV => {
   const data = new Map<string, string>();
@@ -31,5 +31,24 @@ describe('alertas de la watchlist', () => {
     expect(loadAlerts(store, 'ETHUSDT')[0].firedAt).toBe(2);
     expect(hasActiveAlerts(store, 'BTCUSDT')).toBe(false);
     expect(checkWatched(store, { BTCUSDT: 90 }, 3)).toEqual([]);
+  });
+});
+
+describe('cierres caducados de Alpha Vantage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const row = (close: number) => ({ time: close, open: close, high: close, low: close, close, volume: 1 });
+
+  it.each([
+    ['CA:NUEVA', 0, 11],
+    ['CA:ANTIGUA', 6 * 3_600_000, null],
+  ])('%s: solo se evalúa una descarga reciente', async (symbol, age, expected) => {
+    const store = memStore();
+    vi.stubGlobal('localStorage', store);
+    store.setItem(ALPHA_KEY_STORAGE, 'av');
+    const id = `kairos:alphavantage:cache:${symbol.slice(3)}:1d`;
+    store.setItem(id, JSON.stringify({ at: Date.now() - age, rows: [row(10), row(11)] }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect(await stockAlertPrice(symbol, '', new AbortController().signal)).toBe(expected);
   });
 });

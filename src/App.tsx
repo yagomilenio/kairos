@@ -112,7 +112,7 @@ export function App() {
     onReset: () => setReplay(exitReplay()),
     onCandle: (c) => setReplay((r) => pushLive(r, c)),
   });
-  const alertsApi = useAlerts(settings.symbol, live);
+  const alertsApi = useAlerts(settings.symbol, settings.interval, live);
   const watched = useWatchAlerts(settings.watchlist, settings.symbol);
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];

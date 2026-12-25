@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { alphaStale } from './alphavantage';
+import type { Interval } from './binance';
 import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
@@ -15,10 +17,13 @@ export const alertText = (a: PriceAlert): string =>
 
 /**
  * Estado y efectos de las alertas del símbolo activo.
- * Evalúa con el último cierre de `live` (el precio en vivo, no el del replay).
+ * Evalúa con el último cierre de `live` (el precio en vivo, no el del replay), salvo que esté caducado.
  */
-export function useAlerts(symbol: string, live: Candle[]) {
+export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const price = live.length ? live[live.length - 1].close : null;
+
+  // Fuera del efecto: una descarga nueva con el mismo precio también tiene que evaluarse.
+  const stale = alphaStale(symbol, interval);
 
   const [st, setSt] = useState(() => ({ symbol, alerts: loadAlerts(localStorage, symbol) }));
   if (st.symbol !== symbol) setSt({ symbol, alerts: loadAlerts(localStorage, symbol) });
@@ -68,13 +73,13 @@ export function useAlerts(symbol: string, live: Candle[]) {
       t.armed = true;
       return;
     }
-    if (!t.armed) return;
+    if (!t.armed || stale) return;
     const r = evaluateAlerts(alertsRef.current, symbol, price, Date.now());
     if (!r.fired.length) return;
     commit(r.alerts);
     const shown: AlertNotice[] = r.fired.map((a) => ({ id: a.id, text: alertText(a) }));
     setNotices((n) => [...n, ...shown]);
-  }, [symbol, price, commit]);
+  }, [symbol, price, stale, commit]);
 
   const add = useCallback(
     (level: number): boolean => {
