@@ -284,7 +284,9 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                   tabIndex={0}
                   onClick={() => onSelect(symbol)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSelect(symbol);
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault(); // Espacio desplazaría la lista
+                    onSelect(symbol);
                   }}
                 >
                   <td>{symbol}</td>

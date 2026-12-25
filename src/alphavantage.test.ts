@@ -77,6 +77,7 @@ describe('espera tras un fallo de Alpha Vantage', () => {
     ['CA:LENTO', () => Promise.reject(new DOMException('lento', 'TimeoutError')), 5],
     ['CA:RAFAGA', async () => new Response(JSON.stringify({ Information: '1 request per second' })), 5],
     ['CA:CUPO', async () => new Response(JSON.stringify({ Information: '25 requests per day' })), 60],
+    ['CA:CAIDO', async () => new Response('', { status: 503 }), 5],
   ])('%s se reintenta pasado su plazo', async (symbol, answer, minutes) => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(answer);

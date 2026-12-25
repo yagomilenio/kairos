@@ -1,3 +1,4 @@
+import { TransientError } from './alphavantage';
 import { backfillLimit, minIntervalMs, type Interval } from './binance';
 import { fetchCandles, fetchOlderCandles, openCandleStream } from './market';
 import { RateLimitError } from './rateLimit';
@@ -17,6 +18,10 @@ const feedError = (e: unknown): string => {
   return errMsg(e);
 };
 
+/** Red, espera agotada o error del servidor: merece otro intento. Una clave o un símbolo mal, no. */
+const isTransient = (e: unknown): boolean =>
+  e instanceof TypeError || e instanceof TransientError || (e instanceof Error && (e.name === 'TimeoutError' || /^(Binance|Twelve Data|Alpha Vantage) 5\d\d/.test(e.message)));
+
 export interface FeedHandlers {
   /** Histórico (carga inicial o tramo antiguo): no pisa lo que ya haya llegado en directo. */
   onHistory: (rows: Candle[]) => void;
@@ -35,17 +40,25 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     for (const c of rows) if (last === undefined || c.time > last) last = c.time;
   };
 
-  fetchCandles(symbol, interval, 1000, ac.signal)
-    .then((rows) => {
-      if (ac.signal.aborted) return;
-      track(rows);
-      handlers.onHistory(rows);
-      if (rows.length === 0) handlers.onError(NO_DATA);
-    })
-    .catch((e: unknown) => {
-      // El límite de consultas tiene su propio aviso (LimitNotice).
-      if (!ac.signal.aborted && !(e instanceof RateLimitError)) handlers.onError(feedError(e));
-    });
+  let firstFailures = 0;
+  let firstRetry: ReturnType<typeof setTimeout> | undefined;
+  const loadHistory = () => {
+    fetchCandles(symbol, interval, 1000, ac.signal)
+      .then((rows) => {
+        if (ac.signal.aborted) return;
+        track(rows);
+        handlers.onHistory(rows);
+        if (rows.length === 0) handlers.onError(NO_DATA);
+        else if (firstFailures > 0) handlers.onError(null);
+      })
+      .catch((e: unknown) => {
+        // El límite de consultas tiene su propio aviso (LimitNotice).
+        if (ac.signal.aborted || e instanceof RateLimitError) return;
+        handlers.onError(feedError(e));
+        if (isTransient(e)) firstRetry = setTimeout(loadHistory, Math.min(GAP_RETRY_MS * 2 ** firstFailures++, GAP_RETRY_MAX_MS));
+      });
+  };
+  loadHistory();
 
   const update = (rows: Candle[]) => {
     if (ac.signal.aborted) return;
@@ -117,6 +130,7 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
     close() {
       ac.abort();
       clearTimeout(retry);
+      clearTimeout(firstRetry);
       stream.close();
     },
   };

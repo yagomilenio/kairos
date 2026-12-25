@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAlerts, newAlert, saveAlerts } from './alerts';
+import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
-import { checkWatched, hasActiveAlerts } from './watchAlerts';
+import { checkWatched, hasActiveAlerts, pollableStocks } from './watchAlerts';
 
 const memStore = (): KV => {
   const data = new Map<string, string>();
@@ -9,6 +10,18 @@ const memStore = (): KV => {
 };
 
 describe('alertas de la watchlist', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('consulta Toronto con la clave de Alpha Vantage aunque falte la de Twelve Data', () => {
+    const store = memStore();
+    vi.stubGlobal('localStorage', store);
+    const symbols = ['BTCUSDT', 'US:AAPL', 'CA:FFH'];
+    expect(pollableStocks(symbols, '')).toEqual([]);
+    expect(pollableStocks(symbols, 'td')).toEqual(['US:AAPL', 'CA:FFH']);
+    store.setItem(ALPHA_KEY_STORAGE, 'av');
+    expect(pollableStocks(symbols, '')).toEqual(['CA:FFH']);
+  });
+
   it('dispara una vez las de cualquier símbolo vigilado', () => {
     const store = memStore();
     saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);

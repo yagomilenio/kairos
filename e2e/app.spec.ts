@@ -212,3 +212,42 @@ test('un segundo dedo no mueve ni suelta el dibujo que se arrastra', async ({ pa
   await page.mouse.up();
   await expect.poll(async () => (await storedDrawings(page))[0].points[0].t).toBeGreaterThan(before[0].points[0].t);
 });
+
+test('desde un desplegable Supr no borra, pero Ctrl+Z y Ctrl+Y sí actúan', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  const select = page.getByLabel('Tipo de gráfico');
+
+  await page.mouse.click(box.x + box.width * 0.475, box.y + box.height * 0.35);
+  await select.focus();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Backspace');
+  expect(await storedDrawings(page)).toHaveLength(1);
+
+  // control: con el foco fuera del desplegable, el mismo dibujo seleccionado sí se borra
+  await select.blur();
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
+
+  await select.focus();
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  await page.keyboard.press('Control+y');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
+});
+
+test('al entrar en replay el foco pasa a Play', async ({ page, mock }) => {
+  await ready(page, mock);
+  await page.getByRole('button', { name: 'Replay', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+});
+
+test('Espacio elige la fila del screener igual que Intro', async ({ page, mock }) => {
+  await ready(page, mock);
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  await page.getByRole('region', { name: 'Screener' }).locator('tbody tr', { hasText: 'ETHUSDT' }).press(' ');
+  await expect.poll(() => mock.requests.at(-1)?.searchParams.get('symbol')).toBe('ETHUSDT');
+});
