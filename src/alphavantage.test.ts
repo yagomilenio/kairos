@@ -91,3 +91,34 @@ describe('espera tras un fallo de Alpha Vantage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('fecha de las velas semanales y mensuales de Alpha Vantage', () => {
+  const row = { '1. open': '1', '2. high': '2', '3. low': '1', '4. close': '2', '5. volume': '5' };
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    store.set(ALPHA_KEY_STORAGE, 'k');
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['1w', 'CA:SEMANA', 'Weekly Time Series', '2026-12-23', '2026-12-21'],
+    ['1M', 'CA:MES', 'Monthly Time Series', '2026-12-23', '2026-12-01'],
+  ] as const)('%s: se fecha al inicio del periodo', async (interval, symbol, name, date, start) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ [name]: { [date]: row } }))));
+    const rows = await fetchAlphaCandles(symbol, interval);
+    expect(rows.map((c) => c.time)).toEqual([Date.parse(`${start}T00:00:00Z`)]);
+  });
+
+  it('corrige también lo que ya estaba en caché', async () => {
+    const time = Date.parse('2026-12-24T00:00:00Z');
+    const cached = { time, open: 1, high: 2, low: 1, close: 2, volume: 5 };
+    store.set('kairos:alphavantage:cache:VIEJA:1w', JSON.stringify({ at: Date.now(), rows: [cached] }));
+    const rows = await fetchAlphaCandles('CA:VIEJA', '1w');
+    expect(rows[0].time).toBe(Date.parse('2026-12-21T00:00:00Z'));
+  });
+});
