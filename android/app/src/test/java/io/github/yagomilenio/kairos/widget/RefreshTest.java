@@ -28,13 +28,13 @@ public class RefreshTest {
         long hour = 3_600_000L;
         // jueves 17-12-2026, 12:00 en Nueva York
         long open = java.time.Instant.parse("2026-12-17T17:00:00Z").toEpochMilli();
-        assertTrue(Calc.stocksDue(true, open - hour, open));
-        assertFalse(Calc.stocksDue(true, open - 60_000, open));
+        assertTrue(Calc.stocksDue(true, open - hour, open, java.util.Collections.singletonList("US:AAPL")));
+        assertFalse(Calc.stocksDue(true, open - 60_000, open, java.util.Collections.singletonList("US:AAPL")));
         // primera consulta tras el cierre: recoge el último precio
-        assertTrue(Calc.stocksDue(true, open, open + 6 * hour));
+        assertTrue(Calc.stocksDue(true, open, open + 6 * hour, java.util.Collections.singletonList("US:AAPL")));
         long night = open + 8 * hour;
-        assertFalse(Calc.stocksDue(true, night, night + hour));
-        assertTrue(Calc.stocksDue(false, night, night + hour));
-        assertTrue(Calc.stocksDue(true, night, night + 6 * hour));
+        assertFalse(Calc.stocksDue(true, night, night + hour, java.util.Collections.singletonList("US:AAPL")));
+        assertTrue(Calc.stocksDue(false, night, night + hour, java.util.Collections.singletonList("US:AAPL")));
+        assertTrue(Calc.stocksDue(true, night, night + 6 * hour, java.util.Collections.singletonList("US:AAPL")));
     }
 }

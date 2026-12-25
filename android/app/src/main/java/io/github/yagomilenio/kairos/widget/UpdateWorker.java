@@ -82,11 +82,11 @@ public final class UpdateWorker extends Worker {
                 Asset previous = old.find(symbol);
                 complete = previous != null && previous.hasData() && previous.error.isEmpty();
             }
-            boolean stocksDue = forced || old == null || Calc.stocksDue(complete, old.stocksAt, now);
+            boolean stocksDue = forced || old == null || Calc.stocksDue(complete, old.stocksAt, now, cfg.symbols);
             next.stocksAt = stocksDue ? now : old.stocksAt;
-            boolean priceDue = stocksDue || (cfg.refreshMin < 15 && Calc.usMarketOpen(now));
-            for (int i = 0; i < Math.min(kind.maxSymbols, cfg.symbols.size()); i++) {
+                        for (int i = 0; i < Math.min(kind.maxSymbols, cfg.symbols.size()); i++) {
                 String symbol = cfg.symbols.get(i);
+                boolean priceDue = stocksDue || (cfg.refreshMin < 15 && Calc.marketOpen(symbol, now));
                 if (!priceDue && Config.isStock(symbol) && old.find(symbol) != null) {
                     next.assets.add(old.find(symbol));
                     continue;
