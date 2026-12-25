@@ -70,6 +70,11 @@ final class Calc {
         return !complete || age >= 6 * 3_600_000L || usMarketOpen(now) || usMarketOpen(last);
     }
 
+    /** Alertas de acciones: en sesión siempre; cerrada, hasta recoger el cierre y después cada 6 h. */
+    static boolean alertStocksDue(long last, long now) {
+        return usMarketOpen(now) || usMarketOpen(last) || now - last >= 6 * 3_600_000L;
+    }
+
     /** Los intervalos que no son múltiplos de 15 necesitan la alarma: la tarea periódica no los cumple. */
     static boolean needsAlarm(int refreshMin) {
         return refreshMin > 0 && refreshMin % 15 != 0;
