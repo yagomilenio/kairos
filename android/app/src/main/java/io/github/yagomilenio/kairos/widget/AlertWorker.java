@@ -100,6 +100,8 @@ public final class AlertWorker extends Worker {
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                     new NotificationChannel(CHANNEL, "Alertas de precio", NotificationManager.IMPORTANCE_HIGH));
+            // con el canal silenciado no se vería: la alerta sigue pendiente
+            if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

@@ -1,6 +1,6 @@
 /** Precios de acciones en euros: cada vela se divide por el cambio EURUSDT de Binance de su fecha. */
 import { useEffect, useMemo, useState } from 'react';
-import { candleCloseTime, fetchKlines, MAX_KLINES, mergeCandles, type Interval } from './binance';
+import { backfillLimit, candleCloseTime, fetchKlines, MAX_KLINES, mergeCandles, type Interval } from './binance';
 import { errMsg } from './errMsg';
 import type { Candle } from './indicators';
 
@@ -32,7 +32,8 @@ async function download(): Promise<Candle[]> {
   let rows = cache;
   for (;;) {
     const from = rows.length ? rows[rows.length - 1].time : 0;
-    const page = await fetchKlines(PAIR, '1d', MAX_KLINES, from ? undefined : Date.now());
+    const limit = backfillLimit(from || undefined, Date.now(), 86_400_000);
+    const page = await fetchKlines(PAIR, '1d', limit, from ? undefined : Date.now());
     rows = mergeCandles(rows, page);
     if (from) break;
     // Hacia atrás hasta que no quede nada.

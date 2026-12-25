@@ -1,3 +1,4 @@
+import { timeoutSignal } from './abort';
 import type { Candle } from './indicators';
 
 export const BINANCE_REST = 'https://data-api.binance.vision';
@@ -70,7 +71,7 @@ export async function fetchKlines(
   endTime?: number,
   signal?: AbortSignal,
 ): Promise<Candle[]> {
-  const res = await fetch(klinesUrl(symbol, interval, limit, endTime), { signal });
+  const res = await fetch(klinesUrl(symbol, interval, limit, endTime), { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Binance ${res.status}: ${await res.text().catch(() => '')}`);
   const rows = (await res.json()) as RawKline[];
   return rows.map(parseKline);

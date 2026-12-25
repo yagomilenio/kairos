@@ -75,7 +75,8 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .screener th button:hover:not(:disabled) { background: none; color: var(--text); }
 .screener td:first-child { font-weight: 700; }
 .screener tbody tr { cursor: pointer; }
-.screener tbody tr:hover, .screener tbody tr:focus-visible { background: var(--hover); outline: none; }
+.screener tbody tr:hover, .screener tbody tr:focus-visible { background: var(--hover); }
+.screener tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .screener tbody tr.on { background: var(--selected); }
 .screener .muted { color: var(--muted); }
 .screener .pos { color: var(--up); }
