@@ -1,7 +1,8 @@
 /** Toronto (TSX) con EODHD, solo en Android: la consulta, la caché y el cupo los lleva el puente, que comparte con el widget. */
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { getKey } from './keys';
 import { stockParts } from './stockSymbol';
+import { widgetBridge as bridge } from './widgetBridge';
 
 export const EODHD_KEY_STORAGE = 'kairos:eodhd:key';
 
@@ -13,12 +14,6 @@ export interface TorontoQuote {
   /** Anterior en más de un día al último cierre. */
   stale: boolean;
 }
-
-interface TorontoBridge {
-  torontoQuote(data: { ticker: string }): Promise<TorontoQuote>;
-}
-
-const bridge = registerPlugin<TorontoBridge>('WidgetBridge');
 
 export const eodhdKey = (): string => getKey(EODHD_KEY_STORAGE);
 

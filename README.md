@@ -45,7 +45,9 @@ Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de 
 
 - Solo velas diarias, semanales, mensuales y anuales, sin intradía.
 - 25 peticiones al día.
-- En Android, las alertas con la app cerrada y los widgets no usan esta clave, así que no cubren Toronto.
+- En Android, las alertas con la app cerrada y los widgets no usan esta clave.
+
+La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes.
 
 ## Tus datos se quedan contigo
 
@@ -67,6 +69,7 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - CoinGecko: datos de mercado del screener.
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
 - Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
+- EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 
@@ -126,7 +129,8 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 
 - Como mucho una vez cada 15 minutos, y Android puede retrasarlo para ahorrar batería. Si el precio cruza el nivel y vuelve entre dos lecturas, no hay aviso.
 - Hace falta conceder el permiso de notificaciones y tener conexión.
-- Las de acciones necesitan tu clave de Twelve Data, gastan su cuota y solo se miran con la bolsa abierta.
+- Las de acciones de EE. UU. necesitan tu clave de Twelve Data, gastan su cuota y solo se miran con la bolsa abierta.
+- Las de Toronto necesitan tu clave de EODHD; con su cupo de 20 consultas al día y el retraso de los datos, el aviso puede llegar tarde o no llegar.
 
 - Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
 - Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
