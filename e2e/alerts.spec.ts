@@ -128,3 +128,26 @@ test('la ronda de alertas de acciones no repite el precio en caché', async ({ p
   await expect(page.getByText('AAPL: el precio ha subido hasta 200', { exact: true })).toBeVisible();
   expect(calls).toBe(2);
 });
+
+for (const [name, ageHours, fired] of [
+  ['un cierre reciente de Alpha Vantage dispara la alerta', 0, 1],
+  ['un cierre caducado de Alpha Vantage no dispara la alerta', 24, 0],
+] as const) {
+  test(name, async ({ page }) => {
+    await page.addInitScript((hours) => {
+      const day = 86_400_000;
+      const today = Math.floor(Date.now() / day) * day;
+      const rows = [2, 1].map((n) => ({ time: today - n * day, open: 210, high: 210, low: 210, close: 210, volume: 1 }));
+      localStorage.setItem('kairos:alphavantage:key', 'av');
+      localStorage.setItem('kairos:settings', JSON.stringify({ symbol: 'CA:RY', interval: '1d', watchlist: ['CA:RY'] }));
+      localStorage.setItem('kairos:alphavantage:cache:RY:1d', JSON.stringify({ at: Date.now() - hours * 3_600_000, rows }));
+      const alert = { id: 'a1', symbol: 'CA:RY', dir: 'above', price: 200, createdAt: 0, firedAt: null };
+      localStorage.setItem('kairos:alerts:CA:RY', JSON.stringify([alert]));
+    }, ageHours);
+    await page.route('https://www.alphavantage.co/**', (route) => route.abort());
+    await page.goto('/#/graficas');
+    await expect(page.locator('.alert-list li')).toHaveCount(1);
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('el precio ha subido hasta 200')).toHaveCount(fired);
+  });
+}

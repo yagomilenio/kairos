@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, loadAlerts, saveAlerts } from './alerts';
-import { usesAlpha } from './alphavantage';
+import { alphaStale, usesAlpha } from './alphavantage';
 import type { KV } from './drawings';
 import { stockKey } from './market';
 import { alertPollDue } from './quota';
@@ -31,6 +31,12 @@ export function checkWatched(store: KV, prices: Record<string, number>, now: num
 /** Acciones que se pueden consultar: Toronto va por Alpha Vantage y no necesita la clave de Twelve Data. */
 export const pollableStocks = (symbols: string[], key: string): string[] =>
   symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesAlpha(s)));
+
+/** Precio con el que evaluar una acción, o null si solo hay un cierre caducado. */
+export async function stockAlertPrice(symbol: string, key: string, signal: AbortSignal): Promise<number | null> {
+  const { price } = await fetchStockQuote(symbol, key, signal, QUOTE_MAX_AGE_MS);
+  return alphaStale(symbol, '1d') ? null : price;
+}
 
 /** Vigila las alertas de la watchlist salvo el símbolo abierto, que ya lo evalúa useAlerts. */
 export function useWatchAlerts(watchlist: string[], active: string) {
@@ -71,7 +77,8 @@ export function useWatchAlerts(watchlist: string[], active: string) {
         if (due) stocksAt.current = Date.now();
         for (const s of due ? stocks : []) {
           try {
-            show({ [s]: (await fetchStockQuote(s, key, ac.signal, QUOTE_MAX_AGE_MS)).price });
+            const price = await stockAlertPrice(s, key, ac.signal);
+            if (price !== null) show({ [s]: price });
           } catch {
             // Una acción que falla no deja sin revisar las demás.
           }

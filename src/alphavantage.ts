@@ -32,6 +32,23 @@ function noticeError(notice: string): Error {
   return new Error(`Alpha Vantage: ${notice}`);
 }
 const pending = new Map<string, Promise<Candle[]>>();
+/** Hora de la última descarga buena, por si no se pudo guardar en localStorage. */
+const fetched = new Map<string, number>();
+
+const cacheId = (ticker: string, interval: Interval): string => `kairos:alphavantage:cache:${ticker}:${interval}`;
+
+/**
+ * ¿Los cierres de este valor vienen de una descarga caducada? Sin red o sin cupo se siguen enseñando,
+ * pero no valen para disparar alertas. Fuera de Alpha Vantage siempre es false.
+ */
+export function alphaStale(symbol: string, interval: Interval, now = Date.now()): boolean {
+  const parts = stockParts(symbol);
+  if (!parts || !usesAlpha(symbol)) return false;
+  // Las velas anuales salen de las mensuales.
+  const id = cacheId(parts.ticker, interval === '1y' ? '1M' : interval);
+  const at = Math.max(fetched.get(id) ?? 0, readCache(id)?.at ?? 0);
+  return now - at >= TTL_MS;
+}
 
 export function alphaKey(): string {
   return getKey(ALPHA_KEY_STORAGE);
@@ -84,6 +101,7 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
     if (e instanceof Error && !(e instanceof SyntaxError)) e.message = e.message.split(p.get('apikey')!).join('***');
     throw e;
   }
+  fetched.set(id, Date.now());
   try {
     localStorage.setItem(id, JSON.stringify({ at: Date.now(), rows }));
   } catch {
@@ -112,7 +130,7 @@ async function fetchSeries(symbol: string, interval: Interval, limit: number): P
   const parts = stockParts(symbol);
   const fn = SERIES[interval];
   if (!parts || !fn) throw new Error(`Alpha Vantage no ofrece velas de ${interval} para ${symbol}`);
-  const id = `kairos:alphavantage:cache:${parts.ticker}:${interval}`;
+  const id = cacheId(parts.ticker, interval);
   const hit = readCache(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows.slice(-limit);
   const failKey = `${alphaKey()}|${id}`;
