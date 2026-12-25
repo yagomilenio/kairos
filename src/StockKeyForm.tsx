@@ -55,7 +55,7 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
       />{' '}
       <button onClick={save}>Guardar clave de Alpha Vantage</button>
       <div aria-live="polite">{saved && `Clave de Alpha Vantage guardada (termina en ${saved.slice(-4)}).`}</div>
-      {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
+      {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
     <div
       className={banner ? undefined : 'error'}
       style={banner ? BANNER : undefined}
-      role={banner ? 'dialog' : undefined}
+      role={banner ? 'group' : undefined}
       aria-label="Configurar acciones"
     >
       {toronto ? (
@@ -121,7 +121,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
         }}
       />{' '}
       <button className="on" onClick={save}>Guardar</button> {onDismiss && <button onClick={onDismiss}>{replace ? 'Cancelar' : 'Ahora no'}</button>}
-      {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
+      {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
       <div className="muted">La clave se guarda solo en este dispositivo.{!toronto && ' El plan gratuito admite 8 peticiones por minuto y 800 al día.'}</div>
     </div>
   );

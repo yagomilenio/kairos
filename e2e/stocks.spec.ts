@@ -43,7 +43,7 @@ test('una acción en el gráfico pide la clave, deja corregirla y carga', async 
 test('sin clave no sale ningún aviso y la cuenta está en ajustes', async ({ page }) => {
   await page.goto('/#/graficas');
   await expect(page.getByRole('button', { name: 'Screener' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Configurar acciones' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Configurar acciones' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   const settings = page.getByRole('region', { name: 'Ajustes' });
   await expect(settings.getByRole('heading', { name: 'Cuenta de Google' })).toBeVisible();
