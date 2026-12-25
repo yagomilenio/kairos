@@ -52,6 +52,12 @@ export function SymbolSearch({ value, onSelect }: Props) {
     [markets, query, remote, value],
   );
 
+  // La lista puede salirse de una ventana baja: la opción activa tiene que seguir a la vista.
+  const activeSymbol = results[active]?.symbol;
+  useEffect(() => {
+    if (open) document.getElementById(`search-${activeSymbol}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, activeSymbol]);
+
   const load = () => {
     if (Date.now() - fetchedAt.current < STALE_MS) return;
     fetchedAt.current = Date.now();
