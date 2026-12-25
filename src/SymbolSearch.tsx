@@ -28,7 +28,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null);
 
   const query = (draft ?? '').trim();
-  const [remote, setRemote] = useState<{ query: string; hits: StockMatch[] }>({ query: '', hits: [] });
+  const [remote, setRemote] = useState<{ query: string; hits: StockMatch[]; error?: boolean }>({ query: '', hits: [] });
 
   // La lista fija no cubre todo el mercado: se completa con el buscador de Twelve Data.
   useEffect(() => {
@@ -37,7 +37,10 @@ export function SymbolSearch({ value, onSelect }: Props) {
     const id = setTimeout(() => {
       searchStocks(query, ac.signal)
         .then((hits) => setRemote({ query, hits }))
-        .catch(() => {});
+        .catch(() => {
+          // Una búsqueda cancelada no es un fallo.
+          if (!ac.signal.aborted) setRemote({ query, hits: [], error: true });
+        });
     }, 400);
     return () => {
       clearTimeout(id);
@@ -182,6 +185,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
               )}
             </li>
           ))}
+          {remote.error && remote.query === query && <li className="muted empty">No se ha podido buscar en las acciones.</li>}
           {results.length === 0 && (
             <li className="muted empty">
               {failed ? 'No se pudo cargar la lista. Escribe el símbolo y pulsa Intro.' : markets.length === 0 ? 'Cargando…' : 'Sin resultados'}

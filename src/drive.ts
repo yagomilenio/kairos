@@ -62,8 +62,10 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
     let data: unknown = null;
     try {
       data = await file.json();
-    } catch {
-      data = null; // JSON roto: parseSnapshot lo rechazará
+    } catch (e) {
+      // Un corte o un plazo agotado no dicen nada de la copia: solo el JSON roto la invalida.
+      if (!(e instanceof SyntaxError)) throw e;
+      data = null; // parseSnapshot lo rechazará
     }
     return { id, data };
   };

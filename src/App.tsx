@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, useSyncExternalStore } from 'react';
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './chartTypes';
 import { AlertsPanel } from './Alerts';
@@ -18,7 +18,7 @@ import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
 import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
-import { onSnapshotApplied, saveDrawingsTracked, saveSettingsTracked } from './backup';
+import { onSaveFailedChange, onSnapshotApplied, saveDrawingsTracked, saveFailed, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { drawingsKey, History, loadDrawings, type Drawing } from './drawings';
@@ -138,6 +138,7 @@ export function App() {
   const eur = isUsStockSymbol(settings.symbol) && settings.stockCurrency === 'EUR';
   const fx = useEur(visibleBars(replay, live), settings.interval, eur);
   const bars = fx.bars;
+  const unsaved = useSyncExternalStore(onSaveFailedChange, saveFailed);
 
   useEffect(() => {
     saveSettingsTracked(localStorage, settings, Date.now());
@@ -489,6 +490,11 @@ export function App() {
                 )
               )}
               {fx.error && <div className="error" role="alert">{fx.error}</div>}
+              {unsaved && (
+                <div className="error" role="alert">
+                  No se han podido guardar los últimos cambios: el almacenamiento está lleno o bloqueado.
+                </div>
+              )}
               {isStock && !usesAlpha(settings.symbol) && <LimitNotice />}
               {!error && !fx.error && (!isStock || stockReady) && (
                 <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock && !usesAlpha(settings.symbol)} />

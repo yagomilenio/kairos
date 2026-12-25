@@ -59,7 +59,9 @@ export async function searchStocks(query: string, signal?: AbortSignal): Promise
   const p = new URLSearchParams({ symbol: query, outputsize: '30' });
   const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
-  return parseStockSearch(await res.json());
+  const body = (await res.json()) as { status?: string; message?: string } | null;
+  if (body?.status === 'error') throw new Error(body.message ?? 'Respuesta no válida de Twelve Data');
+  return parseStockSearch(body);
 }
 
 interface Series {

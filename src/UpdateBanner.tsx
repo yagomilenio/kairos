@@ -20,7 +20,11 @@ export function UpdateBanner() {
 
   const dismiss = () => {
     if (state === 'downloading') cancelUpdate().catch(() => {});
-    localStorage.setItem(DISMISSED_KEY, update.version);
+    try {
+      localStorage.setItem(DISMISSED_KEY, update.version);
+    } catch {
+      // Sin poder guardarlo, el aviso vuelve en el siguiente arranque.
+    }
     setUpdate(null);
   };
 

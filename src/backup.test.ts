@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   applySnapshot,
   buildSnapshot,
   mergeSnapshots,
   mergeWithRemote,
   onSnapshotApplied,
+  saveFailed,
   parseSnapshot,
   saveDrawingsTracked,
   saveSettingsTracked,
@@ -254,5 +255,71 @@ describe('onSnapshotApplied', () => {
     saveSettings(s, { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT', interval: '1d' });
     applySnapshot(s, snap({ settings: { updatedAt: 5, value: { ...DEFAULT_SETTINGS, symbol: 'SOLUSDT' } } }));
     expect(loadSettings(s)).toMatchObject({ symbol: 'ETHUSDT', interval: '1d' });
+  });
+});
+
+describe('backup: escritura local fallida', () => {
+  const flaky = () => {
+    const s = mem();
+    let full = false;
+    const kv: KV = {
+      ...s,
+      setItem: (k, v) => {
+        // la clave de marcas es pequeña y aún cabe
+        if (full && k !== 'kairos:sync-meta') throw new Error('QuotaExceededError');
+        s.setItem(k, v);
+      },
+    };
+    return { kv, fill: () => void (full = true) };
+  };
+
+  it('guardar sin poder escribir no avanza las marcas', () => {
+    const { kv, fill } = flaky();
+    const d = line();
+    saveDrawingsTracked(kv, 'BTCUSDT', [d], 100);
+    saveSettingsTracked(kv, { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] }, 100);
+    fill();
+    expect(saveDrawingsTracked(kv, 'BTCUSDT', [d, line()], 500)).toBe(false);
+    expect(saveSettingsTracked(kv, { ...DEFAULT_SETTINGS, watchlist: ['SOLUSDT'] }, 500)).toBe(false);
+    const after = buildSnapshot(kv, 900);
+    expect(after.drawings.BTCUSDT).toEqual({ updatedAt: 100, value: [d] });
+    expect(after.settings.updatedAt).toBe(100);
+  });
+
+  it('avisa mientras quede algo sin guardar', () => {
+    const { kv, fill } = flaky();
+    fill();
+    saveDrawingsTracked(kv, 'ADAUSDT', [line()], 100);
+    expect(saveFailed()).toBe(true);
+    saveSettingsTracked(mem(), DEFAULT_SETTINGS, 200);
+    expect(saveFailed()).toBe(true);
+  });
+
+  it('retira el aviso al volver a lo que ya estaba guardado', async () => {
+    vi.resetModules(); // los fallos pendientes son globales: hace falta un módulo limpio
+    const backup = await import('./backup');
+    const { kv, fill } = flaky();
+    const d = line();
+    backup.saveDrawingsTracked(kv, 'DOTUSDT', [d], 100);
+    fill();
+    backup.saveDrawingsTracked(kv, 'DOTUSDT', [d, line()], 200);
+    const before = backup.saveFailed();
+    expect(backup.saveDrawingsTracked(kv, 'DOTUSDT', [d], 300)).toBe(false);
+    expect([before, backup.saveFailed()]).toEqual([true, false]);
+  });
+
+  it('aplicar lo remoto sin poder escribir no deja lo viejo ganando a Drive', () => {
+    const { kv, fill } = flaky();
+    saveDrawingsTracked(kv, 'BTCUSDT', [line()], 100);
+    saveSettingsTracked(kv, { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] }, 100);
+    const remote = snap({
+      settings: { updatedAt: 200, value: { ...DEFAULT_SETTINGS, watchlist: ['SOLUSDT'] } },
+      drawings: { BTCUSDT: { updatedAt: 200, value: [line()] } },
+    });
+    fill();
+    applySnapshot(kv, remote);
+    const merged = mergeWithRemote(kv, 900, [remote]);
+    expect(merged.drawings.BTCUSDT).toEqual(remote.drawings.BTCUSDT);
+    expect(merged.settings.value.watchlist).toEqual(['SOLUSDT']);
   });
 });

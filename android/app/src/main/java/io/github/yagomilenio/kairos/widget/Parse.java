@@ -29,9 +29,9 @@ final class Parse {
         JSONObject o = new JSONObject(body);
         if ("error".equals(o.optString("status"))) {
             int code = o.optInt("code");
-            if (code == 429) throw new ApiException("Sin cuota de Twelve Data");
+            if (code == 429) throw new ApiException("Sin cuota de Twelve Data", code);
             if (code == 401) throw new ApiException("Clave no válida");
-            throw new ApiException("Sin datos");
+            throw new ApiException("Sin datos", code);
         }
         return o;
     }

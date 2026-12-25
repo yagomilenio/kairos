@@ -174,15 +174,18 @@ final class Api {
         return body;
     }
 
+    static ApiException httpError(int status) {
+        if (status == 400) return new ApiException("Símbolo no válido");
+        return new ApiException(status == 429 ? "Demasiadas consultas" : "Error " + status, status);
+    }
+
     static String download(String url) throws IOException, ApiException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);
         try {
             int status = c.getResponseCode();
-            if (status == 400) throw new ApiException("Símbolo no válido");
-            if (status == 429) throw new ApiException("Demasiadas consultas");
-            if (status != 200) throw new ApiException("Error " + status);
+            if (status != 200) throw httpError(status);
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buffer = new byte[8192];

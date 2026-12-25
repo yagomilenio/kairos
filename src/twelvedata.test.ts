@@ -1,6 +1,6 @@
 import { isStockSymbol } from './stockSymbol';
-import { describe, expect, it } from 'vitest';
-import { parseSeries, parseStockSearch, seriesUrl } from './twelvedata';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseSeries, parseStockSearch, searchStocks, seriesUrl } from './twelvedata';
 
 describe('twelvedata', () => {
   it('reconoce símbolos de acciones, incluidos los de una letra y con punto', () => {
@@ -55,5 +55,14 @@ describe('twelvedata', () => {
     expect(url.searchParams.get('symbol')).toBe('FFH');
     expect(url.searchParams.get('country')).toBe('Canada');
     expect(url.searchParams.get('exchange')).toBe('TSX');
+  });
+});
+
+describe('búsqueda con error en el cuerpo y HTTP 200', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('no lo confunde con una búsqueda sin resultados', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ status: 'error', code: 429, message: 'límite agotado' }))));
+    await expect(searchStocks('AAPL')).rejects.toThrow('límite agotado');
   });
 });

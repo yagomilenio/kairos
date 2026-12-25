@@ -346,3 +346,14 @@ describe('syncWithDrive: listas sin marca frente a una remota', () => {
     expect(d.remote().drawings.BTCUSDT.updatedAt).toBe(9000);
   });
 });
+
+describe('corte al descargar la copia', () => {
+  it('no lo confunde con una copia inválida', async () => {
+    const cut = new DOMException('La descarga ha tardado demasiado', 'TimeoutError');
+    const fetchFn = (async (input: RequestInfo | URL) =>
+      String(input).includes('alt=media')
+        ? ({ ok: true, status: 200, json: () => Promise.reject(cut) } as unknown as Response)
+        : Response.json({ files: [{ id: 'f1' }] })) as typeof fetch;
+    await expect(syncWithDrive(mem(), createDriveClient(() => 'tok', fetchFn), 1)).rejects.toBe(cut);
+  });
+});
