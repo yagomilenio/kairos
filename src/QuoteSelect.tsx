@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchMarkets, QUOTES, splitSymbol } from './search';
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
 export function QuoteSelect({ symbol, onSelect }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => setMsg(null), [symbol]);
+  const latest = useRef(symbol);
+  latest.current = symbol;
   const pair = splitSymbol(symbol);
   if (!pair) return null;
 
@@ -18,9 +20,12 @@ export function QuoteSelect({ symbol, onSelect }: Props) {
     const next = pair.base + quote;
     try {
       const markets = await fetchMarkets();
+      // Si entretanto se ha abierto otro valor, la respuesta ya no cuenta.
+      if (latest.current !== symbol) return;
       if (markets.some((m) => m.symbol === next)) onSelect(next);
       else setMsg(`Binance no tiene el par ${pair.base}/${quote}`);
     } catch {
+      if (latest.current !== symbol) return;
       setMsg('No se pudo comprobar el par');
     }
   };
