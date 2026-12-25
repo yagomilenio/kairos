@@ -1,5 +1,7 @@
 /** Toronto (TSX) con la clave gratuita de Alpha Vantage: solo cierres (diario, semanal y mensual) y 25 peticiones al día. */
+import { Capacitor } from '@capacitor/core';
 import { getKey } from './keys';
+import { widgetBridge } from './widgetBridge';
 import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
@@ -107,13 +109,25 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
     if (e instanceof Error && !(e instanceof SyntaxError)) e.message = e.message.split(p.get('apikey')!).join('***');
     throw e;
   }
-  fetched.set(id, { at: Date.now(), rows });
+  return remember(id, Date.now(), rows);
+}
+
+function remember(id: string, at: number, rows: Candle[]): Candle[] {
+  fetched.set(id, { at, rows });
   try {
-    localStorage.setItem(id, JSON.stringify({ at: Date.now(), rows }));
+    localStorage.setItem(id, JSON.stringify({ at, rows }));
   } catch {
     // sin caché persistente solo se gasta más cupo
   }
   return rows;
+}
+
+/** En Android la diaria sale de Alpha.java, que la comparte con el widget y las alertas y lleva sus reintentos. */
+async function requestNative(id: string, ticker: string): Promise<Candle[]> {
+  const { body, at } = await widgetBridge.alphaDaily({ ticker }).catch((e: Error & { code?: string }) => {
+    throw e.code === 'temporary' ? new TransientError(e.message) : e;
+  });
+  return remember(id, at, parseAlphaSeries(JSON.parse(body)));
 }
 
 /**
@@ -148,6 +162,7 @@ async function fetchSeries(symbol: string, interval: Interval, limit: number): P
   const id = cacheId(parts.ticker, interval);
   const hit = readCache(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows.slice(-limit);
+  const native = interval === '1d' && Capacitor.getPlatform() === 'android';
   const failKey = `${alphaKey()}|${id}`;
   const failure = failures.get(failKey);
   if (failure && Date.now() < failure.until) {
@@ -157,14 +172,14 @@ async function fetchSeries(symbol: string, interval: Interval, limit: number): P
   let job = pending.get(id);
   if (!job) {
     // el fallo se anota aquí, una vez por descarga, aunque la esperen varias llamadas
-    job = request(id, fn, parts.ticker)
+    job = (native ? requestNative(id, parts.ticker) : request(id, fn, parts.ticker))
       .then(
         (rows) => {
           failures.delete(failKey);
           return rows;
         },
         (e: unknown) => {
-          noteFailure(failKey, e as Error);
+          if (!native) noteFailure(failKey, e as Error);
           throw e;
         },
       )
