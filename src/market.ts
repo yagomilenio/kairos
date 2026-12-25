@@ -79,7 +79,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
     if (document.hidden) return;
     const now = Date.now();
     // Tras una consulta en sesión se hace una más para recoger el cierre.
-    if (lastOk !== null && !stockMarketOpen(now) && !stockMarketOpen(lastOk)) return;
+    if (lastOk !== null && !stockMarketOpen(symbol, now) && !stockMarketOpen(symbol, lastOk)) return;
     busy = true;
     fetchCandles(symbol, interval, 500, ac.signal)
       .then((rows) => {

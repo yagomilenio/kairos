@@ -4,7 +4,7 @@ import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
-import { lastSessionDay } from './torontoCalendar';
+import { lastSessionDay } from './marketCalendar';
 
 export const ALPHA_KEY_STORAGE = 'kairos:alphavantage:key';
 export const ALPHA_INTERVALS: readonly Interval[] = ['1d', '1w', '1M', '1y'];

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { evaluateAlerts, loadAlerts } from './alerts';
 import { usesAlpha } from './alphavantage';
 import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
 import type { KV } from './drawings';
 import { stockKey } from './market';
-import { alertPollDue } from './quota';
+import { alertPollDue, type Poll } from './quota';
 import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
@@ -47,11 +47,59 @@ export async function stockAlertPrice(symbol: string, key: string, signal: Abort
   return stale ? null : price;
 }
 
+const POLLS_KEY = 'kairos:alertPolls';
+
+/** Se guarda para que recargar la app no vuelva a gastar cupo. */
+function loadPolls(store: KV): Record<string, Poll> {
+  try {
+    return (JSON.parse(store.getItem(POLLS_KEY) ?? 'null') as Record<string, Poll> | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function savePoll(store: KV, symbol: string, poll: Poll): void {
+  try {
+    store.setItem(POLLS_KEY, JSON.stringify({ ...loadPolls(store), [symbol]: poll }));
+  } catch {
+    // Sin almacenamiento se consulta en cada vuelta.
+  }
+}
+
+/** Consulta las acciones a las que les toque y entrega cada precio. */
+export async function pollStocks(
+  store: KV,
+  stocks: string[],
+  price: (symbol: string) => Promise<number | null>,
+  show: (prices: Record<string, number>) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  for (const s of stocks) {
+    if (signal.aborted) return;
+    const now = Date.now();
+    const last = loadPolls(store)[s];
+    if (!alertPollDue(s, last, stocks.length, now)) continue;
+    const ok = last?.ok ?? 0;
+    savePoll(store, s, { at: now, ok });
+    // Una consulta cancelada (cambio de símbolo) no entrega precio: se repite en la siguiente vuelta.
+    const undo = () => savePoll(store, s, { at: last?.at ?? 0, ok });
+    try {
+      const p = await price(s);
+      if (signal.aborted) return undo();
+      if (p === null) continue;
+      savePoll(store, s, { at: now, ok: now });
+      show({ [s]: p });
+    } catch {
+      if (signal.aborted) return undo();
+      // Una acción que falla no deja sin revisar las demás.
+    }
+  }
+}
+
 /** Vigila las alertas de la watchlist salvo el símbolo abierto, que ya lo evalúa useAlerts. */
 export function useWatchAlerts(watchlist: string[], active: string) {
   const [notices, setNotices] = useState<AlertNotice[]>([]);
   const list = watchlist.filter((s) => s !== active).join(',');
-  const stocksAt = useRef(0);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -82,16 +130,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
         }
         const key = stockKey();
         const stocks = pollableStocks(watched, key);
-        const due = alertPollDue(stocks.length, stocksAt.current, Date.now());
-        if (due) stocksAt.current = Date.now();
-        for (const s of due ? stocks : []) {
-          try {
-            const price = await stockAlertPrice(s, key, ac.signal);
-            if (price !== null) show({ [s]: price });
-          } catch {
-            // Una acción que falla no deja sin revisar las demás.
-          }
-        }
+        await pollStocks(localStorage, stocks, (x) => stockAlertPrice(x, key, ac.signal), show, ac.signal);
       } catch {
         // Fallo de red o de cupo: se reintenta en la siguiente vuelta.
       } finally {

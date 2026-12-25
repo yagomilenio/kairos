@@ -3,8 +3,8 @@ import { loadAlerts, newAlert, saveAlerts } from './alerts';
 import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
 import { saveFailed } from './backup';
-import { checkWatched, hasActiveAlerts, pollableStocks, stockAlertPrice } from './watchAlerts';
-import { lastSessionDay } from './torontoCalendar';
+import { checkWatched, hasActiveAlerts, pollableStocks, pollStocks, stockAlertPrice } from './watchAlerts';
+import { lastSessionDay } from './marketCalendar';
 
 const memStore = (): KV => {
   const data = new Map<string, string>();
@@ -88,5 +88,89 @@ describe('alertas que no se pueden guardar', () => {
     expect(checkWatched(store, { BTCUSDT: 101 }, 2)).toEqual([]);
     fill(false);
     checkWatched(store, { BTCUSDT: 101 }, 3);
+  });
+});
+
+describe('sondeo de acciones', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const asked: string[] = [];
+    let fail = false;
+    const round = async (iso: string, stocks: string[], s: KV = store) => {
+      vi.setSystemTime(new Date(iso));
+      asked.length = 0;
+      const price = async (x: string) => {
+        asked.push(x);
+        if (fail) throw new TypeError('Failed to fetch');
+        return 1;
+      };
+      await pollStocks(s, stocks, price, () => {}, new AbortController().signal);
+      return [...asked];
+    };
+    return { store, round, failing: (on: boolean) => void (fail = on) };
+  };
+
+  it('repite la ronda del cierre si falla, y solo hasta que sale bien', async () => {
+    const { round, failing } = setup();
+    await round('2026-12-23T20:55:00Z', ['US:A']);
+    failing(true);
+    expect(await round('2026-12-23T21:05:00Z', ['US:A'])).toEqual(['US:A']);
+    failing(false);
+    expect(await round('2026-12-23T21:10:00Z', ['US:A'])).toEqual(['US:A']);
+    expect(await round('2026-12-23T21:20:00Z', ['US:A'])).toEqual([]);
+  });
+
+  it('deja de insistir en el cierre pasados 20 minutos', async () => {
+    const { round, failing } = setup();
+    await round('2026-12-23T20:55:00Z', ['US:A']);
+    failing(true);
+    await round('2026-12-23T21:05:00Z', ['US:A']);
+    expect(await round('2026-12-23T21:25:00Z', ['US:A'])).toEqual([]);
+  });
+
+  it('consulta enseguida una acción recién incorporada', async () => {
+    const { round } = setup();
+    await round('2026-12-23T15:00:00Z', ['US:A']);
+    expect(await round('2026-12-23T15:00:30Z', ['US:A', 'US:B'])).toEqual(['US:B']);
+  });
+
+  it('no vuelve a gastar cupo al recargar', async () => {
+    const { store, round } = setup();
+    await round('2026-12-23T15:00:00Z', ['US:A']);
+    expect(await round('2026-12-23T15:01:00Z', ['US:A'], { ...store })).toEqual([]);
+  });
+
+  it.each([
+    ['2026-11-26T15:00:00Z', ['CA:B']],
+    ['2026-10-12T15:00:00Z', ['US:A']],
+    ['2026-07-03T15:00:00Z', ['CA:B']],
+    ['2027-06-18T15:00:00Z', ['CA:B']],
+    ['2026-12-25T15:00:00Z', []],
+  ])('%s: en festivo no consulta esa bolsa', async (iso, expected) => {
+    const { round } = setup();
+    expect(await round(iso, ['US:A', 'CA:B'])).toEqual(expected);
+  });
+});
+
+describe('sondeo cancelado', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['falla', 'responde'])('no cuenta como intento si la consulta %s ya cancelada', async (outcome) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+    const store = memStore();
+    const ac = new AbortController();
+    const cancelled = async () => {
+      ac.abort();
+      if (outcome === 'falla') throw new DOMException('cancelada', 'AbortError');
+      return 1;
+    };
+    await pollStocks(store, ['US:A'], cancelled, () => {}, ac.signal);
+    const price = vi.fn(async () => 1);
+    await pollStocks(store, ['US:A'], price, () => {}, new AbortController().signal);
+    expect(price).toHaveBeenCalledTimes(1);
   });
 });
