@@ -192,7 +192,9 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      // En un desplegable, Supr y Retroceso no deben borrar dibujos; el resto de atajos sí valen.
+      if (t.tagName === 'SELECT' && (e.key === 'Delete' || e.key === 'Backspace')) return;
       // Con el screener abierto la gráfica no se ve: los atajos no deben tocar sus dibujos.
       if (showScreener || home) {
         if (e.key === 'Escape') setShowScreener(false);
@@ -219,6 +221,15 @@ export function App() {
   });
 
   /* ---------- replay ---------- */
+
+  // Al entrar o salir desaparece el botón pulsado: el foco pasa a su relevo en vez de perderse.
+  const replayButton = useRef<HTMLButtonElement>(null);
+  const wasReplaying = useRef(false);
+  useEffect(() => {
+    if (wasReplaying.current === replay.active) return;
+    wasReplaying.current = replay.active;
+    if (document.activeElement === document.body) replayButton.current?.focus();
+  }, [replay.active]);
 
   useEffect(() => {
     if (!replay.playing) return;
@@ -525,18 +536,19 @@ export function App() {
 
       <footer className="replay">
         {!replay.active ? (
-          <button onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
+          <button ref={replayButton} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
             Replay
           </button>
         ) : (
           <>
             <button aria-label="Vela anterior" onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
-            <button onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Play'}</button>
+            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Play'}</button>
             <button aria-label="Vela siguiente" onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
             <button aria-label={`Velocidad ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
             <input
               type="range"
               aria-label="Posición de la reproducción"
+              aria-valuetext={new Date((replay.full[replay.cut]?.time ?? 0) * 1000).toLocaleString('es-ES')}
               min={0}
               max={Math.max(replay.full.length - 2, 0)}
               value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}

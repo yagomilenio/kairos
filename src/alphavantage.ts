@@ -20,7 +20,7 @@ const ERROR_TTL_MS = 3_600_000;
 const SHORT_TTL_MS = 5 * 60_000;
 const failures = new Map<string, { until: number; error: Error }>();
 
-class TransientError extends Error {}
+export class TransientError extends Error {}
 
 /** Los avisos de cupo llegan en inglés. El de ráfaga también menciona el cupo diario: se mira antes. */
 function noticeError(notice: string): Error {
@@ -78,7 +78,7 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
   // Toronto es «.TRT», y las clases van con guion: BBD.B → BBD-B.TRT.
   const p = new URLSearchParams({ function: fn, symbol: `${ticker.replace(/\./g, '-')}.TRT`, apikey: alphaKey() });
   const res = await fetch(`https://www.alphavantage.co/query?${p.toString()}`, { signal: timeoutSignal(20_000) });
-  if (!res.ok) throw new Error(`Alpha Vantage ${res.status}`);
+  if (!res.ok) throw new (res.status >= 500 ? TransientError : Error)(`Alpha Vantage ${res.status}`);
   let rows: Candle[];
   try {
     rows = parseAlphaSeries(await res.json());

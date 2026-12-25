@@ -19,6 +19,8 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import io.github.yagomilenio.kairos.MainActivity;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -75,13 +77,19 @@ public final class AlertWorker extends Worker {
         boolean stocks = Calc.usMarketOpen(now) || Calc.usMarketOpen(now - AFTER_CLOSE_MS);
         try {
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
+            List<String> ids = new ArrayList<>();
+            for (int i = 0; i < alerts.length(); i++) ids.add(alerts.getJSONObject(i).getString("id"));
+            int start = AlertRule.start(ids, prefs.getString("alertCursor", ""));
             for (int i = 0; i < alerts.length(); i++) {
-                JSONObject alert = alerts.getJSONObject(i);
+                JSONObject alert = alerts.getJSONObject((start + i) % alerts.length());
                 String id = alert.getString("id");
                 String symbol = alert.getString("symbol");
                 if (fired(c).has(id) || (Config.isStock(symbol) && !stocks)) continue;
                 try {
-                    if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), api.price(symbol))) continue;
+                    double price = api.price(symbol);
+                    // solo las acciones gastan cupo: la ronda siguiente sigue a partir de esta
+                    if (Config.isStock(symbol)) prefs.edit().putString("alertCursor", id).apply();
+                    if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
                 } catch (ApiException | IOException | JSONException e) {
                     continue; // se reintenta en el siguiente ciclo
                 }

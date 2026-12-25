@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TransientError } from './alphavantage';
 import type { StreamOptions } from './binance';
 import { GAP_RETRY_MS, NO_DATA, openCandleFeed } from './candleFeed';
 import { fetchCandles, fetchOlderCandles } from './market';
@@ -121,6 +122,37 @@ describe('openCandleFeed', () => {
     await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
     expect(h.onUpdate).toHaveBeenLastCalledWith([candle(60), candle(120)]);
     feed.close();
+    vi.useRealTimers();
+  });
+
+  it('reintenta la carga inicial tras un fallo pasajero y borra el error', async () => {
+    vi.useFakeTimers();
+    for (const error of [new TypeError('Failed to fetch'), new Error('Binance 503'), new Error('Twelve Data 502'), new Error('Alpha Vantage 500'), new TransientError('ráfaga'), Object.assign(new Error('tarde'), { name: 'TimeoutError' })]) {
+      vi.mocked(fetchCandles).mockReset().mockRejectedValueOnce(error).mockResolvedValue([candle(60)]);
+      const h = handlers();
+      const feed = openCandleFeed('BTCUSDT', '1m', h);
+      await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
+      expect(h.onHistory).toHaveBeenCalledWith([candle(60)]);
+      expect(h.onError).toHaveBeenLastCalledWith(null);
+      feed.close();
+    }
+    vi.useRealTimers();
+  });
+
+  it('no reintenta la carga inicial con un error permanente ni tras cerrar', async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetchCandles).mockRejectedValue(new Error('clave no válida'));
+    const bad = openCandleFeed('AAPL', '1d', handlers());
+    await vi.advanceTimersByTimeAsync(GAP_RETRY_MS * 4);
+    expect(fetchCandles).toHaveBeenCalledTimes(1);
+    bad.close();
+
+    vi.mocked(fetchCandles).mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
+    const closed = openCandleFeed('BTCUSDT', '1m', handlers());
+    await vi.advanceTimersByTimeAsync(0);
+    closed.close();
+    await vi.advanceTimersByTimeAsync(GAP_RETRY_MS * 4);
+    expect(fetchCandles).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 

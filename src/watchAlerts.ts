@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, loadAlerts, saveAlerts } from './alerts';
+import { usesAlpha } from './alphavantage';
 import type { KV } from './drawings';
 import { stockKey } from './market';
 import { alertPollDue } from './quota';
@@ -25,6 +26,10 @@ export function checkWatched(store: KV, prices: Record<string, number>, prev: Ma
   }
   return out;
 }
+
+/** Acciones que se pueden consultar: Toronto va por Alpha Vantage y no necesita la clave de Twelve Data. */
+export const pollableStocks = (symbols: string[], key: string): string[] =>
+  symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesAlpha(s)));
 
 /** Vigila las alertas de la watchlist salvo el símbolo abierto, que ya lo evalúa useAlerts. */
 export function useWatchAlerts(watchlist: string[], active: string) {
@@ -64,7 +69,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
           }
         }
         const key = stockKey();
-        const stocks = key ? watched.filter(isStockSymbol) : [];
+        const stocks = pollableStocks(watched, key);
         const due = alertPollDue(stocks.length, stocksAt.current, Date.now());
         if (due) stocksAt.current = Date.now();
         for (const s of due ? stocks : []) {
