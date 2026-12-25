@@ -46,7 +46,7 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, eur, o
         </button>
       </div>
       <div className="pane-plot">
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
         {!error && <ChartLoader empty={bars.length === 0} isStock={isStockSymbol(symbol)} />}
         <Chart
           bars={bars}

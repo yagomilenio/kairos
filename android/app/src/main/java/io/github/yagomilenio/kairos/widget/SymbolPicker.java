@@ -178,6 +178,8 @@ final class SymbolPicker {
                 return;
             }
             handler.post(() -> {
+                // una respuesta antigua puede llegar después de la del texto actual
+                if (!q.equals(query())) return;
                 remote = found;
                 remoteQuery = q;
                 showResults();

@@ -122,6 +122,8 @@ export async function fetchStockCandles(
     async () => {
       // Las consultas van en cola: una colgada no puede retener a las demás.
       const res = await fetch(url, { signal: timeoutSignal(20_000, signal) });
+      // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo, con el texto que la carga reintenta.
+      if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Series | null;
       return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
     },
