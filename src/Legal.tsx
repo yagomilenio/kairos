@@ -1,5 +1,14 @@
+import { useState } from 'react';
+
 /** Privacidad y condiciones. El mismo contenido está en PRIVACY.md: cambiar los dos a la vez. */
 export function Legal() {
+  const [licenses, setLicenses] = useState('');
+  // dentro de la app un enlace a un fichero propio sustituiría la interfaz por texto plano
+  const load = () =>
+    void fetch('./licencias.txt')
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then(setLicenses)
+      .catch(() => setLicenses('No se han podido cargar las licencias.'));
   return (
     <details className="legal">
       <summary>Privacidad y condiciones</summary>
@@ -23,11 +32,10 @@ export function Legal() {
       </ul>
       <p>Quien aloje la web puede registrar las visitas según sus propias condiciones.</p>
       <p>Para borrar tus datos, borra los del sitio o la app. La copia de Drive se elimina desde los ajustes de Google Drive.</p>
-      <p>
-        <a href="./licencias.txt" target="_blank" rel="noreferrer">
-          Licencias de las bibliotecas de terceros
-        </a>
-      </p>
+      <details onToggle={(e) => e.currentTarget.open && load()}>
+        <summary>Licencias de las bibliotecas de terceros</summary>
+        <pre>{licenses || 'Cargando…'}</pre>
+      </details>
       <h4>Condiciones</h4>
       <p>
         Los datos, indicadores y alertas son orientativos, pueden tener errores o retrasos y no son una recomendación de
