@@ -1,17 +1,10 @@
 /** Pasa a Android la watchlist y las alertas. En la web no hace nada. */
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { activeAlerts, markFired } from './alerts';
 import { deliverSymbol } from './openSymbol';
 import { loadSettings } from './settings';
 import { alertText } from './useAlerts';
-
-interface WidgetBridge {
-  sync(data: { symbols: string; alerts: string }): Promise<{ fired: Record<string, number> }>;
-  askNotifications(): Promise<void>;
-  addListener(event: 'openSymbol', listener: (data: { symbol?: string }) => void): Promise<unknown>;
-}
-
-const bridge = registerPlugin<WidgetBridge>('WidgetBridge');
+import { widgetBridge as bridge } from './widgetBridge';
 
 /** La app ha cambiado sus alertas. */
 export const ALERTS_SAVED = 'kairos:alerts-saved';

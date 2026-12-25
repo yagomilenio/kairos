@@ -2,14 +2,9 @@
  * Claves de las fuentes de acciones. En Android viven en la carpeta que Auto Backup excluye,
  * con una copia en memoria para leerlas sin esperar. En la web, en localStorage.
  */
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { widgetBridge as bridge } from './widgetBridge';
 
-interface KeyBridge {
-  loadKeys(): Promise<Record<string, string>>;
-  saveKey(data: { name: string; value: string }): Promise<void>;
-}
-
-const bridge = registerPlugin<KeyBridge>('WidgetBridge');
 const memory = new Map<string, string>();
 const isAndroid = () => Capacitor.getPlatform() === 'android';
 
