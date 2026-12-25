@@ -249,7 +249,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
       )}
       {symbols.length === 0 ? (
         <div className="muted" style={{ padding: '6px 10px' }}>
-          La watchlist está vacía.
+          No hay criptomonedas en la watchlist.
         </div>
       ) : (
         <div className="screener-scroll">
