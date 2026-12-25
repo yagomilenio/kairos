@@ -18,9 +18,9 @@ const feedError = (e: unknown): string => {
   return errMsg(e);
 };
 
-/** Red, espera agotada o error del servidor: merece otro intento. Una clave o un símbolo mal, no. */
+/** Red, espera agotada, error del servidor o 429 de Binance: merece otro intento. Una clave o un símbolo mal, no. */
 const isTransient = (e: unknown): boolean =>
-  e instanceof TypeError || e instanceof TransientError || (e instanceof Error && (e.name === 'TimeoutError' || /^(Binance|Twelve Data|Alpha Vantage) 5\d\d/.test(e.message)));
+  e instanceof TypeError || e instanceof TransientError || (e instanceof Error && (e.name === 'TimeoutError' || /^(Binance (429|5\d\d)|(Twelve Data|Alpha Vantage) 5\d\d)/.test(e.message)));
 
 export interface FeedHandlers {
   /** Histórico (carga inicial o tramo antiguo): no pisa lo que ya haya llegado en directo. */
