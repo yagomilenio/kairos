@@ -92,7 +92,23 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
   return rows;
 }
 
+/**
+ * Alpha Vantage fecha la semana y el mes con su último día de sesión, que cambia mientras el periodo
+ * sigue abierto: se pasan a su inicio (lunes o día 1, UTC) para que cada periodo sea una sola vela.
+ */
+function periodStart(time: number, interval: Interval): number {
+  const d = new Date(time);
+  if (interval === '1w') return time - ((d.getUTCDay() + 6) % 7) * 86_400_000;
+  if (interval === '1M') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  return time;
+}
+
 export async function fetchAlphaCandles(symbol: string, interval: Interval, limit = 1000): Promise<Candle[]> {
+  const rows = await fetchSeries(symbol, interval, limit);
+  return rows.map((c) => ({ ...c, time: periodStart(c.time, interval) }));
+}
+
+async function fetchSeries(symbol: string, interval: Interval, limit: number): Promise<Candle[]> {
   const parts = stockParts(symbol);
   const fn = SERIES[interval];
   if (!parts || !fn) throw new Error(`Alpha Vantage no ofrece velas de ${interval} para ${symbol}`);
