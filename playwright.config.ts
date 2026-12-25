@@ -25,5 +25,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Client ID ficticio: sin él no se muestra la sincronización con Google. Los tests no llaman a Google.
+    env: { VITE_GOOGLE_CLIENT_ID: 'e2e-client-id' },
   },
 });

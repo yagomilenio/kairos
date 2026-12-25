@@ -36,7 +36,15 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
         pide una clave de Alpha Vantage
       </a>
       .{' '}
-      <input type="password" aria-label="Clave de Alpha Vantage" value={key} onChange={(e) => setKey(e.target.value)} />{' '}
+      <input
+        type="password"
+        aria-label="Clave de Alpha Vantage"
+        value={key}
+        onChange={(e) => setKey(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save();
+        }}
+      />{' '}
       <button onClick={save}>Guardar clave de Alpha Vantage</button>
       {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
     </div>

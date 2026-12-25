@@ -251,3 +251,19 @@ test('Espacio elige la fila del screener igual que Intro', async ({ page, mock }
   await page.getByRole('region', { name: 'Screener' }).locator('tbody tr', { hasText: 'ETHUSDT' }).press(' ');
   await expect.poll(() => mock.requests.at(-1)?.searchParams.get('symbol')).toBe('ETHUSDT');
 });
+
+test('con un diálogo abierto, los atajos no tocan los dibujos de detrás', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  await page.getByRole('button', { name: 'Avisos en el móvil' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Avisos en el móvil' });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Control+z');
+  expect(await storedDrawings(page)).toHaveLength(1);
+  // Pulsar en el texto del diálogo quita el foco del botón.
+  await dialog.getByRole('heading').click();
+  await page.keyboard.press('Control+z');
+  expect(await storedDrawings(page)).toHaveLength(1);
+});

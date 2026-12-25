@@ -212,6 +212,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      // Con un diálogo modal abierto, los atajos no deben actuar sobre lo que queda detrás.
+      if (t.closest?.('dialog[open]')) return;
       // En un desplegable, Supr y Retroceso no deben borrar dibujos; el resto de atajos sí valen.
       if (t.tagName === 'SELECT' && (e.key === 'Delete' || e.key === 'Backspace')) return;
       if (showSettings && e.key === 'Escape') {

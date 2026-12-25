@@ -318,3 +318,18 @@ test('al volver de 1y a 1d el gráfico se vuelve a encuadrar', async ({ page, mo
   await writeFile(info.snapshotPath('antes.png'), before);
   expect(await shot()).toMatchSnapshot('antes.png', { maxDiffPixelRatio: 0.01 });
 });
+
+test('la clave de Alpha Vantage también se guarda con Intro', async ({ page, mock: _mock }) => {
+  const urls = await mockAlpha(page, alphaDaily);
+  await page.route('https://api.twelvedata.com/time_series*', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { status: 'error', code: 403, message: 'Symbol not available with your plan' },
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:twelvedata:key', 'buena'));
+  await openFairfax(page);
+  await page.getByLabel('Clave de Alpha Vantage').fill('alfa');
+  await page.getByLabel('Clave de Alpha Vantage').press('Enter');
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+});

@@ -1,8 +1,8 @@
 /** Página de presentación ("/"): qué es Kairos, y Google como opción. */
 import { useEffect, useRef, useState } from 'react';
 import { Demo } from './Demo';
-import { createDriveClient, syncWithDrive } from './drive';
-import { getToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
+import { createDriveClient, DriveError, syncWithDrive } from './drive';
+import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, syncAvailable } from './google-auth';
 import { Intro, useScrollEffects } from './Intro';
 import { Journey } from './Journey';
 import { Logo } from './Logo';
@@ -35,6 +35,11 @@ export function Home() {
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       setSync({ busy: false, msg: 'Sincronizado' });
     } catch (e) {
+      if (e instanceof DriveError && e.status === 401) {
+        invalidateToken();
+        setSync({ busy: false, msg: 'La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.' });
+        return;
+      }
       setSync({ busy: false, msg: errMsg(e) });
     }
   };
