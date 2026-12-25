@@ -34,3 +34,18 @@ test('Intro sin resultados no cambia el símbolo ni cierra la lista', async ({ p
   await search.press('Escape');
   await expect(search).toHaveValue('BTCUSDT');
 });
+
+test('con poca altura, las flechas mantienen a la vista la opción activa', async ({ page, mock: _mock }) => {
+  await page.setViewportSize({ width: 844, height: 150 });
+  await page.goto('/#/graficas');
+  const search = page.getByRole('combobox', { name: 'Símbolo' });
+  await search.click();
+  await search.fill('a');
+  await expect.poll(() => page.getByRole('listbox').getByRole('option').count()).toBeGreaterThan(4);
+  await search.press('ArrowUp');
+  await expect(page.getByRole('listbox').getByRole('option').last()).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('listbox').getByRole('option').last()).toBeInViewport({ ratio: 1 });
+  // Y al dar la vuelta hasta la primera.
+  await search.press('ArrowDown');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeInViewport({ ratio: 1 });
+});
