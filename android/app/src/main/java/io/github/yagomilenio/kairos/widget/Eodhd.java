@@ -69,7 +69,7 @@ final class Eodhd {
         return time < lastClose(now) - 24 * 60 * 60_000L;
     }
 
-    /** Último cierre de sesión (lunes a viernes; no conoce los festivos). */
+    /** Último cierre de sesión; no tiene en cuenta los cierres anticipados. */
     private static long lastClose(long now) {
         Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
         c.setTimeInMillis(now);
@@ -77,19 +77,22 @@ final class Eodhd {
         c.set(Calendar.MINUTE, LAST_MINUTE % 60);
         c.set(Calendar.SECOND, 0);
         c.set(Calendar.MILLISECOND, 0);
-        while (c.getTimeInMillis() > now || c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY
-                || c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+        while (c.getTimeInMillis() > now || !tradingDay(c)) {
             c.add(Calendar.DATE, -1);
         }
         return c.getTimeInMillis();
     }
 
+    private static boolean tradingDay(Calendar c) {
+        int day = c.get(Calendar.DAY_OF_WEEK);
+        return day != Calendar.SATURDAY && day != Calendar.SUNDAY && !Calc.torontoHoliday(c);
+    }
+
     private static boolean open(long now) {
         Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
         c.setTimeInMillis(now);
-        int day = c.get(Calendar.DAY_OF_WEEK);
         int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        return day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 9 * 60 + 30 && minute < LAST_MINUTE;
+        return tradingDay(c) && minute >= 9 * 60 + 30 && minute < LAST_MINUTE;
     }
 
     /**

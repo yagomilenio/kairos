@@ -87,7 +87,7 @@ final class Calc {
     }
 
     /** Festivos de la bolsa de Toronto. Solo vale para días entre semana. */
-    private static boolean torontoHoliday(Calendar c) {
+    static boolean torontoHoliday(Calendar c) {
         int month = c.get(Calendar.MONTH);
         int date = c.get(Calendar.DAY_OF_MONTH);
         int day = c.get(Calendar.DAY_OF_WEEK);
