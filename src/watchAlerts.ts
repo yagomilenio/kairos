@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { evaluateAlerts, loadAlerts } from './alerts';
-import { alphaStale, usesAlpha } from './alphavantage';
+import { usesAlpha } from './alphavantage';
 import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
 import type { KV } from './drawings';
@@ -44,8 +44,7 @@ export const pollableStocks = (symbols: string[], key: string): string[] =>
 /** Precio con el que evaluar una acción, o null si solo hay un cierre caducado. */
 export async function stockAlertPrice(symbol: string, key: string, signal: AbortSignal): Promise<number | null> {
   const { price, stale } = await fetchStockQuote(symbol, key, signal, QUOTE_MAX_AGE_MS);
-  // alphaStale mira la caché de Alpha Vantage, que no dice nada de un dato de EODHD
-  return stale || (!usesEodhd(symbol) && alphaStale(symbol, '1d')) ? null : price;
+  return stale ? null : price;
 }
 
 /** Vigila las alertas de la watchlist salvo el símbolo abierto, que ya lo evalúa useAlerts. */

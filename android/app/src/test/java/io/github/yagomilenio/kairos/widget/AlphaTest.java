@@ -1,0 +1,61 @@
+package io.github.yagomilenio.kairos.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class AlphaTest {
+    private static final long NOW = 1_798_200_000_000L;
+    private static final long HOUR = 3_600_000L;
+    private static final String BODY = "{\"Time Series (Daily)\":{"
+            + "\"2026-12-23\":{\"2. high\":\"23\",\"3. low\":\"21\",\"4. close\":\"22\"},"
+            + "\"2026-12-22\":{\"2. high\":\"21\",\"3. low\":\"19\",\"4. close\":\"20\"}}}";
+
+    private final JSONObject state = new JSONObject();
+    private int calls;
+
+    private Alpha.Close get(long now, String body) throws Exception {
+        return Alpha.get(state, "FFH", now, () -> {
+            calls++;
+            if (body == null) throw new java.io.IOException();
+            return body;
+        }, s -> {});
+    }
+
+    @Test
+    public void leeElUltimoCierreYElAnterior() throws Exception {
+        Alpha.Close c = get(NOW, BODY);
+        assertEquals(22, c.price, 0);
+        assertEquals(20, c.previous, 0);
+        assertEquals(23, c.high, 0);
+        assertEquals(21, c.low, 0);
+        assertEquals(1_797_984_000_000L, c.time);
+        assertFalse(c.stale);
+    }
+
+    @Test
+    public void laCacheVigenteNoGastaCupo() throws Exception {
+        get(NOW, BODY);
+        get(NOW + 5 * HOUR, BODY);
+        assertEquals(1, calls);
+    }
+
+    @Test
+    public void siFallaDaElCierreGuardadoComoCaducadoYNoInsiste() throws Exception {
+        get(NOW, BODY);
+        assertTrue(get(NOW + 7 * HOUR, null).stale);
+        assertTrue(get(NOW + 7 * HOUR + 60_000, BODY).stale);
+        assertEquals(2, calls);
+    }
+
+    @Test
+    public void unAvisoDeCupoNoSeGuardaComoDato() {
+        assertThrows(ApiException.class, () -> get(NOW, "{\"Information\":\"25 requests per day\"}"));
+        assertThrows(ApiException.class, () -> get(NOW + 60_000, BODY));
+        assertEquals(1, calls);
+    }
+}

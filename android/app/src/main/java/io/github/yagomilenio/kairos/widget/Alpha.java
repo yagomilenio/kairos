@@ -1,0 +1,115 @@
+package io.github.yagomilenio.kairos.widget;
+
+import android.content.Context;
+import android.net.Uri;
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Cierres diarios de Toronto (Alpha Vantage, 25 consultas al día): respaldo de EODHD en el widget y las alertas. */
+final class Alpha {
+    static final String KEY_NAME = "kairos:alphavantage:key";
+    private static final long TTL = 6 * 60 * 60_000L;
+    /** Cada intento gasta cupo, también el fallido. */
+    private static final long ERROR_TTL = 60 * 60_000L;
+
+    static final class Close {
+        long time;
+        double price, previous, high, low;
+        /** De una descarga caducada: se enseña, pero no dispara alertas. */
+        boolean stale;
+    }
+
+    private Alpha() {}
+
+    static boolean configured(Context c) {
+        return !Store.keys(c).optString(KEY_NAME, "").isEmpty();
+    }
+
+    static synchronized Close quote(Context c, String ticker, long now)
+            throws IOException, JSONException, ApiException {
+        String key = Store.keys(c).optString(KEY_NAME, "");
+        if (key.isEmpty()) throw new ApiException("Falta la clave de Alpha Vantage");
+        AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "alphavantage.json"));
+        JSONObject state;
+        try {
+            state = new JSONObject(new String(file.readFully(), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            state = new JSONObject();
+        }
+        String url = "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol="
+                + Uri.encode(ticker.replace('.', '-')) + ".TRT&apikey=" + Uri.encode(key);
+        return get(state, ticker, now, () -> Api.download(url), s -> {
+            FileOutputStream out = file.startWrite();
+            try {
+                out.write(s.toString().getBytes(StandardCharsets.UTF_8));
+                file.finishWrite(out);
+            } catch (IOException e) {
+                file.failWrite(out);
+                throw e;
+            }
+        });
+    }
+
+    static Close get(JSONObject state, String ticker, long now, Eodhd.Source source, Eodhd.Sink sink)
+            throws IOException, JSONException, ApiException {
+        JSONObject entry = state.optJSONObject(ticker);
+        if (entry == null) state.put(ticker, entry = new JSONObject());
+        String cached = entry.optString("body");
+        boolean fresh = !cached.isEmpty() && now - entry.optLong("at") < TTL;
+        if (!fresh && now >= entry.optLong("retry")) {
+            entry.put("retry", now + ERROR_TTL);
+            sink.save(state); // antes de llamar, por si el proceso muere
+            try {
+                String body = source.download();
+                Close c = parse(body);
+                entry.put("body", body).put("at", now).put("retry", 0);
+                sink.save(state);
+                return c;
+            } catch (IOException | JSONException | ApiException e) {
+                if (cached.isEmpty()) throw e;
+            }
+        }
+        if (cached.isEmpty()) throw new ApiException("Sin datos de Alpha Vantage");
+        Close c = parse(cached);
+        c.stale = !fresh;
+        return c;
+    }
+
+    private static Close parse(String body) throws JSONException, ApiException {
+        JSONObject days = new JSONObject(body).optJSONObject("Time Series (Daily)");
+        // los avisos de cupo y los errores llegan sin serie
+        if (days == null) throw new ApiException("Alpha Vantage no ha dado datos");
+        List<String> dates = new ArrayList<>();
+        for (Iterator<String> i = days.keys(); i.hasNext(); ) dates.add(i.next());
+        if (dates.size() < 2) throw new ApiException("Alpha Vantage no ha dado datos");
+        Collections.sort(dates);
+        String date = dates.get(dates.size() - 1);
+        JSONObject last = days.getJSONObject(date);
+        Close c = new Close();
+        c.price = last.getDouble("4. close");
+        c.high = last.getDouble("2. high");
+        c.low = last.getDouble("3. low");
+        c.previous = days.getJSONObject(dates.get(dates.size() - 2)).getDouble("4. close");
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        try {
+            c.time = format.parse(date).getTime();
+        } catch (ParseException e) {
+            throw new ApiException("Alpha Vantage no ha dado datos");
+        }
+        return c;
+    }
+}

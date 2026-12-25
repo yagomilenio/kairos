@@ -1,6 +1,6 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
 import { timeoutSignal } from './abort';
-import { fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
@@ -11,6 +11,22 @@ export interface Quote {
   changePct: number;
   /** Cotización atrasada: se enseña marcada y no dispara alertas. */
   stale?: boolean;
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
+  source?: 'eodhd' | 'alpha';
+  /** Momento del dato en milisegundos; va con source. */
+  time?: number;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** Aviso que acompaña al precio; vacío si no hay nada que advertir. */
+export function quoteNote({ source, time, stale }: Quote): string {
+  if (!source || time === undefined) return stale ? 'antiguo' : '';
+  const d = new Date(time);
+  // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
+  if (source === 'alpha') return `cierre del ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${stale ? 'antiguo' : 'retrasado'}, ${when}`;
 }
 
 /** Cada acción cuesta una consulta del cupo gratuito (8 por minuto, 800 al día). */
@@ -34,18 +50,36 @@ export function parseQuote(body: unknown): Quote {
   return { price, changePct };
 }
 
+/** Último cierre frente al anterior, con la misma caché que la gráfica. */
+async function alphaQuote(symbol: string): Promise<Quote> {
+  const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
+  if (!last) throw new Error('Sin datos de Alpha Vantage');
+  return {
+    price: last.close,
+    changePct: (last.close / prev.close - 1) * 100,
+    stale: alphaStale(symbol, '1d'),
+    source: 'alpha',
+    time: last.time,
+  };
+}
+
 export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
   // la caché y el cupo de EODHD van en el puente nativo
   if (usesEodhd(symbol)) {
-    const q = await fetchEodhdQuote(symbol);
-    return { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale };
+    let delayed: Quote;
+    try {
+      const q = await fetchEodhdQuote(symbol);
+      delayed = { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale, source: 'eodhd', time: q.time };
+    } catch (e) {
+      if (!usesAlpha(symbol)) throw e;
+      return alphaQuote(symbol);
+    }
+    if (!delayed.stale || !usesAlpha(symbol)) return delayed;
+    // caché caducada de EODHD: el cierre de Alpha Vantage solo la sustituye si es posterior
+    const close = await alphaQuote(symbol).catch(() => null);
+    return close && close.time! > delayed.time! ? close : delayed;
   }
-  if (usesAlpha(symbol)) {
-    // último cierre frente al anterior, con la misma caché que la gráfica
-    const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
-    if (!last) throw new Error('Sin datos de Alpha Vantage');
-    return { price: last.close, changePct: (last.close / prev.close - 1) * 100 };
-  }
+  if (usesAlpha(symbol)) return alphaQuote(symbol);
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;
