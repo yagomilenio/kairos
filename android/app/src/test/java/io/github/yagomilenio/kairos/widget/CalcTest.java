@@ -73,4 +73,11 @@ public class CalcTest {
         ApiException e = assertThrows(ApiException.class, () -> Parse.quote("{\"status\":\"error\",\"code\":429}"));
         assertEquals("Sin cuota de Twelve Data", e.getMessage());
     }
+
+    @Test
+    public void keepsTheSameDigitsAsTheWeb() {
+        assertEquals("2,3456", Calc.price(2.3456));
+        assertEquals("12,35", Calc.price(12.3456));
+        assertEquals("0,000000004123", Calc.price(0.000000004123));
+    }
 }
