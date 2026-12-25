@@ -73,7 +73,7 @@ async function mockCoinGecko(page: Page): Promise<URL[]> {
 async function openScreener(page: Page) {
   await page.goto('/#/graficas');
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
-  const screener = page.getByRole('region', { name: 'Screener' });
+  const screener = page.getByRole('main', { name: 'Screener' });
   await expect(screener).toBeVisible();
   return screener;
 }
@@ -153,7 +153,7 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await expect(tools.locator('button.on')).toHaveText('Rectángulo');
 
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
-  const screener = page.getByRole('region', { name: 'Screener' });
+  const screener = page.getByRole('main', { name: 'Screener' });
   await expect(screener).toBeVisible();
   const picker = screener.locator('details.col-picker');
   await screener.getByText('Columnas', { exact: true }).click();

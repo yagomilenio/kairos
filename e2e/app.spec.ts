@@ -248,7 +248,7 @@ test('al entrar en replay el foco pasa a Play', async ({ page, mock }) => {
 test('Espacio elige la fila del screener igual que Intro', async ({ page, mock }) => {
   await ready(page, mock);
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
-  await page.getByRole('region', { name: 'Screener' }).locator('tbody tr', { hasText: 'ETHUSDT' }).press(' ');
+  await page.getByRole('main', { name: 'Screener' }).locator('tbody tr', { hasText: 'ETHUSDT' }).press(' ');
   await expect.poll(() => mock.requests.at(-1)?.searchParams.get('symbol')).toBe('ETHUSDT');
 });
 

@@ -16,7 +16,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
 
   return (
     <section className="alerts" aria-label="Alertas de precio">
-      <h3>Alertas</h3>
+      <h2>Alertas</h2>
       {api.notices.map((n) => (
         <div key={n.id} className="alert-notice" role="alert">
           <span>{n.text}</span>

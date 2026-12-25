@@ -382,6 +382,7 @@ export function App() {
             <button
               key={iv}
               className={iv === settings.interval ? 'on' : ''}
+              aria-pressed={iv === settings.interval}
               onClick={() => setSettings((v) => ({ ...v, interval: iv }))}
             >
               {iv}
@@ -423,7 +424,7 @@ export function App() {
         <ExportMenu disabled={bars.length === 0} onCsv={exportCsv} onPng={exportPng} />
         {/* En la app, Ajustes está en la pantalla de inicio. */}
         {!Capacitor.isNativePlatform() && (
-          <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}>
+          <button className={showSettings ? 'on' : ''} aria-expanded={showSettings} onClick={() => setShowSettings((v) => !v)}>
             Ajustes
           </button>
         )}
@@ -436,10 +437,11 @@ export function App() {
         <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
-      <div className="main">
-        <aside className="tools">
+      <main className="main">
+        <h1 className="sr-only">Gráfica de {settings.symbol}</h1>
+        <aside className="tools" aria-label="Herramientas de dibujo">
           {TOOLS.map(([t, label]) => (
-            <button key={t} className={t === tool ? 'on' : ''} disabled={eur && t !== 'cursor'} onClick={() => setTool(t)}>
+            <button key={t} className={t === tool ? 'on' : ''} aria-pressed={t === tool} disabled={eur && t !== 'cursor'} onClick={() => setTool(t)}>
               {label}
             </button>
           ))}
@@ -455,7 +457,7 @@ export function App() {
           </button>
         </aside>
 
-        <section className="chart" style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
+        <section className="chart" aria-label="Gráfico" style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
@@ -516,8 +518,8 @@ export function App() {
             </div>
         </section>
 
-        <aside className="watch">
-          <h3>Watchlist</h3>
+        <aside className="watch" aria-label="Lista de seguimiento">
+          <h2>Watchlist</h2>
           <button
             onClick={() =>
               setSettings((v) => ({
@@ -531,7 +533,7 @@ export function App() {
           <ul>
             {settings.watchlist.map((s) => (
               <li key={s} className={s === settings.symbol ? 'on' : ''}>
-                <button className="link" onClick={() => changeSymbol(s)}>
+                <button className="link" aria-current={s === settings.symbol ? 'true' : undefined} onClick={() => changeSymbol(s)}>
                   {s}
                 </button>
                 <button
@@ -556,7 +558,7 @@ export function App() {
             readOnly={eur}
           />
         </aside>
-      </div>
+      </main>
 
       {home && !showScreener && (
         <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />

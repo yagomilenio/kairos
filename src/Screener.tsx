@@ -281,6 +281,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                 <tr
                   key={symbol}
                   className={symbol === current ? 'on' : ''}
+                  aria-current={symbol === current ? 'true' : undefined}
                   tabIndex={0}
                   onClick={() => onSelect(symbol)}
                   onKeyDown={(e) => {
