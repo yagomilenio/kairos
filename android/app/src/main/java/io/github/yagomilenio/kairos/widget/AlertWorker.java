@@ -28,8 +28,6 @@ import org.json.JSONObject;
 public final class AlertWorker extends Worker {
     private static final String PERIODIC = "kairos-alerts";
     private static final String CHANNEL = "price-alerts";
-    /** Margen tras el cierre de la bolsa para mirar el último precio de la sesión. */
-    private static final long AFTER_CLOSE_MS = TimeUnit.MINUTES.toMillis(20);
 
     public AlertWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -72,7 +70,8 @@ public final class AlertWorker extends Worker {
         SharedPreferences prefs = Store.prefs(c);
         Api api = new Api(Store.twelveKey(c));
         long now = System.currentTimeMillis();
-        boolean stocks = Calc.usMarketOpen(now) || Calc.usMarketOpen(now - AFTER_CLOSE_MS);
+        boolean stocks = Calc.alertStocksDue(prefs.getLong("alertStocksAt", 0), now);
+        boolean complete = true;
         try {
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
             List<String> ids = new ArrayList<>();
@@ -89,10 +88,12 @@ public final class AlertWorker extends Worker {
                     if (Config.isStock(symbol)) prefs.edit().putString("alertCursor", id).apply();
                     if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
                 } catch (ApiException | IOException | JSONException e) {
+                    if (Config.isStock(symbol)) complete = false;
                     continue; // se reintenta en el siguiente ciclo
                 }
                 fire(c, id, symbol, alert.getString("text"));
             }
+            if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).apply();
         } catch (JSONException e) {
             return Result.failure();
         }
