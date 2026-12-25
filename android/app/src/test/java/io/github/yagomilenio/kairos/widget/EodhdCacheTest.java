@@ -61,4 +61,12 @@ public class EodhdCacheTest {
         assertThrows(IOException.class,
                 () -> Eodhd.get(new JSONObject(), "FFH", at("2026-12-23T15:00:00Z"), OFFLINE, s -> {}));
     }
+
+    @Test
+    public void enSesionElDatoDeAyerEsAntiguo() {
+        long monday = at("2026-12-21T15:00:00Z");
+        assertTrue(Eodhd.stale(monday, at("2026-12-22T15:00:00Z")));
+        // recién abierta, con 20 min de retraso aún no puede haber dato de hoy
+        assertFalse(Eodhd.stale(at("2026-12-21T21:00:00Z"), at("2026-12-22T14:35:00Z")));
+    }
 }

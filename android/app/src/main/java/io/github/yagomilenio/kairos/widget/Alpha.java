@@ -28,7 +28,7 @@ final class Alpha {
     static final class Close {
         long time;
         double price, previous, high, low;
-        /** De una descarga caducada: se enseña, pero no dispara alertas. */
+        /** De una descarga caducada o de una sesión anterior: se enseña, pero no dispara alertas. */
         boolean stale;
     }
 
@@ -77,6 +77,7 @@ final class Alpha {
                 Close c = parse(body);
                 entry.put("body", body).put("at", now).put("retry", 0);
                 sink.save(state);
+                c.stale = oldSession(c, now);
                 return c;
             } catch (IOException | JSONException | ApiException e) {
                 if (cached.isEmpty()) throw e;
@@ -84,8 +85,13 @@ final class Alpha {
         }
         if (cached.isEmpty()) throw new ApiException("Sin datos de Alpha Vantage");
         Close c = parse(cached);
-        c.stale = !fresh;
+        c.stale = !fresh || oldSession(c, now);
         return c;
+    }
+
+    /** El cierre solo trae fecha: se compara el final de ese día con la última sesión abierta. */
+    private static boolean oldSession(Close c, long now) {
+        return Eodhd.stale(c.time + 24 * 60 * 60_000L - 1, now);
     }
 
     private static Close parse(String body) throws JSONException, ApiException {

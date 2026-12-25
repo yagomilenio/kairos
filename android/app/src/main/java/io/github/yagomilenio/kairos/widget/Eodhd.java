@@ -64,9 +64,23 @@ final class Eodhd {
         return parse(cached);
     }
 
-    /** Anterior en más de un día al último cierre: ya no puede pasar por actual. */
+    /** Anterior a la última sesión que ya puede haber dado precios: no puede pasar por actual. */
     static boolean stale(long time, long now) {
-        return time < lastClose(now) - 24 * 60 * 60_000L;
+        return time < lastOpen(now);
+    }
+
+    /** Apertura de la última sesión abierta hace al menos 20 min, el retraso de los datos. */
+    private static long lastOpen(long now) {
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
+        c.setTimeInMillis(now);
+        c.set(Calendar.HOUR_OF_DAY, 9);
+        c.set(Calendar.MINUTE, 30);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        while (c.getTimeInMillis() + 20 * 60_000L > now || !tradingDay(c)) {
+            c.add(Calendar.DATE, -1);
+        }
+        return c.getTimeInMillis();
     }
 
     /** Último cierre de sesión; no tiene en cuenta los cierres anticipados. */

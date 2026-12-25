@@ -4,6 +4,7 @@ import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
 import { saveFailed } from './backup';
 import { checkWatched, hasActiveAlerts, pollableStocks, stockAlertPrice } from './watchAlerts';
+import { lastSessionDay } from './torontoCalendar';
 
 const memStore = (): KV => {
   const data = new Map<string, string>();
@@ -38,7 +39,7 @@ describe('alertas de la watchlist', () => {
 describe('cierres caducados de Alpha Vantage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const row = (close: number) => ({ time: close, open: close, high: close, low: close, close, volume: 1 });
+  const row = (close: number) => ({ time: lastSessionDay(Date.now()), open: close, high: close, low: close, close, volume: 1 });
 
   it.each([
     ['CA:NUEVA', 0, 11],

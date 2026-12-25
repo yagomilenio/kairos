@@ -4,6 +4,7 @@ import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
+import { lastSessionDay } from './torontoCalendar';
 
 export const ALPHA_KEY_STORAGE = 'kairos:alphavantage:key';
 export const ALPHA_INTERVALS: readonly Interval[] = ['1d', '1w', '1M', '1y'];
@@ -32,13 +33,13 @@ function noticeError(notice: string): Error {
   return new Error(`Alpha Vantage: ${notice}`);
 }
 const pending = new Map<string, Promise<Candle[]>>();
-/** Hora de la última descarga buena, por si no se pudo guardar en localStorage. */
-const fetched = new Map<string, number>();
+/** Última descarga buena, por si no se pudo guardar en localStorage. */
+const fetched = new Map<string, { at: number; rows: Candle[] }>();
 
 const cacheId = (ticker: string, interval: Interval): string => `kairos:alphavantage:cache:${ticker}:${interval}`;
 
 /**
- * ¿Los cierres de este valor vienen de una descarga caducada? Sin red o sin cupo se siguen enseñando,
+ * ¿Los cierres de este valor vienen de una descarga caducada o son de una sesión anterior? Se siguen enseñando,
  * pero no valen para disparar alertas. Fuera de Alpha Vantage siempre es false.
  */
 export function alphaStale(symbol: string, interval: Interval, now = Date.now()): boolean {
@@ -46,8 +47,11 @@ export function alphaStale(symbol: string, interval: Interval, now = Date.now())
   if (!parts || !usesAlpha(symbol)) return false;
   // Las velas anuales salen de las mensuales.
   const id = cacheId(parts.ticker, interval === '1y' ? '1M' : interval);
-  const at = Math.max(fetched.get(id) ?? 0, readCache(id)?.at ?? 0);
-  return now - at >= TTL_MS;
+  const memory = fetched.get(id);
+  const stored = readCache(id);
+  const hit = (memory?.at ?? 0) > (stored?.at ?? 0) ? memory : stored;
+  // Las filas guardadas conservan la fecha del último día de sesión, también las semanales y mensuales.
+  return !hit || now - hit.at >= TTL_MS || (hit.rows.at(-1)?.time ?? 0) < lastSessionDay(now);
 }
 
 export function alphaKey(): string {
@@ -101,7 +105,7 @@ async function request(id: string, fn: string, ticker: string): Promise<Candle[]
     if (e instanceof Error && !(e instanceof SyntaxError)) e.message = e.message.split(p.get('apikey')!).join('***');
     throw e;
   }
-  fetched.set(id, Date.now());
+  fetched.set(id, { at: Date.now(), rows });
   try {
     localStorage.setItem(id, JSON.stringify({ at: Date.now(), rows }));
   } catch {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALPHA_KEY_STORAGE, fetchAlphaCandles, parseAlphaSeries, usesAlpha } from './alphavantage';
+import { ALPHA_KEY_STORAGE, alphaStale, fetchAlphaCandles, parseAlphaSeries, usesAlpha } from './alphavantage';
 
 const body = {
   'Time Series (Daily)': {
@@ -120,5 +120,30 @@ describe('fecha de las velas semanales y mensuales de Alpha Vantage', () => {
     store.set('kairos:alphavantage:cache:VIEJA:1w', JSON.stringify({ at: Date.now(), rows: [cached] }));
     const rows = await fetchAlphaCandles('CA:VIEJA', '1w');
     expect(rows[0].time).toBe(Date.parse('2026-12-21T00:00:00Z'));
+  });
+});
+
+describe('antigüedad del cierre de Alpha Vantage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['antes de abrir', 'CA:PREVIA', '2026-12-24T12:00:00Z', '2026-12-23', false],
+    ['con la sesión abierta', 'CA:ABIERTA', '2026-12-24T16:00:00Z', '2026-12-23', true],
+    ['en festivo', 'CA:FESTIVO', '2026-12-28T16:00:00Z', '2026-12-24', false],
+    ['tras el puente', 'CA:PUENTE', '2026-12-29T16:00:00Z', '2026-12-24', true],
+  ])('recién descargado %s', async (_, symbol, now, date, stale) => {
+    vi.useFakeTimers({ now: Date.parse(now) });
+    const store = new Map([[ALPHA_KEY_STORAGE, 'k']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    const row = body['Time Series (Daily)']['2026-12-23'];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ 'Time Series (Daily)': { [date]: row } }))));
+    await fetchAlphaCandles(symbol, '1d');
+    expect(alphaStale(symbol, '1d')).toBe(stale);
   });
 });

@@ -11,7 +11,7 @@ export interface TorontoQuote {
   time: number;
   close: number;
   previousClose: number;
-  /** Anterior en más de un día al último cierre. */
+  /** Anterior a la última sesión con precios. */
   stale: boolean;
 }
 

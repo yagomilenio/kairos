@@ -9,7 +9,7 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 public class AlphaTest {
-    private static final long NOW = 1_798_200_000_000L;
+    private static final long NOW = 1_798_113_600_000L; // 24-12 a las 12:00 UTC
     private static final long HOUR = 3_600_000L;
     private static final String BODY = "{\"Time Series (Daily)\":{"
             + "\"2026-12-23\":{\"2. high\":\"23\",\"3. low\":\"21\",\"4. close\":\"22\"},"
@@ -35,6 +35,12 @@ public class AlphaTest {
         assertEquals(21, c.low, 0);
         assertEquals(1_797_984_000_000L, c.time);
         assertFalse(c.stale);
+    }
+
+    @Test
+    public void unCierreRecienDescargadoPeroDeOtraSesionNoEsActual() throws Exception {
+        // 24-12 a las 16:00 UTC: la sesión está abierta y el último cierre es del 23
+        assertTrue(get(NOW + 4 * HOUR, BODY).stale);
     }
 
     @Test
