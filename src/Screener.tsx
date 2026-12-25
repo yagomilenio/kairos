@@ -242,11 +242,13 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           Powered by CoinGecko
         </a>
       </div>
-      {notes.length > 0 && (
-        <div className="err" style={{ padding: '0 10px 6px' }}>
-          {notes.join(' · ')}
-        </div>
-      )}
+      <div role="status">
+        {notes.length > 0 && (
+          <div className="err" style={{ padding: '0 10px 6px' }}>
+            {notes.join(' · ')}
+          </div>
+        )}
+      </div>
       {symbols.length === 0 ? (
         <div className="muted" style={{ padding: '6px 10px' }}>
           No hay criptomonedas en la watchlist.
