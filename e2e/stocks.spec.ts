@@ -77,7 +77,7 @@ test('Screener reúne cripto y acciones en pestañas y conserva lo cargado al ca
   await stocks.click();
 
   await page.getByRole('button', { name: '← Gráficas' }).click();
-  await expect(page.getByRole('region', { name: 'Screener' })).toHaveCount(0);
+  await expect(page.getByRole('main', { name: 'Screener' })).toHaveCount(0);
 });
 
 const series = {

@@ -31,12 +31,12 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
   };
 
   return (
-    <section className="screener" aria-label="Screener" ref={rootRef} tabIndex={-1}>
+    <main className="screener" aria-label="Screener" ref={rootRef} tabIndex={-1}>
       <div className="screener-head">
         <button className="screener-close" onClick={onClose}>
           ← Gráficas
         </button>
-        <strong>Screener</strong>
+        <h1 className="screener-title">Screener</h1>
         <div className="screener-tabs" role="tablist" aria-label="Mercado" onKeyDown={onKeyDown}>
           {SCREENER_TABS.map(([id, label]) => (
             <button
@@ -66,6 +66,6 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
           {visited.includes(id) && (id === 'crypto' ? <Screener {...crypto} /> : <Stocks />)}
         </div>
       ))}
-    </section>
+    </main>
   );
 }

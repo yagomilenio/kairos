@@ -32,7 +32,7 @@ body { background: var(--bg); color: var(--text); font: 12px 'Helvetica Neue', H
 .tools { border-right: 1px solid var(--border); }
 .tools[hidden] { display: none; }
 .watch { width: 180px; border-left: 1px solid var(--border); }
-.watch h3 { margin: 0 0 4px; font-size: 11px; font-weight: 400; text-transform: uppercase; color: var(--muted); }
+.watch h2 { margin: 0 0 4px; font-size: 11px; font-weight: 400; text-transform: uppercase; color: var(--muted); }
 .watch ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .watch li { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
 .watch li:hover { background: var(--hover); }
@@ -110,7 +110,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .tools { width: 132px; }
 .watch { width: 208px; }
 .tools button { text-align: left; }
-.tools button, .watch > button, .bar > button, .menu summary, .watch h3, .screener th button { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.tools button, .watch > button, .bar > button, .menu summary, .watch h2, .screener th button { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
 .menu { position: relative; }
 /* suele caer al borde derecho de la barra: se abre hacia dentro */
 .export-menu .menu-body { left: auto; right: 0; }
@@ -288,3 +288,6 @@ summary.home-option::-webkit-details-marker { display: none; }
 .favorites .pos { color: var(--up); }
 .favorites .neg { color: var(--down); }
 .bar .home-button { background: none; border: 0; padding: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.screener-title { margin: 0; font-size: inherit; }

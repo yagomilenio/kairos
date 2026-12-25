@@ -7,7 +7,7 @@ for (const name of ['Ajustes', 'Screener']) {
 
     const opener = page.getByRole('button', { name, exact: true });
     await opener.click();
-    const panel = page.getByRole('region', { name, exact: true });
+    const panel = page.getByRole(name === 'Screener' ? 'main' : 'region', { name, exact: true });
     await expect(panel).toBeFocused();
 
     await panel.getByRole('button', { name: /Cerrar|Gráficas/ }).first().click();
