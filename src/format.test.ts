@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisPrice, exact, fixed, parseNumber, significant } from './format';
+import { axisPrice, exact, fixed, parseNumber, shownSign, signedPct, significant, toneClass } from './format';
 
 describe('formato es-ES', () => {
   it('usa coma decimal y punto de millares', () => {
@@ -38,5 +38,21 @@ describe('parseNumber', () => {
   it('muestra el precio sin perder decimales', () => {
     expect(exact(90000)).toBe('90.000');
     expect(exact(0.00001234)).toBe('0,00001234');
+  });
+});
+
+describe('variaciones que redondean a cero', () => {
+  it('no llevan signo ni color', () => {
+    for (const v of [0, -0, 0.001, -0.001]) {
+      expect(signedPct(v)).toBe('0,00%');
+      expect(toneClass(v)).toBe('');
+    }
+    expect(signedPct(0.01)).toBe('+0,01%');
+    expect(toneClass(-0.01)).toBe('neg');
+  });
+
+  it('respeta los decimales que se enseñan', () => {
+    expect(shownSign(0.001, 3)).toBe(1);
+    expect(signedPct(-0.001, 3)).toBe('-0,001%');
   });
 });

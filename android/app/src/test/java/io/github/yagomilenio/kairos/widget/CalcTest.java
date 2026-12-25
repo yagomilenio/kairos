@@ -32,6 +32,12 @@ public class CalcTest {
         assertEquals("0,00001235", Calc.price(0.000012345678));
         assertEquals("+2,14%", Calc.pct(2.14));
         assertEquals("-0,82%", Calc.pct(-0.82));
+        for (double zero : new double[] {0, -0.0, 0.001, -0.001}) {
+            assertEquals("0,00%", Calc.pct(zero));
+            assertEquals(0, Calc.sign(zero));
+        }
+        assertEquals(1, Calc.sign(0.01));
+        assertEquals(-1, Calc.sign(-0.01));
         assertEquals(10, Calc.changePct(110, 100), 1e-9);
         assertEquals(0, Calc.changePct(110, 0), 1e-9);
     }

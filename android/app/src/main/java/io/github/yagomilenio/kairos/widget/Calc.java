@@ -179,7 +179,13 @@ final class Calc {
         return spanish("0.########").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
     }
 
+    /** Signo de una variación tal como se enseña: 0 si con dos decimales se queda en cero. */
+    static int sign(double v) {
+        return Math.abs(v) < 0.005 ? 0 : v > 0 ? 1 : -1;
+    }
+
     static String pct(double v) {
-        return (v >= 0 ? "+" : "") + spanish("0.00").format(v) + "%";
+        int sign = sign(v);
+        return (sign > 0 ? "+" : "") + spanish("0.00").format(sign == 0 ? 0 : v) + "%";
     }
 }
