@@ -12,6 +12,7 @@ export interface Update {
 interface UpdaterBridge {
   version(): Promise<{ versionName: string; versionCode: number }>;
   install(data: { url: string }): Promise<void>;
+  cancel(): Promise<void>;
 }
 
 const bridge = registerPlugin<UpdaterBridge>('Updater');
@@ -61,6 +62,11 @@ export async function checkUpdate(fetchFn: typeof fetch = fetch): Promise<Update
 /** Descarga el APK y abre el instalador de Android, que pide la confirmación final. */
 export function installUpdate(update: Update): Promise<void> {
   return bridge.install({ url: update.apkUrl });
+}
+
+/** Detiene la descarga en curso, si la hay, para que no se abra el instalador. */
+export function cancelUpdate(): Promise<void> {
+  return bridge.cancel();
 }
 
 export const RECHECK_MS = 10 * 60_000;

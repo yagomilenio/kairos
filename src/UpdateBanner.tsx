@@ -1,6 +1,6 @@
 /** Aviso de actualización de la app Android: comprueba al abrir y al volver, y descarga el APK de la release. */
 import { useEffect, useState } from 'react';
-import { installUpdate, watchUpdates, type Update } from './update';
+import { cancelUpdate, installUpdate, watchUpdates, type Update } from './update';
 
 const DISMISSED_KEY = 'kairos.updateDismissed';
 
@@ -19,6 +19,7 @@ export function UpdateBanner() {
   if (!update) return null;
 
   const dismiss = () => {
+    if (state === 'downloading') cancelUpdate().catch(() => {});
     localStorage.setItem(DISMISSED_KEY, update.version);
     setUpdate(null);
   };
@@ -29,7 +30,8 @@ export function UpdateBanner() {
       await installUpdate(update);
       setState('idle');
     } catch (e) {
-      setState((e as { code?: string }).code === 'PERMISSION' ? 'permission' : 'error');
+      const { code } = e as { code?: string };
+      setState(code === 'CANCELLED' ? 'idle' : code === 'PERMISSION' ? 'permission' : 'error');
     }
   };
 
@@ -45,7 +47,7 @@ export function UpdateBanner() {
       <button className="on" disabled={state === 'downloading'} onClick={install}>
         {state === 'downloading' ? 'Descargando…' : 'Actualizar'}
       </button>
-      <button onClick={dismiss}>Ahora no</button>
+      <button onClick={dismiss}>{state === 'downloading' ? 'Cancelar' : 'Ahora no'}</button>
     </div>
   );
 }
