@@ -50,24 +50,92 @@ final class Calc {
         return p == Period.D7 ? "1h" : p == Period.D30 ? "4h" : "15m";
     }
 
-    /** Sesión regular de la bolsa de EE. UU.; no tiene en cuenta los festivos. */
-    static boolean usMarketOpen(long now) {
+    /** Sesión regular de la bolsa del símbolo (NYSE o Toronto); no tiene en cuenta los cierres anticipados. */
+    static boolean marketOpen(String symbol, long now) {
         Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"), Locale.ROOT);
         c.setTimeInMillis(now);
         int day = c.get(Calendar.DAY_OF_WEEK);
         int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
         // un minuto más al final para recoger el cierre
-        return day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 9 * 60 + 30 && minute <= 16 * 60 + 1;
+        if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < 9 * 60 + 30 || minute > 16 * 60 + 1) return false;
+        return symbol.startsWith(Config.CA_STOCK_PREFIX) ? !torontoHoliday(c) : !usHoliday(c);
+    }
+
+    static boolean anyMarketOpen(Iterable<String> symbols, long now) {
+        for (String symbol : symbols) {
+            if (Config.isStock(symbol) && marketOpen(symbol, now)) return true;
+        }
+        return false;
+    }
+
+    /** Festivos de NYSE. Solo vale para días entre semana. */
+    private static boolean usHoliday(Calendar c) {
+        int month = c.get(Calendar.MONTH);
+        int date = c.get(Calendar.DAY_OF_MONTH);
+        boolean monday = c.get(Calendar.DAY_OF_WEEK) == Calendar.MONDAY;
+        int week = (date - 1) / 7 + 1;
+        // Año Nuevo en sábado no se traslada al viernes
+        return month == Calendar.JANUARY && (date == 1 || monday && (date == 2 || week == 3))
+                || month == Calendar.FEBRUARY && monday && week == 3
+                || goodFriday(c)
+                || month == Calendar.MAY && monday && date >= 25
+                || month == Calendar.JUNE && observed(c, 19)
+                || month == Calendar.JULY && observed(c, 4)
+                || month == Calendar.SEPTEMBER && monday && week == 1
+                || month == Calendar.NOVEMBER && c.get(Calendar.DAY_OF_WEEK) == Calendar.THURSDAY && week == 4
+                || month == Calendar.DECEMBER && observed(c, 25);
+    }
+
+    /** Festivos de la bolsa de Toronto. Solo vale para días entre semana. */
+    private static boolean torontoHoliday(Calendar c) {
+        int month = c.get(Calendar.MONTH);
+        int date = c.get(Calendar.DAY_OF_MONTH);
+        int day = c.get(Calendar.DAY_OF_WEEK);
+        boolean monday = day == Calendar.MONDAY;
+        int week = (date - 1) / 7 + 1;
+        return month == Calendar.JANUARY && (date == 1 || monday && date <= 3)
+                || month == Calendar.FEBRUARY && monday && week == 3
+                || goodFriday(c)
+                || month == Calendar.MAY && monday && date >= 18 && date <= 24
+                || month == Calendar.JULY && (date == 1 || monday && date <= 3)
+                || month == Calendar.AUGUST && monday && week == 1
+                || month == Calendar.SEPTEMBER && monday && week == 1
+                || month == Calendar.OCTOBER && monday && week == 2
+                // Navidad y el 26: si caen en fin de semana pasan al lunes o al martes
+                || month == Calendar.DECEMBER && (date == 25 || date == 26
+                        || (date == 27 || date == 28) && (monday || day == Calendar.TUESDAY));
+    }
+
+    /** Festivo de fecha fija en EE. UU.: en sábado pasa al viernes y en domingo al lunes. */
+    private static boolean observed(Calendar c, int holiday) {
+        int date = c.get(Calendar.DAY_OF_MONTH);
+        int day = c.get(Calendar.DAY_OF_WEEK);
+        return date == holiday
+                || date == holiday - 1 && day == Calendar.FRIDAY
+                || date == holiday + 1 && day == Calendar.MONDAY;
+    }
+
+    /** Dos días antes del domingo de Pascua (cómputo gregoriano). */
+    private static boolean goodFriday(Calendar c) {
+        int year = c.get(Calendar.YEAR);
+        int a = year % 19, b = year / 100, d = year % 100;
+        int h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+        int l = (32 + 2 * (b % 4) + 2 * (d / 4) - h - d % 4) % 7;
+        int n = h + l - 7 * ((a + 11 * h + 22 * l) / 451) + 114;
+        Calendar friday = (Calendar) c.clone();
+        friday.set(year, n / 31 - 1, n % 31 + 1);
+        friday.add(Calendar.DAY_OF_MONTH, -2);
+        return friday.get(Calendar.DAY_OF_YEAR) == c.get(Calendar.DAY_OF_YEAR);
     }
 
     /**
      * ¿Toca volver a pedir las acciones? Con la bolsa cerrada solo se recoge el cierre y, después, una vez
      * cada 6 h (por si hubo una sesión sin consultar). «complete»: no falta ni falló ninguna acción.
      */
-    static boolean stocksDue(boolean complete, long last, long now) {
+    static boolean stocksDue(boolean complete, long last, long now, Iterable<String> symbols) {
         long age = now - last;
         if (age < 14 * 60_000L) return false;
-        return !complete || age >= 6 * 3_600_000L || usMarketOpen(now) || usMarketOpen(last);
+        return !complete || age >= 6 * 3_600_000L || anyMarketOpen(symbols, now) || anyMarketOpen(symbols, last);
     }
 
     /**
@@ -79,8 +147,8 @@ final class Calc {
     }
 
     /** Alertas de acciones: en sesión siempre; cerrada, hasta recoger el cierre y después cada 6 h. */
-    static boolean alertStocksDue(long last, long now) {
-        return usMarketOpen(now) || usMarketOpen(last) || now - last >= 6 * 3_600_000L;
+    static boolean alertStocksDue(long last, long now, Iterable<String> symbols) {
+        return anyMarketOpen(symbols, now) || anyMarketOpen(symbols, last) || now - last >= 6 * 3_600_000L;
     }
 
     /** Los intervalos que no son múltiplos de 15 necesitan la alarma: la tarea periódica no los cumple. */

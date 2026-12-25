@@ -73,12 +73,17 @@ public final class AlertWorker extends Worker {
         SharedPreferences prefs = Store.prefs(c);
         Api api = new Api(Store.twelveKey(c));
         long now = System.currentTimeMillis();
-        boolean stocks = Calc.alertStocksDue(prefs.getLong("alertStocksAt", 0), now);
         boolean complete = true;
         try {
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
             List<String> ids = new ArrayList<>();
-            for (int i = 0; i < alerts.length(); i++) ids.add(alerts.getJSONObject(i).getString("id"));
+            List<String> symbols = new ArrayList<>();
+            for (int i = 0; i < alerts.length(); i++) {
+                JSONObject alert = alerts.getJSONObject(i);
+                ids.add(alert.getString("id"));
+                if (!fired(c).has(alert.getString("id"))) symbols.add(alert.getString("symbol"));
+            }
+            boolean stocks = Calc.alertStocksDue(prefs.getLong("alertStocksAt", 0), now, symbols);
             int start = AlertRule.start(ids, prefs.getString("alertCursor", ""));
             for (int i = 0; i < alerts.length(); i++) {
                 JSONObject alert = alerts.getJSONObject((start + i) % alerts.length());
