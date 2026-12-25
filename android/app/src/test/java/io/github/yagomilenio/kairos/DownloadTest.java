@@ -31,4 +31,17 @@ public class DownloadTest {
         assertFalse(download.unlessCancelled(() -> opened[0] = true));
         assertFalse(opened[0]);
     }
+
+    @Test
+    public void cancelarCortaLaConexionAbierta() {
+        Download download = new Download();
+        int[] closed = {0};
+        download.onCancel(() -> closed[0]++);
+        assertTrue(closed[0] == 0);
+        download.cancel();
+        assertTrue(closed[0] == 1);
+        // si ya estaba cancelada, la conexión nueva se corta al registrarla
+        download.onCancel(() -> closed[0]++);
+        assertTrue(closed[0] == 2);
+    }
 }
