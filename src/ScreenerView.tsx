@@ -1,7 +1,8 @@
-import { useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { Screener } from './Screener';
 import { SCREENER_TABS, tabForKey, type ScreenerTab } from './screenerTabs';
 import { Stocks } from './Stocks';
+import { usePanelFocus } from './usePanelFocus';
 
 type Props = ComponentProps<typeof Screener> & { onClose: () => void };
 
@@ -12,7 +13,7 @@ type Props = ComponentProps<typeof Screener> & { onClose: () => void };
 export function ScreenerView({ onClose, ...crypto }: Props) {
   const [tab, setTab] = useState<ScreenerTab>('crypto');
   const [visited, setVisited] = useState<readonly ScreenerTab[]>(['crypto']);
-  const rootRef = useRef<HTMLElement>(null);
+  const rootRef = usePanelFocus<HTMLElement>();
 
   const select = (next: ScreenerTab) => {
     // Un desplegable abierto en el panel que se oculta seguiría capturando Escape.
@@ -30,7 +31,7 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
   };
 
   return (
-    <section className="screener" aria-label="Screener" ref={rootRef}>
+    <section className="screener" aria-label="Screener" ref={rootRef} tabIndex={-1}>
       <div className="screener-head">
         <button className="screener-close" onClick={onClose}>
           ← Gráficas

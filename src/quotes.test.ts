@@ -24,6 +24,18 @@ describe('fetchStockQuote', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('vuelve a consultar si se pide un dato más reciente que la caché', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ close: '10', percent_change: '1' })));
+    vi.stubGlobal('fetch', fetcher);
+    const { signal } = new AbortController();
+    await fetchStockQuote('US:MSFT', 'k', signal);
+    vi.advanceTimersByTime(61_000);
+    await fetchStockQuote('US:MSFT', 'k', signal, 60_000);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('pide la cotización de FFH a Toronto', async () => {
     const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ close: '2951', percent_change: '1' })));
     vi.stubGlobal('fetch', fetcher);

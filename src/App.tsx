@@ -264,12 +264,13 @@ export function App() {
     setSync({ busy: true, msg: null });
     try {
       if (!isSignedIn()) await signIn();
-      await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
-      const s = loadSettings(localStorage);
-      setSettings(s);
-      setDrawings(loadDrawings(localStorage, s.symbol));
-      setSelected(null);
-      history.clear();
+      await syncWithDrive(localStorage, createDriveClient(getToken), Date.now(), () => {
+        const s = loadSettings(localStorage);
+        setSettings(s);
+        setDrawings(loadDrawings(localStorage, s.symbol));
+        setSelected(null);
+        history.clear();
+      });
       setSync({ busy: false, msg: 'Sincronizado' });
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
@@ -548,7 +549,7 @@ export function App() {
             <input
               type="range"
               aria-label="Posición de la reproducción"
-              aria-valuetext={new Date((replay.full[replay.cut]?.time ?? 0) * 1000).toLocaleString('es-ES')}
+              aria-valuetext={new Date(replay.full[replay.cut]?.time ?? 0).toLocaleString('es-ES')}
               min={0}
               max={Math.max(replay.full.length - 2, 0)}
               value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}

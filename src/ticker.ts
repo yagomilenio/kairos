@@ -1,3 +1,4 @@
+import { timeoutSignal } from './abort';
 import { BINANCE_REST } from './binance';
 
 /** Estadísticas de 24 h de /api/v3/ticker/24hr. Un campo ausente o no numérico queda en null. */
@@ -80,7 +81,7 @@ function isInvalidSymbol(body: string): boolean {
  * varios símbolos se parte la lista a la mitad hasta aislar el culpable, que se descarta.
  */
 async function fetchChunk(list: string[], signal?: AbortSignal): Promise<Ticker24h[]> {
-  const res = await fetch(tickersUrl(list), { signal });
+  const res = await fetch(tickersUrl(list), { signal: timeoutSignal(20_000, signal) });
   if (res.ok) {
     const rows = (await res.json()) as unknown[];
     return Array.isArray(rows) ? rows.map(parseTicker).filter((t): t is Ticker24h => t !== null) : [];

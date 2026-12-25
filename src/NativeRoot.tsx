@@ -1,7 +1,7 @@
 /** Arranque en la app: la primera vez, bienvenida y clave de acciones; siempre, la animación del logo antes de las gráficas. */
 import { useEffect, useRef, useState } from 'react';
-import { App } from './App';
 import { Intro } from './Intro';
+import { LazyApp } from './LazyApp';
 import { Logo } from './Logo';
 import { playSplashSound } from './splashSound';
 import { StockKeyForm } from './StockKeyForm';
@@ -96,7 +96,7 @@ export function NativeRoot() {
 
   return (
     <>
-      <App />
+      <LazyApp />
       <UpdateBanner />
       {splash && <Splash onDone={hideSplash} />}
     </>

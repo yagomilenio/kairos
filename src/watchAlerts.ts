@@ -11,6 +11,8 @@ import { alertText, type AlertNotice } from './useAlerts';
 import { ALERTS_SAVED } from './widgetSync';
 
 const POLL_MS = 30_000;
+/** Menor que la espera entre rondas: con la caché de 5 min una ronda podía repetir el precio anterior. */
+const QUOTE_MAX_AGE_MS = 60_000;
 
 export const hasActiveAlerts = (store: KV, symbol: string): boolean => loadAlerts(store, symbol).some((a) => a.firedAt === null);
 
@@ -74,7 +76,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
         if (due) stocksAt.current = Date.now();
         for (const s of due ? stocks : []) {
           try {
-            show({ [s]: (await fetchStockQuote(s, key, ac.signal)).price });
+            show({ [s]: (await fetchStockQuote(s, key, ac.signal, QUOTE_MAX_AGE_MS)).price });
           } catch {
             // Una acción que falla no deja sin revisar las demás.
           }

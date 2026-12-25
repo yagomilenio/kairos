@@ -2,8 +2,10 @@ import { test, expect } from './fixtures';
 
 test('busca por nombre y cambia de símbolo con el teclado', async ({ page, mock }) => {
   await page.goto('/#/graficas');
-  await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
+  // Las gráficas se cargan aparte: el atajo no existe hasta que están montadas.
+  await expect(search).toBeVisible();
+  await page.keyboard.press('/');
   await expect(search).toBeFocused();
   await search.fill('ethereum');
   await expect(page.getByRole('option').first()).toContainText('ETH');

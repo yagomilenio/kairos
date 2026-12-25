@@ -102,7 +102,12 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
  * que dos dispositivos sincronizando a la vez pueden pisarse; la siguiente sincronización
  * lo corrige solo si el otro dispositivo conservó sus datos locales.
  */
-export async function syncWithDrive(store: KV, client: DriveClient, now: number): Promise<Snapshot> {
+export async function syncWithDrive(
+  store: KV,
+  client: DriveClient,
+  now: number,
+  onApply?: () => void,
+): Promise<Snapshot> {
   // Primero se lee lo remoto; construir, fusionar y aplicar va después y sin ningún await
   // en medio, para no pisar ediciones hechas durante la descarga.
   const remote = await client.read();
@@ -114,6 +119,8 @@ export async function syncWithDrive(store: KV, client: DriveClient, now: number)
     merged = mergeSnapshots(local, parsed);
   }
   applySnapshot(store, merged);
+  // Antes de subir: si la subida falla o se edita mientras tanto, la interfaz ya parte de la fusión.
+  onApply?.();
   await client.write(remote?.id ?? null, merged);
   return merged;
 }

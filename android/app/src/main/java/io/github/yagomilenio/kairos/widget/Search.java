@@ -117,7 +117,10 @@ final class Search {
             out.add(Hit.stock(q, "Buscar como acción"));
         }
         List<Hit> found = remote.subList(0, Math.min(remote.size(), 5));
-        out.removeIf(h -> has(found, h.symbol));
+        // Sin removeIf: no existe en Android 6 (API 23).
+        for (int i = out.size() - 1; i >= 0; i--) {
+            if (has(found, out.get(i).symbol)) out.remove(i);
+        }
         out.addAll(found);
         return out;
     }
