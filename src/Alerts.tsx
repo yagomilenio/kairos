@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { useRef, useState } from 'react';
 import { parseNumber, exact } from './format';
 import type { AlertsApi } from './useAlerts';
+import { focusAfterRemove } from './focusAfterRemove';
 import { canCreateAlert } from './alerts';
 
 export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
@@ -34,6 +35,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
           inputMode="decimal"
           placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${exact(api.price)}`}
           aria-label="Precio de la alerta"
+          aria-invalid={text.trim() !== '' && !(Number.isFinite(level) && level > 0)}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && valid) submit();
@@ -51,7 +53,10 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
               {a.dir === 'above' ? '▲' : '▼'} {exact(a.price)}
               {a.firedAt !== null && ' · disparada'}
             </span>
-            <button className="x" aria-label={`Borrar alerta ${exact(a.price)}`} onClick={() => api.remove(a.id)}>
+            <button className="x" aria-label={`Borrar alerta ${exact(a.price)}`} onClick={(e) => {
+              focusAfterRemove(e.currentTarget, 'input, .alerts-mobile');
+              api.remove(a.id);
+            }}>
               ×
             </button>
           </li>
