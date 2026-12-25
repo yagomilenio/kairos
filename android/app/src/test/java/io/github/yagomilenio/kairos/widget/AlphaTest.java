@@ -80,4 +80,27 @@ public class AlphaTest {
         assertEquals(22, get(NOW + 6 * 60_000, BODY).price, 0);
         assertEquals(2, calls);
     }
+
+    @Test
+    public void trasTresFallosPasajerosSeguidosEsperaUnaHora() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            long at = NOW + i * 6 * 60_000L;
+            assertThrows(java.io.IOException.class, () -> get(at, null));
+        }
+        // el tercero ya no se reintenta a los cinco minutos
+        assertTrue(assertThrows(ApiException.class, () -> get(NOW + 18 * 60_000L, BODY)).temporary);
+        assertEquals(3, calls);
+        assertEquals(22, get(NOW + 12 * 60_000L + HOUR, BODY).price, 0);
+    }
+
+    @Test
+    public void unExitoReiniciaLaCuentaDeFallos() throws Exception {
+        assertThrows(java.io.IOException.class, () -> get(NOW, null));
+        assertThrows(java.io.IOException.class, () -> get(NOW + 6 * 60_000L, null));
+        get(NOW + 12 * 60_000L, BODY);
+        long later = NOW + 7 * HOUR;
+        get(later, null);
+        get(later + 6 * 60_000L, BODY);
+        assertEquals(5, calls);
+    }
 }

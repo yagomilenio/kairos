@@ -26,6 +26,8 @@ final class Alpha {
     private static final long ERROR_TTL = 60 * 60_000L;
     /** Un corte de red o una ráfaga se pasan pronto. */
     private static final long SHORT_TTL = 5 * 60_000L;
+    /** Al tercer fallo pasajero seguido ya no es un bache: se deja de gastar cupo cada poco. */
+    private static final int MAX_FAILURES = 3;
 
     static final class Close {
         long time;
@@ -77,13 +79,15 @@ final class Alpha {
             try {
                 String body = source.download();
                 Close c = parse(body);
-                entry.put("body", body).put("at", now).put("retry", 0);
+                entry.put("body", body).put("at", now).put("retry", 0).remove("failures");
                 sink.save(state);
                 c.stale = oldSession(c, now);
                 return c;
             } catch (IOException | JSONException | ApiException e) {
                 if (e instanceof IOException || e instanceof ApiException && ((ApiException) e).temporary) {
-                    entry.put("retry", now + SHORT_TTL).put("temporary", true);
+                    int failures = entry.optInt("failures") + 1;
+                    entry.put("failures", failures).put("temporary", true)
+                            .put("retry", now + (failures < MAX_FAILURES ? SHORT_TTL : ERROR_TTL));
                     sink.save(state);
                 }
                 if (cached.isEmpty()) throw e;
