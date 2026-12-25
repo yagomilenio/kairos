@@ -111,7 +111,6 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .tools button { text-align: left; }
 .tools button, .watch > button, .bar > button, .menu summary, .watch h3, .screener th button { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
 .menu { position: relative; }
-.export-menu summary { color: var(--muted); }
 /* suele caer al borde derecho de la barra: se abre hacia dentro */
 .export-menu .menu-body { left: auto; right: 0; }
 .menu summary { cursor: pointer; list-style: none; }
