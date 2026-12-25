@@ -139,6 +139,21 @@ describe('openCandleFeed', () => {
     vi.useRealTimers();
   });
 
+  it('reintenta la carga inicial si Binance responde 429', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchCandles).mockReset().mockRejectedValueOnce(new Error('Binance 429: Too many requests')).mockResolvedValue([candle(60)]);
+      const h = handlers();
+      const feed = openCandleFeed('BTCUSDT', '1m', h);
+      await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
+      expect(h.onHistory).toHaveBeenCalledWith([candle(60)]);
+      expect(h.onError).toHaveBeenLastCalledWith(null);
+      feed.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('no reintenta la carga inicial con un error permanente ni tras cerrar', async () => {
     vi.useFakeTimers();
     vi.mocked(fetchCandles).mockRejectedValue(new Error('clave no válida'));
