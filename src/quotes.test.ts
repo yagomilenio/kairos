@@ -47,3 +47,10 @@ describe('fetchStockQuote', () => {
     expect(url.searchParams.get('exchange')).toBe('TSX');
   });
 });
+
+describe('fetchStockQuote con un 5xx', () => {
+  it('da un error legible aunque el cuerpo sea HTML', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502 })));
+    await expect(fetchStockQuote('US:NVDA', 'k5xx', new AbortController().signal)).rejects.toThrow('Twelve Data 502');
+  });
+});
