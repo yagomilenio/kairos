@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
+import { alertsKey, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, saveAlerts, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
 import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission } from './widgetSync';
@@ -48,8 +48,16 @@ export function useAlerts(symbol: string, live: Candle[]) {
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
     };
+    // Otra pestaña: sin releer, el siguiente guardado borraría sus alertas.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === alertsKey(symbol)) reload();
+    };
     window.addEventListener(ALERTS_FIRED, reload);
-    return () => window.removeEventListener(ALERTS_FIRED, reload);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(ALERTS_FIRED, reload);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [symbol]);
 
   useEffect(() => {

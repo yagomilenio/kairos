@@ -1,6 +1,6 @@
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 /** Paneles abiertos, del más antiguo al más reciente. */
 const closers: (() => void)[] = [];
@@ -25,9 +25,26 @@ export function initNativeBack(): void {
   if (Capacitor.isNativePlatform()) void App.addListener('backButton', (e) => handleBack(e.canGoBack));
 }
 
-/** Mientras `open` sea true, el botón atrás de Android llama a `close`. */
+/**
+ * Mientras `open` sea true, atrás llama a `close`: el botón de Android o, en la web, el del navegador,
+ * para lo que cada panel ocupa una entrada del historial.
+ */
 export function useBackClose(open: boolean, close: () => void): void {
   const ref = useRef(close);
   ref.current = close;
-  useEffect(() => (open ? pushBackHandler(() => ref.current()) : undefined), [open]);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    if (Capacitor.isNativePlatform()) return pushBackHandler(() => ref.current());
+    history.pushState({ panel: id }, '');
+    const onPop = () => {
+      if (history.state?.panel !== id) ref.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      // cerrado desde la propia interfaz: su entrada sobra
+      if (history.state?.panel === id) history.back();
+    };
+  }, [open, id]);
 }

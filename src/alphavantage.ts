@@ -1,4 +1,5 @@
 /** Toronto (TSX) con la clave gratuita de Alpha Vantage: solo cierres (diario, semanal y mensual) y 25 peticiones al día. */
+import { getKey } from './keys';
 import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
@@ -33,11 +34,7 @@ function noticeError(notice: string): Error {
 const pending = new Map<string, Promise<Candle[]>>();
 
 export function alphaKey(): string {
-  try {
-    return localStorage.getItem(ALPHA_KEY_STORAGE) ?? '';
-  } catch {
-    return '';
-  }
+  return getKey(ALPHA_KEY_STORAGE);
 }
 
 /** Solo Toronto, y solo si el usuario ha guardado esta clave; si no, sigue Twelve Data. */

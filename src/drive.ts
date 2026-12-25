@@ -1,3 +1,4 @@
+import { timeoutSignal } from './abort';
 import { applySnapshot, buildSnapshot, mergeSnapshots, parseSnapshot, type Snapshot } from './backup';
 import type { KV } from './drawings';
 
@@ -8,6 +9,7 @@ import type { KV } from './drawings';
  */
 
 export const BACKUP_NAME = 'kairos-backup.json';
+export const DRIVE_TIMEOUT_MS = 20_000;
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
@@ -32,39 +34,54 @@ export class InvalidBackupError extends Error {
 export interface RemoteBackup {
   id: string;
   data: unknown;
+  /** Otras copias con el mismo nombre: dos dispositivos pueden crear una cada uno a la vez. */
+  extras?: { id: string; data: unknown }[];
 }
 
 export interface DriveClient {
   read(): Promise<RemoteBackup | null>;
   /** Crea el fichero si `id` es null; si no, lo actualiza. Devuelve el id. */
   write(id: string | null, snap: Snapshot): Promise<string>;
+  remove(id: string): Promise<void>;
 }
 
 export function createDriveClient(getToken: () => string, fetchFn: typeof fetch = (...a) => fetch(...a)): DriveClient {
   const call = async (url: string, init: RequestInit = {}): Promise<Response> => {
     const res = await fetchFn(url, {
       ...init,
+      // Sin plazo, una petición colgada deja el botón en «Sincronizando…». También corta la lectura del cuerpo.
+      signal: timeoutSignal(DRIVE_TIMEOUT_MS),
       headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${getToken()}` },
     });
     if (!res.ok) throw new DriveError(`Drive respondió ${res.status}`, res.status);
     return res;
   };
 
+  const download = async (id: string): Promise<{ id: string; data: unknown }> => {
+    const file = await call(`${API}/files/${encodeURIComponent(id)}?alt=media`);
+    let data: unknown = null;
+    try {
+      data = await file.json();
+    } catch {
+      data = null; // JSON roto: parseSnapshot lo rechazará
+    }
+    return { id, data };
+  };
+
   return {
     async read() {
       const q = encodeURIComponent(`name='${BACKUP_NAME}' and trashed=false`);
-      const list = await call(`${API}/files?spaces=appDataFolder&q=${q}&fields=files(id)&pageSize=1`);
+      // Orden fijo para que todos los dispositivos conserven la misma copia (la más antigua).
+      const list = await call(`${API}/files?spaces=appDataFolder&q=${q}&fields=files(id)&orderBy=createdTime&pageSize=100`);
       const body = (await list.json()) as { files?: { id?: unknown }[] };
-      const id = body.files?.[0]?.id;
-      if (typeof id !== 'string') return null;
-      const file = await call(`${API}/files/${encodeURIComponent(id)}?alt=media`);
-      let data: unknown = null;
-      try {
-        data = await file.json();
-      } catch {
-        data = null; // JSON roto: parseSnapshot lo rechazará
-      }
-      return { id, data };
+      const ids = (body.files ?? []).map((f) => f.id).filter((id): id is string => typeof id === 'string');
+      if (ids.length === 0) return null;
+      const [first, ...extras] = await Promise.all(ids.map(download));
+      return extras.length ? { ...first, extras } : first;
+    },
+
+    async remove(id) {
+      await call(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
 
     async write(id, snap) {
@@ -113,14 +130,23 @@ export async function syncWithDrive(
   const remote = await client.read();
   const local = buildSnapshot(store, now);
   let merged = local;
+  let target: string | null = null;
+  const duplicates: string[] = [];
   if (remote) {
-    const parsed = parseSnapshot(remote.data);
-    if (!parsed) throw new InvalidBackupError();
-    merged = mergeSnapshots(local, parsed);
+    for (const copy of [remote, ...(remote.extras ?? [])]) {
+      const parsed = parseSnapshot(copy.data);
+      if (!parsed) continue; // ilegible o de otra versión: ni se sobrescribe ni se borra
+      merged = mergeSnapshots(merged, parsed);
+      if (target === null) target = copy.id;
+      else duplicates.push(copy.id);
+    }
+    if (target === null) throw new InvalidBackupError();
   }
   applySnapshot(store, merged);
   // Antes de subir: si la subida falla o se edita mientras tanto, la interfaz ya parte de la fusión.
   onApply?.();
-  await client.write(remote?.id ?? null, merged);
+  await client.write(target, merged);
+  // Solo tras subir la fusión. Si un borrado falla, la siguiente sincronización lo reintenta.
+  await Promise.all(duplicates.map((id) => client.remove(id).catch(() => undefined)));
   return merged;
 }

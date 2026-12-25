@@ -177,7 +177,7 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-const KEY = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
+export const drawingsKey = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
 
 export function isDrawing(x: unknown): x is Drawing {
   const d = x as Drawing;
@@ -196,8 +196,8 @@ export function isDrawing(x: unknown): x is Drawing {
 
 export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): void {
   try {
-    if (drawings.length === 0) store.removeItem(KEY(symbol));
-    else store.setItem(KEY(symbol), JSON.stringify(drawings));
+    if (drawings.length === 0) store.removeItem(drawingsKey(symbol));
+    else store.setItem(drawingsKey(symbol), JSON.stringify(drawings));
   } catch {
     /* cuota llena o almacenamiento bloqueado: se ignora */
   }
@@ -205,7 +205,7 @@ export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): vo
 
 export function loadDrawings(store: KV, symbol: string): Drawing[] {
   try {
-    const raw = store.getItem(KEY(symbol));
+    const raw = store.getItem(drawingsKey(symbol));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter(isDrawing) : [];

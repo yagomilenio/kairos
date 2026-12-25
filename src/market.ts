@@ -3,6 +3,7 @@ import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, typ
 import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
+import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
@@ -20,11 +21,7 @@ export const intervalsFor = (symbol: string): readonly Interval[] => {
 export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
 
 export function stockKey(): string {
-  try {
-    return localStorage.getItem(TWELVE_KEY_STORAGE) ?? '';
-  } catch {
-    return '';
-  }
+  return getKey(TWELVE_KEY_STORAGE);
 }
 
 export function fetchCandles(symbol: string, interval: Interval, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
