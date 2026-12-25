@@ -132,11 +132,14 @@ const perfColumns: ColumnDef[] = (Object.keys(PERF_PERIODS) as PerfKey[]).map((k
   compute: (ctx: RowContext) => (ctx.daily ? performance(ctx.daily, PERF_PERIODS[k]) : null),
 }));
 
+/** Nombre visible: la columna de cierre dice de qué intervalo es. */
+export const columnLabel = (c: ColumnDef, interval: string): string => (c.key === 'price' ? `${c.label} ${interval}` : c.label);
+
 export const COLUMNS: readonly ColumnDef[] = [
   /* ---- precio y 24 h ---- */
   {
     key: 'price',
-    label: 'Precio',
+    label: 'Cierre',
     title: 'Cierre de la última vela cerrada del intervalo',
     category: 'price',
     needs: ['interval'],

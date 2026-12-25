@@ -5,6 +5,7 @@ import {
   CATEGORY_LABEL,
   COLUMN_BY_KEY,
   COLUMNS,
+  columnLabel,
   computeRow,
   DEFAULT_COLUMN_KEYS,
   formatValue,
@@ -212,11 +213,11 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                 <legend>Orden</legend>
                 {visible.map((c, i) => (
                   <div key={c.key} className="col-order">
-                    <span>{c.label}</span>
-                    <button aria-label={`Subir ${c.label}`} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
+                    <span>{columnLabel(c, interval)}</span>
+                    <button aria-label={`Subir ${columnLabel(c, interval)}`} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
                       ↑
                     </button>
-                    <button aria-label={`Bajar ${c.label}`} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
+                    <button aria-label={`Bajar ${columnLabel(c, interval)}`} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
                       ↓
                     </button>
                   </div>
@@ -229,7 +230,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                 <legend>{CATEGORY_LABEL[cat]}</legend>
                 {cols.map((c) => (
                   <label key={c.key} title={c.title}>
-                    <input type="checkbox" checked={columns.includes(c.key)} onChange={() => toggleColumn(c.key)} /> {c.label}
+                    <input type="checkbox" checked={columns.includes(c.key)} onChange={() => toggleColumn(c.key)} /> {columnLabel(c, interval)}
                   </label>
                 ))}
               </fieldset>
@@ -273,7 +274,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                     aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   >
                     <button onClick={() => toggleSort(c.key)}>
-                      {c.label}
+                      {columnLabel(c, interval)}
                       {sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
                   </th>
