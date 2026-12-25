@@ -180,8 +180,9 @@ final class Calc {
     static String price(double p) {
         double a = Math.abs(p);
         if (a >= 1000) return spanish("#,##0").format(p);
-        if (a >= 1) return spanish("0.00").format(p);
-        return spanish("0.########").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
+        if (a >= 10) return spanish("0.00").format(p);
+        if (a >= 1) return spanish("0.0000").format(p);
+        return spanish("0.##############").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
     }
 
     /** Signo de una variación tal como se enseña: 0 si con dos decimales se queda en cero. */
