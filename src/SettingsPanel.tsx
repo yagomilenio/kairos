@@ -3,6 +3,7 @@ import { syncAvailable } from './google-auth';
 import { Legal } from './Legal';
 import { stockKey } from './market';
 import { AlphaKeyForm, StockKeyForm } from './StockKeyForm';
+import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
   hasKey: boolean;
@@ -18,8 +19,9 @@ interface Props {
 /** Apartado de ajustes: clave de acciones y cuenta de Google. */
 export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   const [editing, setEditing] = useState(false);
+  const panelRef = usePanelFocus<HTMLElement>();
   return (
-    <section className="settings" aria-label="Ajustes">
+    <section className="settings" aria-label="Ajustes" ref={panelRef} tabIndex={-1}>
       <div className="settings-head">
         <h2>Ajustes</h2>
         <button onClick={onClose}>Cerrar</button>

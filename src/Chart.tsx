@@ -34,7 +34,19 @@ import {
   type Pt,
 } from './drawings';
 import { axisPrice, fixed, LOCALE } from './format';
-import { hitAnchor, hitTest, moveAnchor, translateDrawing, type Projector } from './drawing-edit';
+import {
+  ANCHOR_TOLERANCE_PX,
+  HIT_TOLERANCE_PX,
+  TOUCH_ANCHOR_TOLERANCE_PX,
+  TOUCH_HIT_TOLERANCE_PX,
+  TOUCH_DRAG_THRESHOLD_PX,
+  selectionAt,
+  hitAnchor,
+  hitTest,
+  moveAnchor,
+  translateDrawing,
+  type Projector,
+} from './drawing-edit';
 import type { IndicatorToggles } from './settings';
 
 export type Tool = 'cursor' | DrawingKind;
@@ -187,7 +199,9 @@ export function Chart(props: Props) {
     },
   };
 
-  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector);
+  // Tipo del último puntero que ha pulsado: el clic del gráfico no lo trae.
+  const touchRef = useRef(false);
+  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector, touchRef.current ? TOUCH_HIT_TOLERANCE_PX : HIT_TOLERANCE_PX);
 
   /* ---------- dibujo en el canvas ---------- */
 
@@ -381,7 +395,8 @@ export function Chart(props: Props) {
     const onClick = (param: { point?: { x: number; y: number } }) => {
       if (propsRef.current.tool !== 'cursor') return;
       if (performance.now() - lastDragEnd.current < 300) return; // el clic que cierra un arrastre no cambia la selección
-      propsRef.current.onSelect(param.point ? hit({ x: param.point.x, y: param.point.y }) : null);
+      const { drawings, selectedId, onSelect } = propsRef.current;
+      onSelect(param.point ? selectionAt(drawings, selectedId ?? null, { x: param.point.x, y: param.point.y }, projector, touchRef.current) : null);
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
     chart.subscribeCrosshairMove(redraw);
@@ -487,7 +502,7 @@ export function Chart(props: Props) {
       const drag = dragRef.current;
       if (!drag || e.pointerId !== drag.pointerId) return;
       const pt = local(e);
-      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < DRAG_THRESHOLD_PX) return;
+      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < (touchRef.current ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX)) return;
       const a = fromPx(pt);
       if (!a) return;
       drag.moved = true;
@@ -508,6 +523,7 @@ export function Chart(props: Props) {
     }
 
     const onDown = (e: PointerEvent) => {
+      touchRef.current = e.pointerType === 'touch';
       const p = propsRef.current;
       if (p.readOnly || e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
       const pt = local(e);
@@ -517,7 +533,7 @@ export function Chart(props: Props) {
       let anchor: number | null = null;
       const sel = p.drawings.find((d) => d.id === p.selectedId);
       if (sel) {
-        anchor = hitAnchor(sel, pt, projector);
+        anchor = hitAnchor(sel, pt, projector, touchRef.current ? TOUCH_ANCHOR_TOLERANCE_PX : ANCHOR_TOLERANCE_PX);
         if (anchor !== null) target = sel;
       }
       if (!target) {

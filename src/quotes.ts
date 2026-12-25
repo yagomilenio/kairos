@@ -31,7 +31,7 @@ export function parseQuote(body: unknown): Quote {
   return { price, changePct };
 }
 
-export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal): Promise<Quote> {
+export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
   if (usesAlpha(symbol)) {
     // último cierre frente al anterior, con la misma caché que la gráfica
     const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
@@ -40,7 +40,7 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
   }
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.quote;
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;
   const parts = stockParts(symbol);
   if (!parts) throw new Error(`Símbolo de acción no válido: ${symbol}`);
   const p = new URLSearchParams({ symbol: parts.ticker, country: parts.country, apikey: key });

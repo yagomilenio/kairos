@@ -204,6 +204,21 @@ describe('drive: sincronización', () => {
     expect(d.remote().drawings.BTCUSDT.value).toEqual([mine]);
   });
 
+  it('avisa al aplicar la fusión aunque después falle la subida', async () => {
+    const d = fakeDrive();
+    const theirs = line();
+    d.seed(JSON.stringify(snap({ drawings: { BTCUSDT: { updatedAt: 100, value: [theirs] } } })));
+    const s = mem();
+    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
+    let seen: unknown;
+    const run = syncWithDrive(s, createDriveClient(() => 'tok', failing), 9000, () => {
+      seen = loadDrawings(s, 'BTCUSDT');
+    });
+    await expect(run).rejects.toBeInstanceOf(DriveError);
+    expect(seen).toEqual([theirs]);
+  });
+
   it('sincronizar dos veces reutiliza el mismo fichero', async () => {
     const d = fakeDrive();
     const s = mem();
