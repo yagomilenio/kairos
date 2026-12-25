@@ -144,6 +144,14 @@ describe('computeRow', () => {
     expect(out.rank).toBe(7);
   });
 
+  it('distancia al ATH y ATL es null en pares que no cotizan en dólares', () => {
+    for (const symbol of ['ETHBTC', 'BTCEUR']) {
+      const out = computeRow(['distAth', 'distAtl'], { ticker: tick({ symbol }), market: market(), now: NOW });
+      expect(out.distAth).toBeNull();
+      expect(out.distAtl).toBeNull();
+    }
+  });
+
   it('sin suministro máximo, % circulante es null; con CoinGecko null, todo null', () => {
     expect(computeRow(['circOfMax'], { market: market({ maxSupply: null }), now: NOW }).circOfMax).toBeNull();
     const out = computeRow(['marketCap', 'distAth'], { market: null, ticker: tick(), now: NOW });

@@ -95,6 +95,14 @@ function livePrice(ctx: RowContext): number | null {
   return d && d.length > 0 ? finite(d[d.length - 1].close) : null;
 }
 
+/** Pares cotizados en dólares o en una stablecoin de dólar. */
+const USD_PAIR = /(USDT|USDC|FDUSD|BUSD|TUSD|USDP|DAI)$/;
+
+/** Precio vivo comparable con las cifras en USD de CoinGecko; null en pares como ETHBTC o BTCEUR. */
+function usdPrice(ctx: RowContext): number | null {
+  return ctx.ticker && USD_PAIR.test(ctx.ticker.symbol) ? livePrice(ctx) : null;
+}
+
 const TREND_VALUE = { up: 1, flat: 0, down: -1 } as const;
 
 const PERF_LABEL: Record<PerfKey, string> = {
@@ -477,7 +485,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const ath = c.market?.ath ?? null;
       return px !== null && ath !== null ? distancePct(px, ath) : null;
     },
@@ -491,7 +499,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const atl = c.market?.atl ?? null;
       return px !== null && atl !== null ? distancePct(px, atl) : null;
     },
