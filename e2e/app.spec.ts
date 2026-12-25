@@ -267,3 +267,16 @@ test('con un diálogo abierto, los atajos no tocan los dibujos de detrás', asyn
   await page.keyboard.press('Control+z');
   expect(await storedDrawings(page)).toHaveLength(1);
 });
+
+test('cambiar de símbolo descarta el dibujo a medias', async ({ page, mock }) => {
+  await ready(page, mock);
+  const trend = page.getByRole('button', { name: 'Tendencia' });
+  await trend.click();
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.4);
+
+  await page.locator('button.link:not([aria-current])').first().click();
+
+  await expect(trend).toHaveAttribute('aria-pressed', 'false');
+});

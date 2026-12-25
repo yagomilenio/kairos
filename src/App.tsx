@@ -151,6 +151,8 @@ export function App() {
   useEffect(() => {
     setDrawings(loadDrawings(localStorage, settings.symbol));
     setSelected(null);
+    // un dibujo a medias está anclado a precios del símbolo anterior
+    setTool('cursor');
     history.clear();
   }, [settings.symbol, history]);
 
