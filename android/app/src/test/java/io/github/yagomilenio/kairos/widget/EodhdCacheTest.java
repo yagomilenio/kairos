@@ -41,6 +41,22 @@ public class EodhdCacheTest {
     }
 
     @Test
+    public void unFestivoNoEnvejeceElDato() {
+        // Nochebuena a las 13:00 de Toronto; el 25 y el 28 la bolsa cierra
+        long eve = at("2026-12-24T18:00:00Z");
+        assertFalse(Eodhd.stale(eve, at("2026-12-25T22:00:00Z")));
+        assertFalse(Eodhd.stale(eve, at("2026-12-28T22:00:00Z")));
+        assertTrue(Eodhd.stale(eve, at("2026-12-29T22:00:00Z")));
+    }
+
+    @Test
+    public void enFestivoNoGastaCupoSiYaTieneElCierre() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.get(state, "FFH", at("2026-12-24T22:00:00Z"), () -> BODY, s -> {});
+        assertFalse(Eodhd.reserve(state, "FFH", at("2026-12-25T15:00:00Z")));
+    }
+
+    @Test
     public void sinGuardadaElFalloSeVe() {
         assertThrows(IOException.class,
                 () -> Eodhd.get(new JSONObject(), "FFH", at("2026-12-23T15:00:00Z"), OFFLINE, s -> {}));
