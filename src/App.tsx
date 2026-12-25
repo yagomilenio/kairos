@@ -461,12 +461,12 @@ export function App() {
                 <div className="pane-plot">
               {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('Clave de Twelve Data no válida'))) ? (
                 <>
-                  {error && <div className="error">{error}</div>}
+                  {error && <div className="error" role="alert">{error}</div>}
                   <StockKeyForm onSaved={onKeySaved} replace={hasKey} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
                 </>
               ) : (
                 error && (
-                  <div className="error">
+                  <div className="error" role="alert">
                     {error}
                     {stockParts(settings.symbol)?.country === 'Canada' && /\bplan\b/i.test(error) && (
                       <div>
@@ -476,7 +476,7 @@ export function App() {
                   </div>
                 )
               )}
-              {fx.error && <div className="error">{fx.error}</div>}
+              {fx.error && <div className="error" role="alert">{fx.error}</div>}
               {isStock && !usesAlpha(settings.symbol) && <LimitNotice />}
               {!error && !fx.error && (!isStock || stockReady) && (
                 <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock && !usesAlpha(settings.symbol)} />

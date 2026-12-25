@@ -84,7 +84,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
       </div>
       <SymbolSearch value={current} onSelect={onSelect} />
       <h2>Favoritos</h2>
-      {(error ?? cryptoError) && <p className="neg">{error ?? cryptoError}</p>}
+      {(error ?? cryptoError) && <p className="neg" role="alert">{error ?? cryptoError}</p>}
       {symbols.length === 0 && <p className="muted">Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.</p>}
       <ul>
         {symbols.map((s) => {
