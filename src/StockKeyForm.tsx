@@ -82,6 +82,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
   const [failed, setFailed] = useState(false);
   const save = () => {
     if (!key.trim()) return;
+    setFailed(false);
     storeKey(TWELVE_KEY_STORAGE, key.trim()).then(onSaved, () => setFailed(true));
   };
   return (
