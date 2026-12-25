@@ -13,7 +13,7 @@ import {
 } from './marketStats';
 import { dropOpenCandle, levelOf, type RatingLevel, type ScreenerMetrics } from './screener';
 import { rangePosition24h, spreadPct, type Ticker24h } from './ticker';
-import { fixed, significant } from './format';
+import { fixed, signedPct, significant, toneClass } from './format';
 
 /**
  * Registro de columnas del screener. Cada columna declara de qué fuente sale su dato,
@@ -598,7 +598,7 @@ export function formatValue(kind: FormatKind, v: number | null): string {
     case 'price':
       return v >= 10 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
     case 'pct':
-      return `${v > 0 ? '+' : ''}${fixed(v, 2)}%`;
+      return signedPct(v);
     case 'pctPlain':
       return `${fixed(v, 2)}%`;
     case 'pct3':
@@ -625,6 +625,7 @@ export function formatValue(kind: FormatKind, v: number | null): string {
 /** Clase CSS de color según el signo; las columnas sin `signed` no se colorean. */
 export function signClass(col: ColumnDef, v: number | null): string {
   if (!col.signed || v === null || v === 0) return '';
+  if (col.format === 'pct' || col.format === 'pct3') return toneClass(v, col.format === 'pct3' ? 3 : 2);
   return v > 0 ? 'pos' : 'neg';
 }
 

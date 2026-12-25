@@ -103,8 +103,8 @@ final class Draw {
     }
 
     private int colorOf(Asset a) {
-        if (!a.hasData()) return muted;
-        return a.price >= a.ref ? UP : DOWN;
+        int sign = a.hasData() ? Calc.sign(Calc.changePct(a.price, a.ref)) : 0;
+        return sign == 0 ? muted : sign > 0 ? UP : DOWN;
     }
 
     /** Si hay un error se enseña aunque queden datos anteriores, para que no pasen por actuales. */

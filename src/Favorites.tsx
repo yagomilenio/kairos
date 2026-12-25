@@ -1,6 +1,7 @@
 /** Inicio de la app: buscador, screener y los favoritos (la watchlist) con precio y variación. */
 import { useEffect, useState } from 'react';
 import { formatValue } from './columns';
+import { toneClass } from './format';
 import { errMsg } from './errMsg';
 import { Logo } from './Logo';
 import { stockKey } from './market';
@@ -95,7 +96,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
                 <span className="num">{q ? formatValue('price', q.price) : stock && !key && !usesAlpha(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
-                <span className={`num ${q && q.changePct < 0 ? 'neg' : 'pos'}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
+                <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>
           );

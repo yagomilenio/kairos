@@ -18,6 +18,24 @@ export function fixed(v: number, decimals: number): string {
   return formatter({ minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 }
 
+/** Signo de un valor tal como se enseña: 0 si con esos decimales se queda en cero. */
+export function shownSign(v: number, decimals = 2): -1 | 0 | 1 {
+  if (Math.abs(v) < 0.5 / 10 ** decimals) return 0;
+  return v > 0 ? 1 : -1;
+}
+
+/** Porcentaje con signo; lo que redondea a cero sale sin él. */
+export function signedPct(v: number, decimals = 2): string {
+  const sign = shownSign(v, decimals);
+  return `${sign > 0 ? '+' : ''}${fixed(sign === 0 ? 0 : v, decimals)}%`;
+}
+
+/** Clase CSS de color de una variación; vacía si se enseña como cero. */
+export function toneClass(v: number, decimals = 2): 'pos' | 'neg' | '' {
+  const sign = shownSign(v, decimals);
+  return sign > 0 ? 'pos' : sign < 0 ? 'neg' : '';
+}
+
 /** Número con cifras significativas fijas. */
 export function significant(v: number, digits: number): string {
   return formatter({ minimumSignificantDigits: digits, maximumSignificantDigits: digits }).format(v);

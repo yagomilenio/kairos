@@ -4,6 +4,7 @@ import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
 import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
+import { toneClass } from './format';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
 const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
@@ -176,7 +177,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{marketName(m.base)}</span>
                   <span className="num">{price.format(m.price)}</span>
-                  <span className={`num ${m.changePct >= 0 ? 'pos' : 'neg'}`}>{pct.format(m.changePct)} %</span>
+                  <span className={`num ${toneClass(m.changePct)}`}>{pct.format(m.changePct)} %</span>
                 </>
               )}
             </li>
