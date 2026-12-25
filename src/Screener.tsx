@@ -27,7 +27,7 @@ import { errMsg } from './errMsg';
 type RowData =
   | { status: 'loading' }
   | { status: 'error'; error: string }
-  | { status: 'ok'; metrics: ScreenerMetrics | null; candles: Candle[] | null; daily: Candle[] | null };
+  | { status: 'ok'; metrics: ScreenerMetrics | null; candles: Candle[] | null; daily: Candle[] | null; dailyAt: number };
 
 type SortState = { key: string; dir: 'asc' | 'desc' };
 
@@ -126,12 +126,13 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     void mapPool(list, SCREENER_CONCURRENCY, async (symbol) => {
       let next: RowData;
       try {
+        const dailyAt = Date.now();
         const [candles, daily] = await Promise.all([
           req.interval ? fetchKlines(symbol, interval, SCREENER_LIMIT, undefined, ac.signal) : Promise.resolve(null),
           req.dailyDays > 0 ? fetchDailyHistory(symbol, req.dailyDays, ac.signal) : Promise.resolve(null),
         ]);
         const closed = candles ? dropOpenCandle(candles, interval, Date.now()) : null;
-        next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily };
+        next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily, dailyAt };
       } catch (e) {
         next = { status: 'error', error: errMsg(e) };
       }
@@ -155,6 +156,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           metrics: row.metrics ?? undefined,
           candles: row.candles ?? undefined,
           daily: row.daily ?? undefined,
+          dailyAt: row.dailyAt,
           ticker: tickers ? (tickers[symbol] ?? null) : undefined,
           market: markets ? (base ? (markets[base] ?? null) : null) : undefined,
           btcDaily: btcDaily ?? undefined,

@@ -49,6 +49,8 @@ export interface RowContext {
   ticker?: Ticker24h | null;
   /** Velas diarias ascendentes; la última puede estar abierta. */
   daily?: Candle[] | null;
+  /** Cuándo se pidieron las velas diarias; decide cuál estaba ya cerrada. Por defecto, now. */
+  dailyAt?: number;
   /** Velas diarias de BTCUSDT, referencia de la beta. */
   btcDaily?: Candle[] | null;
   /** null = CoinGecko no conoce el símbolo. */
@@ -349,7 +351,8 @@ export const COLUMNS: readonly ColumnDef[] = [
     title: 'Beta frente a BTCUSDT sobre 90 rendimientos log diarios',
     category: 'risk',
     needs: ['daily'],
-    dailyDays: 91,
+    // Una de margen: BTC y el activo pueden descargarse a distinto lado de la medianoche UTC.
+    dailyDays: 92,
     needsBtc: true,
     format: 'd2',
     compute: (c) => (c.daily && c.btcDaily ? beta(c.daily, c.btcDaily, 90) : null),
@@ -412,7 +415,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     needs: ['daily'],
     dailyDays: 32,
     format: 'compact',
-    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, '1d', c.now), 30) : null),
+    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, '1d', c.dailyAt ?? c.now), 30) : null),
   },
 
   /* ---- mercado (CoinGecko) ---- */
