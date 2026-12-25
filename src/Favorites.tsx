@@ -7,7 +7,7 @@ import { Logo } from './Logo';
 import { stockKey } from './market';
 import { usesAlpha } from './alphavantage';
 import { usesEodhd } from './eodhd';
-import { fetchStockQuote, type Quote } from './quotes';
+import { fetchStockQuote, type Quote, quoteNote } from './quotes';
 import { isStockSymbol, STOCK_PREFIX } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
 import { fetchTickers } from './ticker';
@@ -96,7 +96,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
-                <span className="num">{q ? `${formatValue('price', q.price)}${q.stale ? ' (antiguo)' : ''}` : stock && !key && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>

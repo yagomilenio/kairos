@@ -42,6 +42,23 @@ final class Api {
         return Toronto.quote(context, symbol.substring(Config.CA_STOCK_PREFIX.length()), now);
     }
 
+    /** Cierre de Alpha Vantage si hay clave y es posterior al dato de EODHD; si no, null. */
+    private Alpha.Close backup(String symbol, Eodhd.Quote delayed, long now) {
+        if (!Alpha.configured(context)) return null;
+        try {
+            Alpha.Close c = Alpha.quote(context, symbol.substring(Config.CA_STOCK_PREFIX.length()), now);
+            return delayed == null || c.time > delayed.time ? c : null;
+        } catch (IOException | JSONException | ApiException e) {
+            return null;
+        }
+    }
+
+    private static String day(long time, TimeZone zone) {
+        SimpleDateFormat format = new SimpleDateFormat("dd/MM", Locale.ROOT);
+        format.setTimeZone(zone);
+        return format.format(new Date(time));
+    }
+
     /** Último precio, para las alertas. */
     double price(String symbol) throws IOException, JSONException, ApiException {
         if (!Config.isStock(symbol)) {
@@ -49,9 +66,19 @@ final class Api {
         }
         if (eodhd(symbol)) {
             long now = System.currentTimeMillis();
-            Eodhd.Quote q = toronto(symbol, now);
-            if (Eodhd.stale(q.time, now)) throw new ApiException("Dato antiguo");
-            return q.close;
+            Eodhd.Quote q = null;
+            Exception failure = null;
+            try {
+                q = toronto(symbol, now);
+                if (!Eodhd.stale(q.time, now)) return q.close;
+            } catch (IOException | JSONException | ApiException e) {
+                failure = e;
+            }
+            Alpha.Close close = backup(symbol, q, now);
+            if (close != null && !close.stale) return close.price;
+            if (failure instanceof IOException) throw (IOException) failure;
+            if (failure != null) throw new ApiException(failure.getMessage());
+            throw new ApiException("Dato antiguo");
         }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
         return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
@@ -94,14 +121,35 @@ final class Api {
         // EODHD no da histórico: 7d, 30d y gráfica siguen por Twelve Data
         if (eodhd(a.symbol) && cfg.period != Calc.Period.CHART && cfg.period != Calc.Period.D7
                 && cfg.period != Calc.Period.D30) {
-            Eodhd.Quote q = toronto(a.symbol, now);
+            Eodhd.Quote q = null;
+            Exception failure = null;
+            try {
+                q = toronto(a.symbol, now);
+            } catch (IOException | JSONException | ApiException e) {
+                failure = e;
+            }
+            if (q == null || Eodhd.stale(q.time, now)) {
+                Alpha.Close close = backup(a.symbol, q, now);
+                if (close != null) {
+                    a.price = close.price;
+                    a.ref = close.previous;
+                    a.high = close.high;
+                    a.low = close.low;
+                    a.dated = true;
+                    a.error = "Cierre " + day(close.time, TimeZone.getTimeZone("UTC"));
+                    return;
+                }
+            }
+            if (failure instanceof IOException) throw (IOException) failure;
+            if (failure instanceof JSONException) throw (JSONException) failure;
+            if (failure != null) throw (ApiException) failure;
             a.price = q.close;
             a.ref = q.previousClose;
             a.high = q.high;
             a.low = q.low;
             if (Eodhd.stale(q.time, now)) {
                 a.dated = true;
-                a.error = "Dato del " + new SimpleDateFormat("dd/MM", Locale.ROOT).format(new Date(q.time));
+                a.error = "Dato del " + day(q.time, TimeZone.getDefault());
             }
             return;
         }
