@@ -230,3 +230,25 @@ describe('signClass y orden', () => {
     expect(sortNullsLast(rows, get, 'desc').map(get)).toEqual([5, 2, 1, null]);
   });
 });
+
+describe('velas diarias y medianoche UTC', () => {
+  const today = Math.floor(NOW / DAY_MS) * DAY_MS;
+  const series = (n: number, lastDay: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const day = lastDay - (n - 1 - i) * DAY_MS;
+      return bar(day, 100 + ((day / DAY_MS) % 7));
+    });
+
+  it('avgVol30 descarta la vela que estaba abierta al descargar', () => {
+    const candles = series(32, today);
+    candles[31] = { ...candles[31], volume: 1 };
+    const ctx: RowContext = { daily: candles, dailyAt: today + DAY_MS - 10_000, now: today + DAY_MS + 10_000 };
+    expect(COLUMN_BY_KEY.avgVol30.compute(ctx)).toBe(10);
+  });
+
+  it('beta90 aguanta un día de desfase entre el activo y BTC', () => {
+    const n = COLUMN_BY_KEY.beta90.dailyDays as number;
+    const ctx: RowContext = { daily: series(n, today + DAY_MS), btcDaily: series(n, today), now: today + DAY_MS + 10_000 };
+    expect(COLUMN_BY_KEY.beta90.compute(ctx)).not.toBeNull();
+  });
+});
