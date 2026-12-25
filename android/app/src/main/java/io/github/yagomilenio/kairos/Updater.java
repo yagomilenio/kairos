@@ -25,6 +25,15 @@ import java.net.URL;
 @CapacitorPlugin(name = "Updater")
 public class Updater extends Plugin {
 
+    private volatile Download current;
+
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        Download download = current;
+        if (download != null) download.cancel();
+        call.resolve();
+    }
+
     @PluginMethod
     public void version(PluginCall call) {
         try {
@@ -57,22 +66,25 @@ public class Updater extends Plugin {
             call.reject("Falta el permiso para instalar actualizaciones", "PERMISSION");
             return;
         }
+        Download job = new Download();
+        current = job;
         new Thread(() -> {
             try {
-                File apk = download(url);
+                File apk = download(url, job);
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
                 Intent intent = new Intent(Intent.ACTION_VIEW);
                 intent.setDataAndType(uri, "application/vnd.android.package-archive");
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
-                call.resolve();
+                if (job.unlessCancelled(() -> getContext().startActivity(intent))) call.resolve();
+                else call.reject("Descarga cancelada", "CANCELLED");
             } catch (Exception e) {
-                call.reject("No se pudo descargar la actualización", e);
+                if (job.isCancelled()) call.reject("Descarga cancelada", "CANCELLED");
+                else call.reject("No se pudo descargar la actualización", e);
             }
         }).start();
     }
 
-    private File download(String url) throws Exception {
+    private File download(String url, Download job) throws Exception {
         File dir = new File(getContext().getCacheDir(), "updates");
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("Sin carpeta de descarga");
         File apk = new File(dir, "kairos.apk");
@@ -86,9 +98,7 @@ public class Updater extends Plugin {
             if (status != HttpURLConnection.HTTP_OK) throw new Exception("Respuesta HTTP " + status);
             expected = conn.getContentLength(); // -1 si el servidor no lo indica
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
-                byte[] buffer = new byte[64 * 1024];
-                int read;
-                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                job.copy(in, out);
             }
         } finally {
             conn.disconnect();
