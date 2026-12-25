@@ -333,3 +333,18 @@ test('la clave de Alpha Vantage también se guarda con Intro', async ({ page, mo
   await page.getByLabel('Clave de Alpha Vantage').press('Enter');
   await expect.poll(() => urls.length).toBeGreaterThan(0);
 });
+
+test('Ajustes confirma que la clave de Alpha Vantage está guardada', async ({ page, mock: _mock }) => {
+  await page.goto('/#/graficas');
+  const open = page.getByRole('button', { name: 'Ajustes', exact: true });
+  const settings = page.getByRole('region', { name: 'Ajustes' });
+  await open.click();
+  const field = settings.getByLabel('Clave de Alpha Vantage');
+  await field.fill('clave-alfa-1234');
+  await field.press('Enter');
+  await expect(field).toHaveValue('');
+  await expect(settings.getByText('Clave de Alpha Vantage guardada (termina en 1234).')).toBeVisible();
+  await settings.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await open.click();
+  await expect(settings.getByText('Clave de Alpha Vantage guardada (termina en 1234).')).toBeVisible();
+});

@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { setKey as storeKey } from './keys';
 import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
-import { ALPHA_KEY_STORAGE } from './alphavantage';
+import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
 
 interface Props {
   onSaved: () => void;
@@ -27,8 +27,16 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
   const [failed, setFailed] = useState(false);
   const save = () => {
     if (!key.trim()) return;
-    storeKey(ALPHA_KEY_STORAGE, key.trim()).then(onSaved, () => setFailed(true));
+    setFailed(false);
+    storeKey(ALPHA_KEY_STORAGE, key.trim()).then(
+      () => {
+        setKey('');
+        onSaved();
+      },
+      () => setFailed(true),
+    );
   };
+  const saved = alphaKey();
   return (
     <div>
       Alternativa gratuita, solo con cierres diarios, semanales y mensuales y 25 peticiones al día:{' '}
@@ -46,6 +54,7 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
         }}
       />{' '}
       <button onClick={save}>Guardar clave de Alpha Vantage</button>
+      <div aria-live="polite">{saved && `Clave de Alpha Vantage guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div>No se pudo guardar la clave en este dispositivo.</div>}
     </div>
   );
