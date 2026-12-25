@@ -1,6 +1,7 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
 import { timeoutSignal } from './abort';
 import { fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
@@ -8,6 +9,8 @@ import { TWELVE_REST } from './twelvedata';
 export interface Quote {
   price: number;
   changePct: number;
+  /** Cotización atrasada: se enseña marcada y no dispara alertas. */
+  stale?: boolean;
 }
 
 /** Cada acción cuesta una consulta del cupo gratuito (8 por minuto, 800 al día). */
@@ -32,6 +35,11 @@ export function parseQuote(body: unknown): Quote {
 }
 
 export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+  // la caché y el cupo de EODHD van en el puente nativo
+  if (usesEodhd(symbol)) {
+    const q = await fetchEodhdQuote(symbol);
+    return { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale };
+  }
   if (usesAlpha(symbol)) {
     // último cierre frente al anterior, con la misma caché que la gráfica
     const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);

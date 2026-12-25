@@ -71,7 +71,7 @@ public final class AlertWorker extends Worker {
         // sin permiso no se marca nada: la alerta sigue pendiente
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return Result.success();
         SharedPreferences prefs = Store.prefs(c);
-        Api api = new Api(Store.twelveKey(c));
+        Api api = new Api(c);
         long now = System.currentTimeMillis();
         boolean complete = true;
         try {

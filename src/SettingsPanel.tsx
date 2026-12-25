@@ -1,8 +1,9 @@
+import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import { syncAvailable } from './google-auth';
 import { Legal } from './Legal';
 import { stockKey } from './market';
-import { AlphaKeyForm, StockKeyForm } from './StockKeyForm';
+import { AlphaKeyForm, EodhdKeyForm, StockKeyForm } from './StockKeyForm';
 import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
@@ -66,6 +67,7 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
       <h3>Acciones de Toronto (TSX)</h3>
       <div className="settings-block">
         <AlphaKeyForm onSaved={onAlphaSaved} />
+        {Capacitor.getPlatform() === 'android' && <EodhdKeyForm onSaved={onAlphaSaved} />}
       </div>
       <Legal />
     </section>

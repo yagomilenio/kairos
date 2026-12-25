@@ -1,13 +1,17 @@
 package io.github.yagomilenio.kairos.widget;
 
+import android.content.Context;
 import android.net.Uri;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 import org.json.JSONException;
@@ -22,15 +26,32 @@ final class Api {
 
     private final Map<String, String> cache = new HashMap<>();
     private final String twelveKey;
+    private final Context context;
 
-    Api(String twelveKey) {
-        this.twelveKey = twelveKey;
+    Api(Context context) {
+        this.context = context;
+        this.twelveKey = Store.twelveKey(context);
+    }
+
+    /** Toronto va por EODHD si hay clave; si no, como el resto de acciones. */
+    private boolean eodhd(String symbol) {
+        return symbol.startsWith(Config.CA_STOCK_PREFIX) && Toronto.configured(context);
+    }
+
+    private Eodhd.Quote toronto(String symbol, long now) throws IOException, JSONException, ApiException {
+        return Toronto.quote(context, symbol.substring(Config.CA_STOCK_PREFIX.length()), now);
     }
 
     /** Último precio, para las alertas. */
     double price(String symbol) throws IOException, JSONException, ApiException {
         if (!Config.isStock(symbol)) {
             return new JSONObject(get(BINANCE + "/ticker/price?symbol=" + Uri.encode(symbol))).getDouble("price");
+        }
+        if (eodhd(symbol)) {
+            long now = System.currentTimeMillis();
+            Eodhd.Quote q = toronto(symbol, now);
+            if (Eodhd.stale(q.time, now)) throw new ApiException("Dato antiguo");
+            return q.close;
         }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
         return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
@@ -70,6 +91,20 @@ final class Api {
 
     private void stock(Asset a, Kind kind, Config cfg, boolean chart, long now, List<Bar> known)
             throws IOException, JSONException, ApiException {
+        // EODHD no da histórico: 7d, 30d y gráfica siguen por Twelve Data
+        if (eodhd(a.symbol) && cfg.period != Calc.Period.CHART && cfg.period != Calc.Period.D7
+                && cfg.period != Calc.Period.D30) {
+            Eodhd.Quote q = toronto(a.symbol, now);
+            a.price = q.close;
+            a.ref = q.previousClose;
+            a.high = q.high;
+            a.low = q.low;
+            if (Eodhd.stale(q.time, now)) {
+                a.dated = true;
+                a.error = "Dato del " + new SimpleDateFormat("dd/MM", Locale.ROOT).format(new Date(q.time));
+            }
+            return;
+        }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
         int shown = kind.bars > 0 ? kind.bars : 48;
         if (cfg.period != Calc.Period.CHART && known != null && !known.isEmpty()) {
