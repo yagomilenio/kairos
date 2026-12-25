@@ -3,6 +3,7 @@ import {
   applySnapshot,
   buildSnapshot,
   mergeSnapshots,
+  mergeWithRemote,
   onSnapshotApplied,
   parseSnapshot,
   saveDrawingsTracked,
@@ -44,7 +45,7 @@ describe('backup: foto local', () => {
   it('adopta datos antiguos sin marca con la hora actual y la conserva', () => {
     const s = mem();
     saveDrawings(s, 'BTCUSDT', [line()]);
-    saveSettings(s, { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT' });
+    saveSettings(s, { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] });
     const a = buildSnapshot(s, 1000);
     expect(a.drawings.BTCUSDT.updatedAt).toBe(1000);
     expect(a.settings.updatedAt).toBe(1000);
@@ -138,7 +139,7 @@ describe('backup: guardado con marca', () => {
     const s = mem();
     expect(saveSettingsTracked(s, DEFAULT_SETTINGS, 1000)).toBe(false);
     expect(buildSnapshot(s, 2000).settings.updatedAt).toBe(0);
-    const v = { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT' };
+    const v = { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] };
     expect(saveSettingsTracked(s, v, 3000)).toBe(true);
     expect(saveSettingsTracked(s, v, 4000)).toBe(false);
     expect(buildSnapshot(s, 9999).settings.updatedAt).toBe(3000);
@@ -153,6 +154,26 @@ describe('backup: guardado con marca', () => {
     expect(saveDrawingsTracked(s, 'btcusdt', [], 400)).toBe(true);
     expect(loadDrawings(s, 'BTCUSDT')).toEqual([]);
     expect(buildSnapshot(s, 9999).drawings.BTCUSDT).toEqual({ updatedAt: 400, value: [] });
+  });
+});
+
+describe('backup: navegar no es editar', () => {
+  it('cambiar de símbolo o intervalo se guarda sin avanzar la marca', () => {
+    const s = mem();
+    const v = { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT', interval: '1d' as const };
+    expect(saveSettingsTracked(s, v, 1000)).toBe(false);
+    expect(loadSettings(s).symbol).toBe('ETHUSDT');
+    expect(loadSettings(s).interval).toBe('1d');
+    expect(buildSnapshot(s, 2000).settings.updatedAt).toBe(0);
+  });
+
+  it('navegar en B no borra el favorito añadido en A', () => {
+    const a = mem();
+    const b = mem();
+    saveSettingsTracked(a, { ...DEFAULT_SETTINGS, watchlist: [...DEFAULT_SETTINGS.watchlist, 'ADAUSDT'] }, 100);
+    saveSettingsTracked(b, { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT' }, 200);
+    applySnapshot(b, mergeWithRemote(b, 400, [buildSnapshot(a, 300)]));
+    expect(loadSettings(b).watchlist).toContain('ADAUSDT');
   });
 });
 
@@ -220,11 +241,18 @@ describe('onSnapshotApplied', () => {
   it('avisa tras aplicar, con los datos ya escritos, hasta darse de baja', () => {
     const s = mem();
     const seen: string[] = [];
-    const off = onSnapshotApplied(() => seen.push(loadSettings(s).symbol));
-    const remote = snap({ settings: { updatedAt: 5, value: { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT' } } });
+    const off = onSnapshotApplied(() => seen.push(loadSettings(s).watchlist.join()));
+    const remote = snap({ settings: { updatedAt: 5, value: { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] } } });
     applySnapshot(s, remote);
     off();
     applySnapshot(s, remote);
     expect(seen).toEqual(['ETHUSDT']);
+  });
+
+  it('aplicar lo remoto no cambia el símbolo ni el intervalo abiertos', () => {
+    const s = mem();
+    saveSettings(s, { ...DEFAULT_SETTINGS, symbol: 'ETHUSDT', interval: '1d' });
+    applySnapshot(s, snap({ settings: { updatedAt: 5, value: { ...DEFAULT_SETTINGS, symbol: 'SOLUSDT' } } }));
+    expect(loadSettings(s)).toMatchObject({ symbol: 'ETHUSDT', interval: '1d' });
   });
 });
