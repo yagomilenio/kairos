@@ -21,3 +21,28 @@ describe('signOut', () => {
     expect(isSignedIn()).toBe(false);
   });
 });
+
+describe('carga de Google Identity Services', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('si el script carga sin inicializar, se puede reintentar', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id-de-prueba');
+    const scripts: { onload?: () => void }[] = [];
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', {
+      createElement: () => ({ remove: () => undefined }),
+      head: { appendChild: (s: { onload?: () => void }) => void scripts.push(s) },
+    });
+    const auth = await import('./google-auth');
+    for (const intento of [1, 2]) {
+      const done = expect(auth.signIn()).rejects.toThrow('no se inicializó');
+      expect(scripts).toHaveLength(intento);
+      scripts[intento - 1].onload!();
+      await done;
+    }
+  });
+});

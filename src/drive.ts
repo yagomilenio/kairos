@@ -1,5 +1,5 @@
 import { timeoutSignal } from './abort';
-import { applySnapshot, buildSnapshot, mergeSnapshots, parseSnapshot, type Snapshot } from './backup';
+import { applySnapshot, mergeWithRemote, parseSnapshot, type Snapshot } from './backup';
 import type { KV } from './drawings';
 
 /**
@@ -114,7 +114,7 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
 /**
  * Descarga, fusiona con lo local, aplica el resultado y lo sube. Lo local se lee después de
  * descargar y se aplica sin await intermedio. Siempre se aplica y se
- * sube el resultado de mergeSnapshots (applySnapshot reescribe las marcas solo con lo que
+ * sube el resultado de mergeWithRemote (applySnapshot reescribe las marcas solo con lo que
  * contiene el snapshot). Limitación conocida: entre leer y escribir no hay bloqueo, así
  * que dos dispositivos sincronizando a la vez pueden pisarse; la siguiente sincronización
  * lo corrige solo si el otro dispositivo conservó sus datos locales.
@@ -123,28 +123,27 @@ export async function syncWithDrive(
   store: KV,
   client: DriveClient,
   now: number,
-  onApply?: () => void,
 ): Promise<Snapshot> {
   // Primero se lee lo remoto; construir, fusionar y aplicar va después y sin ningún await
   // en medio, para no pisar ediciones hechas durante la descarga.
   const remote = await client.read();
-  const local = buildSnapshot(store, now);
-  let merged = local;
   let target: string | null = null;
   const duplicates: string[] = [];
+  const copies: Snapshot[] = [];
   if (remote) {
     for (const copy of [remote, ...(remote.extras ?? [])]) {
       const parsed = parseSnapshot(copy.data);
       if (!parsed) continue; // ilegible o de otra versión: ni se sobrescribe ni se borra
-      merged = mergeSnapshots(merged, parsed);
+      copies.push(parsed);
       if (target === null) target = copy.id;
       else duplicates.push(copy.id);
     }
     if (target === null) throw new InvalidBackupError();
   }
-  applySnapshot(store, merged);
+  // Los símbolos remotos entran en la foto local: así un dibujo sin marca no se pierde.
+  const merged = mergeWithRemote(store, now, copies);
   // Antes de subir: si la subida falla o se edita mientras tanto, la interfaz ya parte de la fusión.
-  onApply?.();
+  applySnapshot(store, merged);
   await client.write(target, merged);
   // Solo tras subir la fusión. Si un borrado falla, la siguiente sincronización lo reintenta.
   await Promise.all(duplicates.map((id) => client.remove(id).catch(() => undefined)));

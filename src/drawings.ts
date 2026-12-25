@@ -190,7 +190,10 @@ export function isDrawing(x: unknown): x is Drawing {
     d.points.length === POINTS_NEEDED[d.kind] &&
     d.points.every((p) => Number.isFinite(p?.t) && Number.isFinite(p?.p)) &&
     !!d.style &&
-    typeof d.style.color === 'string'
+    typeof d.style.color === 'string' &&
+    Number.isFinite(d.style.width) &&
+    d.style.width > 0 &&
+    (d.text === undefined || typeof d.text === 'string')
   );
 }
 

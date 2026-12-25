@@ -2,7 +2,7 @@
 
 ## Privacidad
 
-Kairos no tiene servidor propio, cuentas, publicidad ni analítica. La watchlist, los ajustes, los dibujos, las alertas y las claves se guardan en tu dispositivo. En Android, la copia de seguridad del sistema puede incluirlos.
+Kairos no tiene servidor propio, cuentas, publicidad ni analítica. La watchlist, los ajustes, los dibujos, las alertas y las claves se guardan en tu dispositivo. En Android, la copia de seguridad del sistema puede incluirlos, salvo las claves, que se guardan aparte y quedan fuera. Una clave guardada con una versión anterior puede seguir incluida hasta que la app consiga trasladarla.
 
 Para funcionar, la app se conecta directamente con estos terceros, que reciben tu dirección IP y lo que se indica:
 

@@ -18,7 +18,7 @@ import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
 import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
-import { saveDrawingsTracked, saveSettingsTracked } from './backup';
+import { onSnapshotApplied, saveDrawingsTracked, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
 import { drawingsKey, History, loadDrawings, type Drawing } from './drawings';
@@ -153,6 +153,19 @@ export function App() {
     setSelected(null);
     history.clear();
   }, [settings.symbol, history]);
+
+  // Una sincronización puede haber empezado en Home y terminar con las gráficas ya abiertas.
+  useEffect(
+    () =>
+      onSnapshotApplied(() => {
+        const s = loadSettings(localStorage);
+        setSettings(s);
+        setDrawings(loadDrawings(localStorage, s.symbol));
+        setSelected(null);
+        history.clear();
+      }),
+    [history],
+  );
 
   // Lo guardado desde otra pestaña se recoge antes de que esta lo pise.
   useEffect(() => {
@@ -300,13 +313,7 @@ export function App() {
     setSync({ busy: true, msg: null });
     try {
       if (!isSignedIn()) await signIn();
-      await syncWithDrive(localStorage, createDriveClient(getToken), Date.now(), () => {
-        const s = loadSettings(localStorage);
-        setSettings(s);
-        setDrawings(loadDrawings(localStorage, s.symbol));
-        setSelected(null);
-        history.clear();
-      });
+      await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
       setSync({ busy: false, msg: 'Sincronizado' });
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {

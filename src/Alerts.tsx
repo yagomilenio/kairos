@@ -2,11 +2,12 @@ import { Capacitor } from '@capacitor/core';
 import { useRef, useState } from 'react';
 import { parseNumber, exact } from './format';
 import type { AlertsApi } from './useAlerts';
+import { canCreateAlert } from './alerts';
 
 export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
   const [text, setText] = useState('');
   const level = parseNumber(text);
-  const valid = Number.isFinite(level) && level > 0 && api.price !== null;
+  const valid = canCreateAlert(level, api.price);
   const mobile = useRef<HTMLDialogElement>(null);
 
   const submit = () => {

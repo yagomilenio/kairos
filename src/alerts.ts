@@ -57,6 +57,11 @@ export function evaluateAlerts(
   return fired.length ? { alerts: next, fired } : { alerts, fired };
 }
 
+/** Un nivel igual al precio actual no se admite: partir de él no cuenta como cruce. */
+export function canCreateAlert(level: number, price: number | null): boolean {
+  return price !== null && Number.isFinite(level) && level > 0 && level !== price;
+}
+
 /** Dirección natural al crear una alerta: por encima si el nivel está sobre el último precio. */
 export function inferDir(level: number, last: number): AlertDir {
   return level >= last ? 'above' : 'below';

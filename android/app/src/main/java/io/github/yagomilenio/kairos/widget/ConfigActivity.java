@@ -25,6 +25,9 @@ public final class ConfigActivity extends Activity {
     private static final String SYMBOL = "[A-Z0-9]{2,20}|(US|CA):[A-Z][A-Z0-9.]{0,9}";
 
     private LinearLayout form;
+    private SymbolPicker picker;
+    // IDs fijos y en orden de creación: Android restaura así cada control al recrear la pantalla.
+    private int lastId;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -50,7 +53,8 @@ public final class ConfigActivity extends Activity {
         form.setPadding(pad, pad, pad, pad);
 
         label(kind.maxSymbols == 1 ? "Símbolo" : "Símbolos (máximo " + kind.maxSymbols + ")");
-        SymbolPicker picker = new SymbolPicker(this, form, cfg.symbols, kind.maxSymbols);
+        ArrayList<String> kept = state == null ? null : state.getStringArrayList("symbols");
+        picker = new SymbolPicker(this, form, kept != null ? kept : cfg.symbols, kind.maxSymbols, ++lastId);
 
         boolean hasChart = kind.bars > 0;
         Spinner interval = null, chart = null, mini = null;
@@ -89,6 +93,7 @@ public final class ConfigActivity extends Activity {
         Spinner refresh = spinner("Actualizar",
                 new String[] {"Cada 2 min", "Cada 15 min", "Cada 30 min", "Cada hora", "Solo a mano", "Personalizado"}, chosen);
         EditText custom = new EditText(this);
+        custom.setId(++lastId);
         custom.setInputType(InputType.TYPE_CLASS_NUMBER);
         custom.setHint("Minutos (de 1 a 1440)");
         if (chosen == minutes.length) custom.setText(String.valueOf(cfg.refreshMin));
@@ -161,6 +166,12 @@ public final class ConfigActivity extends Activity {
         setContentView(scroll);
     }
 
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (picker != null) out.putStringArrayList("symbols", new ArrayList<>(picker.symbols()));
+    }
+
     private void label(String text) {
         TextView t = new TextView(this);
         t.setText(text);
@@ -171,6 +182,7 @@ public final class ConfigActivity extends Activity {
     private Spinner spinner(String title, String[] options, int selected) {
         label(title);
         Spinner s = new Spinner(this);
+        s.setId(++lastId);
         s.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, options));
         s.setSelection(Math.max(0, selected));
         form.addView(s);
@@ -179,6 +191,7 @@ public final class ConfigActivity extends Activity {
 
     private CheckBox check(String title, boolean checked) {
         CheckBox b = new CheckBox(this);
+        b.setId(++lastId);
         b.setText(title);
         b.setChecked(checked);
         form.addView(b);

@@ -50,7 +50,11 @@ function loadGis(): Promise<GoogleOAuth2> {
     s.onload = () => {
       const o = window.google?.accounts?.oauth2;
       if (o) resolve(o);
-      else reject(new Error('Google Identity Services no se inicializó'));
+      else {
+        loading = null;
+        s.remove();
+        reject(new Error('Google Identity Services no se inicializó'));
+      }
     };
     s.onerror = () => {
       loading = null;

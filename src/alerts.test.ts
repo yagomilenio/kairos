@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   alertsKey,
+  canCreateAlert,
   crossed,
   evaluateAlerts,
   inferDir,
@@ -162,5 +163,20 @@ describe('persistencia', () => {
       removeItem: () => {},
     };
     expect(saveAlerts(bad, 'BTCUSDT', [])).toBe(false);
+  });
+});
+
+describe('canCreateAlert', () => {
+  it('admite niveles por encima y por debajo del precio', () => {
+    expect(canCreateAlert(101, 100)).toBe(true);
+    expect(canCreateAlert(99, 100)).toBe(true);
+  });
+  it('rechaza el precio actual, que no contaría como cruce', () => {
+    expect(canCreateAlert(100, 100)).toBe(false);
+  });
+  it('rechaza niveles no válidos o sin precio', () => {
+    expect(canCreateAlert(NaN, 100)).toBe(false);
+    expect(canCreateAlert(0, 100)).toBe(false);
+    expect(canCreateAlert(100, null)).toBe(false);
   });
 });
