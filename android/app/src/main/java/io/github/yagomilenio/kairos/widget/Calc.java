@@ -70,6 +70,14 @@ final class Calc {
         return !complete || age >= 6 * 3_600_000L || usMarketOpen(now) || usMarketOpen(last);
     }
 
+    /**
+     * Consultas a Twelve Data en una sesión de 390 min de un widget que refresca cada menos de 15 min: una
+     * por acción y vuelta. Con 15 o más, o a mano, devuelve 0: no hay consultas extra de precio.
+     */
+    static int quickStockCalls(int stocks, int refreshMin) {
+        return refreshMin > 0 && refreshMin < 15 ? stocks * (390 / refreshMin) : 0;
+    }
+
     /** Alertas de acciones: en sesión siempre; cerrada, hasta recoger el cierre y después cada 6 h. */
     static boolean alertStocksDue(long last, long now) {
         return usMarketOpen(now) || usMarketOpen(last) || now - last >= 6 * 3_600_000L;
