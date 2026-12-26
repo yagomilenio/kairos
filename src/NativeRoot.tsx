@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Arranque en la app: la primera vez, bienvenida y clave de acciones; siempre, la animación del logo antes de las gráficas. */
 import { useEffect, useRef, useState } from 'react';
 import { Intro } from './Intro';
@@ -14,17 +15,17 @@ const SPLASH_MS = 2700;
 const STILL_MS = 600;
 
 const FEATURES = [
-  ['Dibujo', 'Tendencias, niveles, Fibonacci y texto.'],
-  ['Alertas', 'Te avisa cuando el precio alcanza o cruza tu nivel.'],
-  ['Screener', 'Toda tu watchlist en una tabla.'],
-  ['Widgets', 'Tus precios en la pantalla de inicio.'],
+  [tr('Dibujo', 'Drawing'), tr('Tendencias, niveles, Fibonacci y texto.', 'Trend lines, levels, Fibonacci and text.')],
+  [tr('Alertas', 'Alerts'), tr('Te avisa cuando el precio alcanza o cruza tu nivel.', 'Tells you when the price reaches or crosses your level.')],
+  ['Screener', tr('Toda tu watchlist en una tabla.', 'Your whole watchlist in one table.')],
+  ['Widgets', tr('Tus precios en la pantalla de inicio.', 'Your prices on the home screen.')],
 ] as const;
 
 function Welcome({ onStart }: { onStart: () => void }) {
   return (
     <main className="welcome">
       <Logo />
-      <h1>Lee el mercado y elige tu momento.</h1>
+      <h1>{tr('Lee el mercado y elige tu momento.', 'Read the market and pick your moment.')}</h1>
       <ul>
         {FEATURES.map(([title, text]) => (
           <li key={title}>
@@ -33,9 +34,9 @@ function Welcome({ onStart }: { onStart: () => void }) {
           </li>
         ))}
       </ul>
-      <p className="muted">Los datos y las alertas son orientativos; no son una recomendación de inversión.</p>
+      <p className="muted">{tr('Los datos y las alertas son orientativos; no son una recomendación de inversión.', 'Data and alerts are for guidance only; they are not investment advice.')}</p>
       <button className="on" onClick={onStart}>
-        Empezar
+        {tr('Empezar', 'Get started')}
       </button>
     </main>
   );
@@ -46,9 +47,9 @@ function KeyStep({ onDone }: { onDone: () => void }) {
   return (
     <main className="welcome">
       <Logo />
-      <h1>¿Quieres seguir acciones?</h1>
+      <h1>{tr('¿Quieres seguir acciones?', 'Want to follow stocks?')}</h1>
       <StockKeyForm banner onSaved={onDone} onDismiss={onDone} />
-      <p className="muted">Puedes añadirla o cambiarla más tarde en Ajustes.</p>
+      <p className="muted">{tr('Puedes añadirla o cambiarla más tarde en Ajustes.', 'You can add or change it later in Settings.')}</p>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /**
  * Límite de consultas de la fuente de acciones, compartido por todas las gráficas.
  * El cupo por minuto se restaura al empezar cada minuto y el diario a las 00:00 UTC:
@@ -32,8 +33,9 @@ export function resetAt(kind: LimitKind, now: number): number {
 }
 
 export function limitMessage(limit: Limit, now: number): string {
-  if (limit.kind === 'day') return 'Has alcanzado el límite de hoy. Vuelve a intentarlo mañana';
-  return `Demasiadas consultas seguidas. Reintentando en ${Math.max(1, Math.ceil((limit.until - now) / 1000))} s`;
+  if (limit.kind === 'day') return tr('Has alcanzado el límite de hoy. Vuelve a intentarlo mañana', 'You have reached today\'s limit. Try again tomorrow');
+  const s = Math.max(1, Math.ceil((limit.until - now) / 1000));
+  return tr(`Demasiadas consultas seguidas. Reintentando en ${s} s`, `Too many requests in a row. Retrying in ${s} s`);
 }
 
 export class RateLimitError extends Error {

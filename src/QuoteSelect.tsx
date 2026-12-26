@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import { fetchMarkets, QUOTES, splitSymbol } from './search';
 
@@ -23,16 +24,16 @@ export function QuoteSelect({ symbol, onSelect }: Props) {
       // Si entretanto se ha abierto otro valor, la respuesta ya no cuenta.
       if (latest.current !== symbol) return;
       if (markets.some((m) => m.symbol === next)) onSelect(next);
-      else setMsg(`Binance no tiene el par ${pair.base}/${quote}`);
+      else setMsg(tr(`Binance no tiene el par ${pair.base}/${quote}`, `Binance has no ${pair.base}/${quote} pair`));
     } catch {
       if (latest.current !== symbol) return;
-      setMsg('No se pudo comprobar el par');
+      setMsg(tr('No se pudo comprobar el par', 'Could not check the pair'));
     }
   };
 
   return (
     <div className="group">
-      <select aria-label="Moneda de cambio" value={pair.quote} onChange={(e) => void change(e.target.value)}>
+      <select aria-label={tr('Moneda de cambio', 'Quote currency')} value={pair.quote} onChange={(e) => void change(e.target.value)}>
         {QUOTES.map((q) => (
           <option key={q}>{q}</option>
         ))}

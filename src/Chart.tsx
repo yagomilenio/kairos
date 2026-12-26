@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useEffect, useRef } from 'react';
 import {
   AreaSeries,
@@ -304,7 +305,7 @@ export function Chart(props: Props) {
       }
       case 'text':
         ctx.font = '13px sans-serif';
-        ctx.fillText(d.text ?? 'Texto', P[0].x, P[0].y);
+        ctx.fillText(d.text ?? tr('Texto', 'Text'), P[0].x, P[0].y);
         break;
     }
     if (selected) {
@@ -817,7 +818,7 @@ export function Chart(props: Props) {
     if (POINTS_NEEDED[tool] === 1) {
       const d = newDrawing(tool, [a]);
       if (tool === 'text') {
-        const txt = window.prompt('Texto:');
+        const txt = window.prompt(tr('Texto:', 'Text:'));
         if (!txt?.trim()) return;
         d.text = txt;
       }

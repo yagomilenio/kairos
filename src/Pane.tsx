@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { Chart } from './Chart';
 import { ChartLoader } from './ChartLoader';
 import type { ChartType } from './chartTypes';
@@ -36,12 +37,12 @@ export function Pane({ symbol, interval, indicators, chartType, drawings, eur, o
   return (
     <div className="pane">
       <div className="pane-bar">
-        <select aria-label="Temporalidad del panel" value={interval} onChange={(e) => onInterval(e.target.value as Interval)}>
+        <select aria-label={tr('Temporalidad del panel', 'Panel timeframe')} value={interval} onChange={(e) => onInterval(e.target.value as Interval)}>
           {intervalsFor(symbol).map((iv) => (
             <option key={iv}>{iv}</option>
           ))}
         </select>
-        <button className="x" aria-label="Cerrar panel" onClick={onClose}>
+        <button className="x" aria-label={tr('Cerrar panel', 'Close panel')} onClick={onClose}>
           ×
         </button>
       </div>

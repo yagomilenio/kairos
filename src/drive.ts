@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { timeoutSignal } from './abort';
 import { applySnapshot, mergeWithRemote, parseSnapshot, type Snapshot } from './backup';
 import type { KV } from './drawings';
@@ -26,7 +27,7 @@ export class DriveError extends Error {
 /** El fichero remoto existe pero no es un snapshot válido: no se sobrescribe. */
 export class InvalidBackupError extends Error {
   constructor() {
-    super('El backup de Drive no tiene un formato válido; no se sobrescribe.');
+    super(tr('El backup de Drive no tiene un formato válido; no se sobrescribe.', 'The Drive backup is not in a valid format; it will not be overwritten.'));
     this.name = 'InvalidBackupError';
   }
 }
@@ -53,7 +54,7 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
       signal: timeoutSignal(DRIVE_TIMEOUT_MS),
       headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${getToken()}` },
     });
-    if (!res.ok) throw new DriveError(`Drive respondió ${res.status}`, res.status);
+    if (!res.ok) throw new DriveError(tr(`Drive respondió ${res.status}`, `Drive responded ${res.status}`), res.status);
     return res;
   };
 
@@ -107,7 +108,7 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
         body,
       });
       const created = (await res.json()) as { id?: unknown };
-      if (typeof created.id !== 'string') throw new DriveError('Drive no devolvió el id del fichero creado', res.status);
+      if (typeof created.id !== 'string') throw new DriveError(tr('Drive no devolvió el id del fichero creado', 'Drive did not return the id of the new file'), res.status);
       return created.id;
     },
   };

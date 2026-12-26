@@ -1,4 +1,5 @@
 /** Tramo en negro de la presentación: el scroll dibuja el mercado vela a vela (caída, compra y subida). */
+import { tr } from './i18n';
 import { useEffect, useRef } from 'react';
 
 const TOTAL = 96;
@@ -16,10 +17,10 @@ const CANDLES = Array.from({ length: TOTAL }, (_, i) => {
 });
 
 const PHRASES = [
-  ['Todos huyen.', 0, 0.3],
-  ['Tú lo ves.', 0.3, 0.55],
-  ['Y no dudas.', 0.55, 0.82],
-  ['Este es tu momento.', 0.82, 1.1],
+  [tr('Todos huyen.', 'Everyone runs.'), 0, 0.3],
+  [tr('Tú lo ves.', 'You see it.'), 0.3, 0.55],
+  [tr('Y no dudas.', 'And you don’t hesitate.'), 0.55, 0.82],
+  [tr('Este es tu momento.', 'This is your moment.'), 0.82, 1.1],
 ] as const;
 
 const clamp = (n: number) => Math.min(Math.max(n, 0), 1);
@@ -76,9 +77,9 @@ function draw(canvas: HTMLCanvasElement, progress: number) {
     ctx.font = '700 14px Helvetica, Arial, sans-serif';
     // fondo propio para que la etiqueta se lea cuando las velas pasan por detrás
     ctx.fillStyle = '#0b0b0b';
-    ctx.fillRect(10, level - 28, ctx.measureText('▲ COMPRA').width + 12, 24);
+    ctx.fillRect(10, level - 28, ctx.measureText(tr('▲ COMPRA', '▲ BUY')).width + 12, 24);
     ctx.fillStyle = '#1fd19a';
-    ctx.fillText('▲ COMPRA', 16, level - 10);
+    ctx.fillText(tr('▲ COMPRA', '▲ BUY'), 16, level - 10);
   }
 }
 

@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { TransientError } from './alphavantage';
 import { backfillLimit, minIntervalMs, type Interval } from './binance';
 import { fetchCandles, fetchOlderCandles, openCandleStream } from './market';
@@ -9,12 +10,12 @@ export const GAP_RETRY_MS = 5000;
 const GAP_RETRY_MAX_MS = 60_000;
 const MAX_GAP_PAGES = 10;
 
-export const NO_DATA = 'No hay datos de este valor en esta temporalidad';
+export const NO_DATA = tr('No hay datos de este valor en esta temporalidad', 'No data for this symbol on this timeframe');
 
 /** Los errores de red y de formato del navegador llegan en inglés y en jerga. */
 const feedError = (e: unknown): string => {
-  if (e instanceof TypeError) return 'Sin conexión con la fuente de datos';
-  if (e instanceof SyntaxError) return 'La fuente de datos ha respondido con un error';
+  if (e instanceof TypeError) return tr('Sin conexión con la fuente de datos', 'Cannot reach the data source');
+  if (e instanceof SyntaxError) return tr('La fuente de datos ha respondido con un error', 'The data source returned an error');
   return errMsg(e);
 };
 

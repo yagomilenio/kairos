@@ -1,7 +1,8 @@
+import { tr } from './i18n';
 /** Inicio de la app: buscador, screener y los favoritos (la watchlist) con precio y variación. */
 import { useEffect, useState } from 'react';
 import { formatValue } from './columns';
-import { toneClass } from './format';
+import { LOCALE, toneClass } from './format';
 import { errMsg } from './errMsg';
 import { Logo } from './Logo';
 import { stockKey } from './market';
@@ -14,7 +15,7 @@ import { SymbolSearch } from './SymbolSearch';
 import { fetchTickers } from './ticker';
 
 const CRYPTO_POLL_MS = 30_000;
-const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
+const pct = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 interface Props {
   symbols: string[];
@@ -84,13 +85,13 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
       <div className="favorites-head">
         <Logo />
         <div>
-          <button onClick={onSettings}>Ajustes</button> <button onClick={onScreener}>Screener</button>
+          <button onClick={onSettings}>{tr('Ajustes', 'Settings')}</button> <button onClick={onScreener}>Screener</button>
         </div>
       </div>
       <SymbolSearch value={current} onSelect={onSelect} />
-      <h2>Favoritos</h2>
+      <h2>{tr('Favoritos', 'Favourites')}</h2>
       {(error ?? cryptoError) && <p className="neg" role="alert">{error ?? cryptoError}</p>}
-      {symbols.length === 0 && <p className="muted">Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.</p>}
+      {symbols.length === 0 && <p className="muted">{tr('Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.', 'No favourites yet. Search for a symbol and add it from its chart.')}</p>}
       <ul>
         {symbols.map((s) => {
           const q = quotes[s];
@@ -99,7 +100,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
-                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
             </li>

@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** AbortSignal.any y AbortSignal.timeout faltan en WebViews de Android sin actualizar. */
 export function timeoutSignal(ms: number, signal?: AbortSignal): AbortSignal {
   const ac = new AbortController();
@@ -11,7 +12,7 @@ export function timeoutSignal(ms: number, signal?: AbortSignal): AbortSignal {
     signal?.removeEventListener('abort', onAbort);
     ac.abort(reason);
   };
-  const id = setTimeout(() => done(new DOMException('La consulta ha tardado demasiado', 'TimeoutError')), ms);
+  const id = setTimeout(() => done(new DOMException(tr('La consulta ha tardado demasiado', 'The request took too long'), 'TimeoutError')), ms);
   signal?.addEventListener('abort', onAbort);
   return ac.signal;
 }

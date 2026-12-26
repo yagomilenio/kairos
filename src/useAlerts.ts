@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alphaStale } from './alphavantage';
 import { saveAlertsTracked } from './backup';
@@ -14,7 +15,7 @@ export interface AlertNotice {
 }
 
 export const alertText = (a: PriceAlert): string =>
-  `${symbolLabel(a.symbol)}: el precio ${a.dir === 'above' ? 'ha subido hasta' : 'ha bajado hasta'} ${exact(a.price)}`;
+  `${symbolLabel(a.symbol)}: ${a.dir === 'above' ? tr('el precio ha subido hasta', 'price rose to') : tr('el precio ha bajado hasta', 'price fell to')} ${exact(a.price)}`;
 
 /**
  * Estado y efectos de las alertas del símbolo activo.

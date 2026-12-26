@@ -3,6 +3,7 @@ import { Screener } from './Screener';
 import { SCREENER_TABS, tabForKey, type ScreenerTab } from './screenerTabs';
 import { Stocks } from './Stocks';
 import { usePanelFocus } from './usePanelFocus';
+import { tr } from './i18n';
 
 type Props = ComponentProps<typeof Screener> & { onClose: () => void };
 
@@ -34,10 +35,10 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
     <main className="screener" aria-label="Screener" ref={rootRef} tabIndex={-1}>
       <div className="screener-head">
         <button className="screener-close" onClick={onClose}>
-          ← Gráficas
+          {tr('← Gráficas', '← Charts')}
         </button>
         <h1 className="screener-title">Screener</h1>
-        <div className="screener-tabs" role="tablist" aria-label="Mercado" onKeyDown={onKeyDown}>
+        <div className="screener-tabs" role="tablist" aria-label={tr('Mercado', 'Market')} onKeyDown={onKeyDown}>
           {SCREENER_TABS.map(([id, label]) => (
             <button
               key={id}
