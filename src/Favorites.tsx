@@ -4,6 +4,7 @@ import { formatValue } from './columns';
 import { toneClass } from './format';
 import { errMsg } from './errMsg';
 import { Logo } from './Logo';
+import { Sparkline } from './Sparkline';
 import { stockKey } from './market';
 import { usesAlpha } from './alphavantage';
 import { usesEodhd } from './eodhd';
@@ -99,6 +100,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
             <li key={s}>
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
+                {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
                 <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>

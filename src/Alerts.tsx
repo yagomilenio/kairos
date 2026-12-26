@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useRef, useState } from 'react';
 import { parseNumber, exact } from './format';
+import { formatValue } from './columns';
 import type { AlertsApi } from './useAlerts';
 import { focusAfterRemove } from './focusAfterRemove';
 import { canCreateAlert } from './alerts';
@@ -33,7 +34,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         <input
           value={text}
           inputMode="decimal"
-          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${exact(api.price)}`}
+          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${formatValue('price', api.price)}`}
           aria-label="Precio de la alerta"
           aria-invalid={text.trim() !== '' && !(Number.isFinite(level) && level > 0)}
           onChange={(e) => setText(e.target.value)}

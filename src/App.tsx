@@ -610,7 +610,7 @@ export function App() {
         ) : (
           <>
             <button aria-label="Vela anterior" onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
-            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Play'}</button>
+            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Reproducir'}</button>
             <button aria-label="Vela siguiente" onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
             <button aria-label={`Velocidad ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
             <input
