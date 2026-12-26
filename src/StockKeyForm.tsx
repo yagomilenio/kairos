@@ -47,6 +47,7 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
       .{' '}
       <input
         type="password"
+        placeholder="Pega aquí tu clave"
         aria-label="Clave de Alpha Vantage"
         value={key}
         onChange={(e) => setKey(e.target.value)}
@@ -85,6 +86,7 @@ export function EodhdKeyForm({ onSaved }: { onSaved: () => void }) {
       . Las gráficas no la usan.{' '}
       <input
         type="password"
+        placeholder="Pega aquí tu clave"
         aria-label="Clave de EODHD"
         value={key}
         onChange={(e) => setKey(e.target.value)}
@@ -152,6 +154,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
       </ol>
       <input
         type="password"
+        placeholder="Pega aquí tu clave"
         aria-label="Clave de Twelve Data"
         value={key}
         onChange={(e) => setKey(e.target.value)}

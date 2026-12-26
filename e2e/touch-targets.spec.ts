@@ -46,3 +46,11 @@ test('en móvil el menú de exportar queda dentro de la pantalla', async ({ page
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
 });
+
+test('los campos de clave dicen qué hay que pegar', async ({ page }) => {
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  const fields = page.locator('.app input[type="password"]');
+  await expect(fields.first()).toBeVisible();
+  for (const field of await fields.all()) await expect(field).toHaveAttribute('placeholder', 'Pega aquí tu clave');
+});
