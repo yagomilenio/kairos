@@ -302,4 +302,6 @@ summary.home-option::-webkit-details-marker { display: none; }
   .app input:not([type="checkbox"]), .app label.chk, .app summary { min-height: 40px; }
   .app label.chk { display: flex; align-items: center; }
   .app summary { line-height: 40px; }
+  /* el campo que sigue a un párrafo va en su línea para no abrir un hueco en el texto */
+  .app .settings a ~ input { display: block; }
 }
