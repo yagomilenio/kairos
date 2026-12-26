@@ -37,7 +37,7 @@ Si pones un proxy delante, indica en `TRUSTED_PROXY_HOPS` cuántos hay (normalme
 ## Límites conocidos
 
 - La caché, los presupuestos y el límite por IP viven en memoria: se pierden al reiniciar y cada instancia cuenta por separado.
-- Las alertas del servidor se evalúan al consultarlas y, con `ALERTS_CHECK_SECONDS`, también periódicamente. No hay avisos push, y la web y Android todavía no las registran en el servidor.
+- Las alertas del servidor se evalúan al consultarlas y, con `ALERTS_CHECK_SECONDS`, también periódicamente. No hay avisos push, y la web registra las suyas, pero las alertas nativas de Android todavía no.
 - Registrar un dispositivo no requiere cuenta, y no hay autenticación en los datos: varias IP pueden agotar el presupuesto del día.
 - Solo Binance se ha probado contra el proveedor real; el resto, con respuestas simuladas.
 - Xetra (Alemania) está implementado sobre EODHD, pero sin registrar en el servidor hasta tener una clave real.

@@ -7,6 +7,7 @@ import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './ch
 import { AlertsPanel } from './Alerts';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
+import { useServerAlerts } from './alertSync';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { stockKey, fitInterval, intervalsFor } from './market';
@@ -115,6 +116,7 @@ export function App() {
   });
   const alertsApi = useAlerts(settings.symbol, settings.interval, live);
   const watched = useWatchAlerts(settings.watchlist, settings.symbol);
+  const synced = useServerAlerts();
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
@@ -569,10 +571,11 @@ export function App() {
           <AlertsPanel
             api={{
               ...alertsApi,
-              notices: [...alertsApi.notices, ...watched.notices],
+              notices: [...alertsApi.notices, ...watched.notices, ...synced.notices],
               dismiss: (id) => {
                 alertsApi.dismiss(id);
                 watched.dismiss(id);
+                synced.dismiss(id);
               },
             }}
             readOnly={eur}

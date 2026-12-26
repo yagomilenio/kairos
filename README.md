@@ -1,6 +1,6 @@
 # Kairos
 
-**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor propio y con el código abierto.**
+**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor obligatorio y con el código abierto.**
 
 Dibuja sobre el gráfico, combina indicadores, ponte alertas y ensaya barra a barra con el replay.
 
@@ -173,4 +173,4 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 
 ## Backend opcional
 
-Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. Las alertas guardadas en el servidor (`/v1/alerts`) todavía no las usa ningún cliente.
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. La web también copia sus alertas activas al servidor (`/v1/alerts`) y recoge los disparos; la evaluación local sigue funcionando si la API falla.
