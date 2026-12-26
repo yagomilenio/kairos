@@ -6,6 +6,8 @@ interface WidgetBridge {
   loadKeys(): Promise<Record<string, string>>;
   saveKey(data: { name: string; value: string }): Promise<void>;
   torontoQuote(data: { ticker: string }): Promise<TorontoQuote>;
+  /** Código HTTP con el que EODHD responde a la clave; 0 si no se ha podido llegar. */
+  checkEodhdKey(data: { value: string }): Promise<{ status: number }>;
   alphaDaily(data: { ticker: string }): Promise<{ body: string; at: number }>;
   sync(data: { symbols: string; alerts: string; api: string }): Promise<{ fired: Record<string, number> }>;
   askNotifications(): Promise<void>;
