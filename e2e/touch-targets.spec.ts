@@ -11,3 +11,21 @@ test('en táctil los controles miden al menos 40px y la watchlist se ve', async 
   expect(low).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('en táctil los campos, casillas y desplegables también miden 40px', async ({ page }) => {
+  await page.goto('/#/graficas');
+  const low = () =>
+    page.locator('.app input:not([type="checkbox"]), .app label.chk, .app summary').evaluateAll((els) =>
+      els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 39.5).map((e) => e.outerHTML.slice(0, 80)),
+    );
+  await expect(page.getByRole('combobox', { name: 'Símbolo' })).toBeVisible();
+  await page.locator('.menu summary').filter({ hasText: 'Indicadores' }).click();
+  await expect(page.locator('.app label.chk').first()).toBeVisible();
+  expect(await low()).toEqual([]);
+  await page.locator('.menu summary').filter({ hasText: 'Indicadores' }).click();
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  expect(await low()).toEqual([]);
+  await page.getByRole('button', { name: 'Screener' }).click();
+  await expect(page.getByText('Columnas', { exact: true })).toBeVisible();
+  expect(await low()).toEqual([]);
+});

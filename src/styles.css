@@ -299,4 +299,7 @@ summary.home-option::-webkit-details-marker { display: none; }
   .app button, .app select, .app .menu summary { min-height: 40px; }
   .app .menu summary { display: inline-flex; align-items: center; }
   .app button.x { min-width: 40px; }
+  .app input:not([type="checkbox"]), .app label.chk, .app summary { min-height: 40px; }
+  .app label.chk { display: flex; align-items: center; }
+  .app summary { line-height: 40px; }
 }
