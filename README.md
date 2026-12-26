@@ -173,4 +173,4 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 
 ## Backend opcional
 
-Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. Las alertas y los widgets de Android no usan el backend.
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. Las alertas guardadas en el servidor (`/v1/alerts`) todavía no las usa ningún cliente.

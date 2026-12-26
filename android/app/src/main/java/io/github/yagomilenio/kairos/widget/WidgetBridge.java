@@ -41,9 +41,13 @@ public class WidgetBridge extends Plugin {
 
     @PluginMethod
     public void sync(PluginCall call) {
+        String api = call.getString("api", "");
+        boolean moved = !api.equals(Store.apiUrl(getContext()));
         Store.prefs(getContext()).edit()
                 .putString("appSymbols", call.getString("symbols", ""))
+                .putString("apiUrl", api)
                 .apply();
+        if (moved) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
         try {
             call.resolve(new JSObject().put("fired", AlertWorker.sync(getContext(), call.getString("alerts", "[]"))));
         } catch (JSONException e) {

@@ -116,6 +116,11 @@ final class Store {
         }
     }
 
+    /** URL del backend opcional; la app la pasa al sincronizar. */
+    static String apiUrl(Context c) {
+        return prefs(c).getString("apiUrl", "");
+    }
+
     static synchronized String twelveKey(Context c) {
         String name = "kairos:twelvedata:key";
         // las versiones anteriores la dejaban en las preferencias, que sí entran en la copia

@@ -11,7 +11,7 @@ const DAILY_UP: readonly string[] = ['1d', '1w', '1M', '1y'];
 /** Repetir la petición no cambia estas respuestas. */
 const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured'];
 
-const apiUrl = (): string => import.meta.env.VITE_API_URL ?? '';
+export const apiUrl = (): string => import.meta.env.VITE_API_URL ?? '';
 
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
 export const usesApi = (symbol: string): boolean => apiUrl() !== '' && stockParts(symbol) !== null;

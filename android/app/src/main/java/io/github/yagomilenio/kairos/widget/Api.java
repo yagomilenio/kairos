@@ -27,15 +27,21 @@ final class Api {
     private final Map<String, String> cache = new HashMap<>();
     private final String twelveKey;
     private final Context context;
+    private final String backend;
 
     Api(Context context) {
         this.context = context;
         this.twelveKey = Store.twelveKey(context);
+        this.backend = Store.apiUrl(context);
     }
 
     /** Toronto va por EODHD si hay clave; si no, como el resto de acciones. */
     private boolean eodhd(String symbol) {
         return symbol.startsWith(Config.CA_STOCK_PREFIX) && Toronto.configured(context);
+    }
+
+    private boolean server(String symbol) {
+        return !backend.isEmpty() && symbol.startsWith(Config.STOCK_PREFIX);
     }
 
     private Eodhd.Quote toronto(String symbol, long now) throws IOException, JSONException, ApiException {
@@ -99,6 +105,13 @@ final class Api {
             rethrow(failure);
             // con el cierre pendiente es temporal: la ronda lo vuelve a pedir
             throw new ApiException("Dato antiguo", q != null && q.pending ? 503 : 0);
+        }
+        if (server(symbol)) {
+            try {
+                return Backend.price(get(Backend.quoteUrl(backend, Uri.encode(symbol))));
+            } catch (IOException | JSONException | ApiException e) {
+                if (twelveKey.isEmpty()) throw e;
+            }
         }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
         return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
@@ -179,18 +192,33 @@ final class Api {
             }
             return;
         }
+        if (server(a.symbol)) {
+            try {
+                listed(a, kind, cfg, chart, now, known, true);
+                return;
+            } catch (IOException | JSONException | ApiException e) {
+                if (twelveKey.isEmpty()) throw e;
+                a.bars.clear();
+            }
+        }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
+        listed(a, kind, cfg, chart, now, known, false);
+    }
+
+    /** Acción por velas: del backend o de Twelve Data con la clave del usuario. */
+    private void listed(Asset a, Kind kind, Config cfg, boolean chart, long now, List<Bar> known, boolean server)
+            throws IOException, JSONException, ApiException {
         int shown = kind.bars > 0 ? kind.bars : 48;
         if (cfg.period != Calc.Period.CHART && known != null && !known.isEmpty()) {
             a.bars.addAll(known);
         } else if (chart || cfg.period == Calc.Period.CHART) {
-            a.bars.addAll(Parse.series(get(series(a.symbol, cfg.interval, shown + WARMUP))));
+            a.bars.addAll(stockBars(a.symbol, cfg.interval, shown + WARMUP, server));
         }
         if (cfg.period == Calc.Period.CHART) {
             fromBars(a, a.bars, shown);
         } else if (cfg.period == Calc.Period.D7 || cfg.period == Calc.Period.D30) {
             long start = Calc.periodStart(cfg.period, now, TimeZone.getDefault());
-            List<Bar> daily = Parse.series(get(series(a.symbol, "1d", 60)));
+            List<Bar> daily = stockBars(a.symbol, "1d", 60, server);
             int first = 0;
             while (first < daily.size() - 1 && daily.get(first).t <= start) first++;
             fromBars(a, daily, daily.size() - first);
@@ -198,13 +226,20 @@ final class Api {
             if (first > 0) a.ref = daily.get(first - 1).c;
         } else {
             // la bolsa cierra: «hoy» y «24h» se miden contra el cierre anterior
-            double[] q = Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(a.symbol)
-                    + "&apikey=" + Uri.encode(twelveKey)));
+            double[] q = server ? Backend.today(stockBars(a.symbol, "1d", 2, true))
+                    : Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(a.symbol)
+                            + "&apikey=" + Uri.encode(twelveKey)));
             a.price = q[0];
             a.ref = q[1];
             a.high = q[2];
             a.low = q[3];
         }
+    }
+
+    private List<Bar> stockBars(String symbol, String interval, int size, boolean server)
+            throws IOException, JSONException, ApiException {
+        if (server) return Backend.candles(get(Backend.candlesUrl(backend, Uri.encode(symbol), interval, size)));
+        return Parse.series(get(series(symbol, interval, size)));
     }
 
     /** Precio, referencia, máximo y mínimo de las últimas «count» velas. */
