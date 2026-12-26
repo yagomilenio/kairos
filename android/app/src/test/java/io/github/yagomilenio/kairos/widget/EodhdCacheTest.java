@@ -130,4 +130,24 @@ public class EodhdCacheTest {
         }
         assertEquals(Eodhd.DAILY_CALLS / 2, state.getInt("used"));
     }
+
+    @Test
+    public void trasUn403NoGastaMasCupoHastaCambiarDeClave() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.useKey(state, "sin plan");
+        Eodhd.Source forbidden = () -> {
+            throw Eodhd.error(403);
+        };
+        assertThrows(ApiException.class,
+                () -> Eodhd.get(state, "FFH", at("2026-12-23T15:00:00Z"), forbidden, s -> {}));
+        // horas y días después sigue el mismo mensaje, sin consultar
+        ApiException e = assertThrows(ApiException.class,
+                () -> Eodhd.get(state, "FFH", at("2026-12-29T15:00:00Z"), () -> BODY, s -> {}));
+        assertEquals("EODHD 403: revisa plan", e.getMessage());
+        assertEquals(0, state.getInt("used"));
+        // a la semana prueba una vez más, por si el plan ha cambiado
+        assertTrue(Eodhd.reserve(state, "FFH", at("2026-12-30T15:00:00Z")));
+        Eodhd.useKey(state, "con plan");
+        assertEquals(2, Eodhd.get(state, "FFH", at("2026-12-29T15:01:00Z"), () -> BODY, s -> {}).close, 0);
+    }
 }

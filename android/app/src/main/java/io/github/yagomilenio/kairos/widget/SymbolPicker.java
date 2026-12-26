@@ -114,7 +114,7 @@ final class SymbolPicker {
         for (Search.Hit h : hits) {
             String text = Config.label(h.symbol) + "  " + h.name + (Double.isNaN(h.price)
                     ? "  · Acción"
-                    : String.format(new Locale("es", "ES"), "  %.6g  %+.2f %%", h.price, h.change));
+                    : "  " + Calc.price(h.price) + "  " + Calc.pct(h.change));
             row(results, text, () -> pick(h.symbol));
         }
         if (markets.isEmpty()) {

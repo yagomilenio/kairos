@@ -39,6 +39,17 @@ final class Eodhd {
         String download() throws IOException, ApiException;
     }
 
+    /** Mensaje corto para el widget: qué fuente ha fallado y qué hacer. */
+    static ApiException error(int status) {
+        String text = status == 401 ? "EODHD: revisa la clave"
+                : status == 402 ? "EODHD: cupo agotado"
+                : status == 403 ? "EODHD 403: revisa plan"
+                : status == 404 ? "EODHD: símbolo no hallado"
+                : status == 429 ? "EODHD: espera un poco"
+                : "EODHD: error " + status;
+        return new ApiException(text, status);
+    }
+
     interface Sink {
         void save(JSONObject state) throws IOException;
     }
@@ -52,6 +63,7 @@ final class Eodhd {
         for (java.util.Iterator<String> i = symbols.keys(); i.hasNext(); ) {
             JSONObject entry = symbols.getJSONObject(i.next());
             entry.remove("rejected");
+            entry.remove("blocked");
             entry.remove("at");
         }
     }
@@ -76,6 +88,8 @@ final class Eodhd {
                 // un rechazo se recuerda: durante la espera no puede pasar por un fallo temporal
                 if (e instanceof ApiException && !((ApiException) e).temporary) entry.put("rejected", e.getMessage());
                 else entry.remove("rejected");
+                // el plan no cubre el valor: repetir la consulta solo gastaría cupo
+                if (e instanceof ApiException && ((ApiException) e).code == 403) entry.put("blocked", now);
                 sink.save(state);
                 if (cached.isEmpty()) throw e;
             }
@@ -150,10 +164,11 @@ final class Eodhd {
         entry.put("seen", day);
 
         int used = state.optInt("used");
-        if (used >= DAILY_CALLS) return false;
+        if (used >= DAILY_CALLS || blocked(entry, now)) return false;
         int today = 0;
         for (java.util.Iterator<String> i = symbols.keys(); i.hasNext(); ) {
-            if (symbols.getJSONObject(i.next()).optLong("seen") == day) today++;
+            JSONObject other = symbols.getJSONObject(i.next());
+            if (other.optLong("seen") == day && !blocked(other, now)) today++;
         }
         long at = entry.optLong("at");
         if (open(now)) {
@@ -167,6 +182,11 @@ final class Eodhd {
         entry.put("at", now);
         state.put("used", used + 1);
         return true;
+    }
+
+    /** Rechazado por el plan hace menos de una semana; después se prueba otra vez por si ha cambiado. */
+    private static boolean blocked(JSONObject entry, long now) {
+        return now - entry.optLong("blocked") < 7 * 86_400_000L;
     }
 
     /** La consulta reservada ha traído datos. */
