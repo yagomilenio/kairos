@@ -44,7 +44,7 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
         </div>
       ) : (
         <p className="muted">
-          El acceso con Google no está configurado en esta instalación: falta <code>VITE_GOOGLE_CLIENT_ID</code>. Los pasos están en el README.
+          La sincronización con Google Drive no está disponible en esta versión. Tus dibujos y ajustes se guardan en este dispositivo.
         </p>
       )}
       <h3>Acciones de EE. UU.</h3>
