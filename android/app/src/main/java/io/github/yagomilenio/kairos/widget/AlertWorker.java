@@ -148,7 +148,7 @@ public final class AlertWorker extends Worker {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                    new NotificationChannel(CHANNEL, "Alertas de precio", NotificationManager.IMPORTANCE_HIGH));
+                    new NotificationChannel(CHANNEL, L.tr("Alertas de precio", "Price alerts"), NotificationManager.IMPORTANCE_HIGH));
             // con el canal silenciado no se vería: la alerta sigue pendiente
             if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         }

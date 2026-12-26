@@ -68,7 +68,7 @@ final class Api {
     /** Con un fallo permanente de EODHD no se reintenta, y se dice la causa junto al cierre de respaldo. */
     static void markBackup(Asset a, Exception failure, String day) {
         a.retry = failure == null || AlertRule.retrySoon(failure);
-        a.error = (a.retry ? "" : failure.getMessage() + " · ") + "Cierre " + day;
+        a.error = (a.retry ? "" : failure.getMessage() + " · ") + L.tr("Cierre ", "Close ") + day;
     }
 
     static void rethrow(Exception failure) throws IOException, JSONException, ApiException {
@@ -104,7 +104,7 @@ final class Api {
             if (close != null && !close.stale) return close.price;
             rethrow(failure);
             // con el cierre pendiente es temporal: la ronda lo vuelve a pedir
-            throw new ApiException("Dato antiguo", q != null && q.pending ? 503 : 0);
+            throw new ApiException(L.tr("Dato antiguo", "Old data"), q != null && q.pending ? 503 : 0);
         }
         if (server(symbol)) {
             try {
@@ -113,7 +113,7 @@ final class Api {
                 if (twelveKey.isEmpty()) throw e;
             }
         }
-        if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
+        if (twelveKey.isEmpty()) throw new ApiException(L.tr("Falta la clave de Twelve Data", "Missing Twelve Data key"));
         return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
     }
 
@@ -128,10 +128,10 @@ final class Api {
             a.error = e.getMessage();
             a.retry = e.temporary;
         } catch (IOException e) {
-            a.error = "Sin conexión";
+            a.error = L.tr("Sin conexión", "Offline");
             a.retry = true;
         } catch (JSONException e) {
-            a.error = "Sin datos";
+            a.error = L.tr("Sin datos", "No data");
             a.retry = true;
         }
         return a;
@@ -188,7 +188,7 @@ final class Api {
             if (Eodhd.stale(q.time, now)) {
                 a.dated = true;
                 a.retry = true;
-                a.error = "Dato del " + day(q.time, TimeZone.getDefault());
+                a.error = L.tr("Dato del ", "Data from ") + day(q.time, TimeZone.getDefault());
             }
             return;
         }
@@ -201,7 +201,7 @@ final class Api {
                 a.bars.clear();
             }
         }
-        if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
+        if (twelveKey.isEmpty()) throw new ApiException(L.tr("Falta la clave de Twelve Data", "Missing Twelve Data key"));
         listed(a, kind, cfg, chart, now, known, false);
     }
 
@@ -244,7 +244,7 @@ final class Api {
 
     /** Precio, referencia, máximo y mínimo de las últimas «count» velas. */
     private static void fromBars(Asset a, List<Bar> bars, int count) throws ApiException {
-        if (bars.isEmpty() || count <= 0) throw new ApiException("Sin datos");
+        if (bars.isEmpty() || count <= 0) throw new ApiException(L.tr("Sin datos", "No data"));
         List<Bar> span = bars.subList(Math.max(0, bars.size() - count), bars.size());
         a.price = span.get(span.size() - 1).c;
         a.ref = span.get(0).o;
@@ -284,8 +284,8 @@ final class Api {
     }
 
     static ApiException httpError(int status) {
-        if (status == 400) return new ApiException("Símbolo no válido");
-        return new ApiException(status == 429 ? "Demasiadas consultas" : "Error " + status, status);
+        if (status == 400) return new ApiException(L.tr("Símbolo no válido", "Invalid symbol"));
+        return new ApiException(status == 429 ? L.tr("Demasiadas consultas", "Too many requests") : "Error " + status, status);
     }
 
     static String download(String url) throws IOException, ApiException {

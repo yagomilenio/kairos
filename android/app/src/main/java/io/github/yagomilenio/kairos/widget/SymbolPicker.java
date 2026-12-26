@@ -39,7 +39,7 @@ final class SymbolPicker {
         selected = column(form);
         field = new EditText(activity);
         field.setId(fieldId);
-        field.setHint("Buscar: bitcoin, ETH/EUR, Apple…");
+        field.setHint(L.tr("Buscar: bitcoin, ETH/EUR, Apple…", "Search: bitcoin, ETH/EUR, Apple…"));
         field.setSingleLine();
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         form.addView(field);
@@ -90,7 +90,7 @@ final class SymbolPicker {
         if (max == 1) chosen.clear();
         if (!chosen.contains(symbol)) {
             if (chosen.size() >= max) {
-                Toast.makeText(activity, "Máximo " + max + ": quita uno antes", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, L.tr("Máximo ", "Maximum ") + max + L.tr(": quita uno antes", ": remove one first"), Toast.LENGTH_SHORT).show();
                 return;
             }
             chosen.add(symbol);
@@ -119,10 +119,10 @@ final class SymbolPicker {
         }
         if (markets.isEmpty()) {
             TextView t = new TextView(activity);
-            t.setText(failed ? "No se pudo cargar la lista de criptos." : "Cargando…");
+            t.setText(failed ? L.tr("No se pudo cargar la lista de criptos.", "Could not load the crypto list.") : L.tr("Cargando…", "Loading…"));
             results.addView(t);
             String typed = q.toUpperCase(Locale.ROOT);
-            if (failed && typed.matches("[A-Z0-9]{5,20}")) row(results, "Añadir " + typed, () -> pick(typed));
+            if (failed && typed.matches("[A-Z0-9]{5,20}")) row(results, L.tr("Añadir ", "Add ") + typed, () -> pick(typed));
         }
     }
 

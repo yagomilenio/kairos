@@ -1,5 +1,6 @@
 package io.github.yagomilenio.kairos;
 
+import io.github.yagomilenio.kairos.widget.L;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -30,7 +31,7 @@ final class Download {
         byte[] buffer = new byte[64 * 1024];
         int read;
         while (!cancelled && (read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-        if (cancelled) throw new IOException("Descarga cancelada");
+        if (cancelled) throw new IOException(L.tr("Descarga cancelada", "Download cancelled"));
     }
 
     /** Ejecuta la acción solo si no se ha cancelado; cancel() no puede colarse en medio. */

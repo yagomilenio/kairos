@@ -24,7 +24,7 @@ final class Toronto {
     static synchronized Eodhd.Quote quote(Context c, String ticker, long now)
             throws IOException, JSONException, ApiException {
         String key = Store.keys(c).optString(KEY_NAME, "");
-        if (key.isEmpty()) throw new ApiException("Falta la clave de EODHD");
+        if (key.isEmpty()) throw new ApiException(L.tr("Falta la clave de EODHD", "Missing EODHD key"));
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "eodhd.json"));
         JSONObject state;
         try {

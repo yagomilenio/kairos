@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { activeAlerts, markFired } from './alerts';
 import { apiUrl } from './apiSource';
+import { LANG_KEY } from './i18n';
 import { deliverSymbol } from './openSymbol';
 import { loadSettings } from './settings';
 import { alertText } from './useAlerts';
@@ -19,6 +20,8 @@ export function askAlertPermission(): void {
 async function sync(): Promise<void> {
   const { fired } = await bridge.sync({
     api: apiUrl(),
+    // vacío: Android sigue el idioma del sistema
+    lang: localStorage.getItem(LANG_KEY) ?? '',
     symbols: loadSettings(localStorage).watchlist.join(','),
     alerts: JSON.stringify(activeAlerts(localStorage).map((a) => ({ ...a, text: alertText(a) }))),
   });

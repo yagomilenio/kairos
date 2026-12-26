@@ -41,7 +41,7 @@ final class Backend {
 
     /** {precio, cierre anterior, máximo, mínimo} a partir de velas diarias. */
     static double[] today(List<Bar> daily) throws ApiException {
-        if (daily.isEmpty()) throw new ApiException("Sin datos");
+        if (daily.isEmpty()) throw new ApiException(L.tr("Sin datos", "No data"));
         Bar last = daily.get(daily.size() - 1);
         double previous = daily.size() > 1 ? daily.get(daily.size() - 2).c : last.o;
         return new double[] {last.c, previous, last.h, last.l};

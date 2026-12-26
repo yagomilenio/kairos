@@ -52,7 +52,7 @@ public final class ConfigActivity extends Activity {
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         form.setPadding(pad, pad, pad, pad);
 
-        label(kind.maxSymbols == 1 ? "Símbolo" : "Símbolos (máximo " + kind.maxSymbols + ")");
+        label(kind.maxSymbols == 1 ? L.tr("Símbolo", "Symbol") : L.tr("Símbolos (máximo ", "Symbols (maximum ") + kind.maxSymbols + ")");
         ArrayList<String> kept = state == null ? null : state.getStringArrayList("symbols");
         picker = new SymbolPicker(this, form, kept != null ? kept : cfg.symbols, kind.maxSymbols, ++lastId);
 
@@ -62,40 +62,40 @@ public final class ConfigActivity extends Activity {
         String[] charts = {"candle", "heikin", "line", "area"};
         String[] minis = {"line", "candle", "none"};
         if (hasChart) {
-            interval = spinner("Temporalidad de la gráfica", intervals, Arrays.asList(intervals).indexOf(cfg.interval));
+            interval = spinner(L.tr("Temporalidad de la gráfica", "Chart timeframe"), intervals, Arrays.asList(intervals).indexOf(cfg.interval));
         }
         Calc.Period[] periods = Calc.Period.values();
         List<String> periodNames = new ArrayList<>(Arrays.asList(
-                "Hoy (desde tu medianoche)", "Hoy (desde las 00:00 UTC)", "Últimas 24 h", "7 días", "30 días"));
-        if (hasChart) periodNames.add("Lo que abarca la gráfica");
-        Spinner period = spinner("La variación se mide sobre", periodNames.toArray(new String[0]), cfg.period.ordinal());
+                L.tr("Hoy (desde tu medianoche)", "Today (since your midnight)"), L.tr("Hoy (desde las 00:00 UTC)", "Today (since 00:00 UTC)"), L.tr("Últimas 24 h", "Last 24 h"), L.tr("7 días", "7 days"), L.tr("30 días", "30 days")));
+        if (hasChart) periodNames.add(L.tr("Lo que abarca la gráfica", "The chart span"));
+        Spinner period = spinner(L.tr("La variación se mide sobre", "Change is measured over"), periodNames.toArray(new String[0]), cfg.period.ordinal());
         if (kind == Kind.CHART || kind == Kind.QUAD) {
-            chart = spinner("Tipo de gráfica", new String[] {"Velas", "Heikin Ashi", "Línea", "Área"},
+            chart = spinner(L.tr("Tipo de gráfica", "Chart type"), new String[] {L.tr("Velas", "Candles"), "Heikin Ashi", L.tr("Línea", "Line"), L.tr("Área", "Area")},
                     Arrays.asList(charts).indexOf(cfg.chart));
         }
         if (kind == Kind.LIST) {
-            mini = spinner("Gráfica en cada fila", new String[] {"Línea", "Velas", "Sin gráfica"},
+            mini = spinner(L.tr("Gráfica en cada fila", "Chart in each row"), new String[] {L.tr("Línea", "Line"), L.tr("Velas", "Candles"), L.tr("Sin gráfica", "No chart")},
                     Arrays.asList(minis).indexOf(cfg.mini));
         }
         CheckBox[] indicators = null;
         if (kind == Kind.CHART) {
             indicators = new CheckBox[] {check("SMA 20", cfg.sma), check("EMA 50", cfg.ema),
-                    check("Bollinger", cfg.bollinger), check("Volumen", cfg.volume), check("RSI 14", cfg.rsi)};
+                    check("Bollinger", cfg.bollinger), check(L.tr("Volumen", "Volume"), cfg.volume), check("RSI 14", cfg.rsi)};
         }
         String[] themes = {"light", "dark", "system"};
-        Spinner theme = spinner("Tema", new String[] {"Claro", "Oscuro", "El del sistema"},
+        Spinner theme = spinner(L.tr("Tema", "Theme"), new String[] {L.tr("Claro", "Light"), L.tr("Oscuro", "Dark"), L.tr("El del sistema", "System")},
                 Arrays.asList(themes).indexOf(cfg.theme));
         int[] minutes = {2, 15, 30, 60, 0};
         int chosen = minutes.length;
         for (int i = 0; i < minutes.length; i++) {
             if (minutes[i] == cfg.refreshMin) chosen = i;
         }
-        Spinner refresh = spinner("Actualizar",
-                new String[] {"Cada 2 min", "Cada 15 min", "Cada 30 min", "Cada hora", "Solo a mano", "Personalizado"}, chosen);
+        Spinner refresh = spinner(L.tr("Actualizar", "Refresh"),
+                new String[] {L.tr("Cada 2 min", "Every 2 min"), L.tr("Cada 15 min", "Every 15 min"), L.tr("Cada 30 min", "Every 30 min"), L.tr("Cada hora", "Every hour"), L.tr("Solo a mano", "Manual only"), L.tr("Personalizado", "Custom")}, chosen);
         EditText custom = new EditText(this);
         custom.setId(++lastId);
         custom.setInputType(InputType.TYPE_CLASS_NUMBER);
-        custom.setHint("Minutos (de 1 a 1440)");
+        custom.setHint(L.tr("Minutos (de 1 a 1440)", "Minutes (1 to 1440)"));
         if (chosen == minutes.length) custom.setText(String.valueOf(cfg.refreshMin));
         form.addView(custom);
         refresh.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -109,19 +109,19 @@ public final class ConfigActivity extends Activity {
         });
 
         Button save = new Button(this);
-        save.setText("Guardar");
+        save.setText(L.tr("Guardar", "Save"));
         form.addView(save);
         final Spinner fInterval = interval, fChart = chart, fMini = mini;
         final CheckBox[] fIndicators = indicators;
         save.setOnClickListener(v -> {
             List<String> list = new ArrayList<>(picker.symbols());
             if (list.isEmpty() || list.size() > kind.maxSymbols) {
-                toast("Pon entre 1 y " + kind.maxSymbols + " símbolos");
+                toast(L.tr("Pon entre 1 y ", "Enter between 1 and ") + kind.maxSymbols + L.tr(" símbolos", " symbols"));
                 return;
             }
             for (String s : list) {
                 if (!s.matches(SYMBOL)) {
-                    toast("Símbolo no válido: " + s);
+                    toast(L.tr("Símbolo no válido: ", "Invalid symbol: ") + s);
                     return;
                 }
             }
@@ -132,7 +132,7 @@ public final class ConfigActivity extends Activity {
                 String typed = custom.getText().toString();
                 every = typed.matches("[0-9]{1,4}") ? Integer.parseInt(typed) : 0;
                 if (every < 1 || every > 1440) {
-                    toast("Pon entre 1 y 1440 minutos");
+                    toast(L.tr("Pon entre 1 y 1440 minutos", "Enter between 1 and 1440 minutes"));
                     return;
                 }
             }
@@ -158,7 +158,7 @@ public final class ConfigActivity extends Activity {
             int calls = Calc.quickStockCalls(stocks, every);
             // 800 al día es el cupo gratuito; no impide guardar, porque la clave puede ser de pago
             if (calls > 800) {
-                Toast.makeText(this, "Unas " + calls + " consultas por sesión: el plan gratuito de Twelve Data da 800 al día",
+                Toast.makeText(this, L.tr("Unas ", "About ") + calls + L.tr(" consultas por sesión: el plan gratuito de Twelve Data da 800 al día", " requests per session: the free Twelve Data plan gives 800 a day"),
                         Toast.LENGTH_LONG).show();
             }
             Store.delete(this, id);

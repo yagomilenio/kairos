@@ -11,7 +11,7 @@ final class Search {
     static final class Hit {
         final String symbol, name;
         /** «Acción», «ETF» o «Fondo»; solo se enseña en los resultados sin precio. */
-        String kind = "Acción";
+        String kind = L.tr("Acción", "Stock");
         final double price, change, volume;
 
         Hit(String symbol, String name, double price, double change, double volume) {
@@ -34,7 +34,7 @@ final class Search {
     /** El «instrument_type» de Twelve Data. */
     static String kindOf(String type) {
         if (type.equals("ETF")) return "ETF";
-        return type.equals("Mutual Fund") ? "Fondo" : "Acción";
+        return type.equals("Mutual Fund") ? L.tr("Fondo", "Fund") : L.tr("Acción", "Stock");
     }
 
     private static final List<String> QUOTES =
@@ -126,7 +126,7 @@ final class Search {
             }
         }
         if (offerUnknown && q.matches("[A-Z]{1,5}([.][A-Z])?") && !has(out, Config.STOCK_PREFIX + q)) {
-            out.add(Hit.stock(q, "Buscar como acción"));
+            out.add(Hit.stock(q, L.tr("Buscar como acción", "Search as a stock")));
         }
         List<Hit> found = remote.subList(0, Math.min(remote.size(), 5));
         // Sin removeIf: no existe en Android 6 (API 23).
