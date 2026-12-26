@@ -51,7 +51,7 @@ La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la
 
 ## Tus datos se quedan contigo
 
-Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor.
+Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.
 
 ## Por dentro
 
@@ -90,6 +90,10 @@ y `ANDROID_KEY_PASSWORD`. Tiene que ser la misma clave con la que se firmó el A
 instalado —la debug de `~/.android/debug.keystore`— o Android obligará a desinstalar
 antes de actualizar. El `versionCode` se deriva de la versión (1.2 → 10200).
 
+## SEO
+
+Al compilar con `VITE_SITE_URL` (la URL pública, con HTTPS) se añaden la URL canónica, la imagen para compartir y `sitemap.xml`. Sin ella solo se genera un `robots.txt` que permite indexar.
+
 ## Scripts
 
 ```
@@ -125,7 +129,7 @@ Cómo funciona:
 
 ## Alertas de precio
 
-No hay backend que vigile el precio. **En la web solo funcionan con la pestaña abierta.** La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
+**En la web solo avisan con la pestaña abierta**, también con el backend opcional, que no envía avisos push. La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
 
 - Como mucho una vez cada 15 minutos, y Android puede retrasarlo para ahorrar batería. Si el precio cruza el nivel y vuelve entre dos lecturas, no hay aviso.
 - Hace falta conceder el permiso de notificaciones y tener conexión.
