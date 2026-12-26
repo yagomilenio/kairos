@@ -54,3 +54,11 @@ test('los campos de clave dicen qué hay que pegar', async ({ page }) => {
   await expect(fields.first()).toBeVisible();
   for (const field of await fields.all()) await expect(field).toHaveAttribute('placeholder', 'Pega aquí tu clave');
 });
+
+test('en móvil la moneda comparte fila con el buscador', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/#/graficas');
+  const search = await page.locator('.bar .search').boundingBox();
+  const quote = await page.locator('.bar select').first().boundingBox();
+  expect(Math.abs(search!.y + search!.height / 2 - (quote!.y + quote!.height / 2))).toBeLessThan(10);
+});

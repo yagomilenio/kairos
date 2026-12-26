@@ -320,3 +320,6 @@ summary.home-option::-webkit-details-marker { display: none; }
 
 /* en móvil «Exportar» queda a la izquierda: el menú se abre hacia la derecha */
 @media (max-width: 720px) { .export-menu .menu-body { left: 0; right: auto; } }
+
+/* en móvil el buscador comparte fila con el logo y la moneda */
+@media (max-width: 720px) and (orientation: portrait) { .bar .search { flex: 1 1 140px; width: auto; min-width: 0; } }
