@@ -612,7 +612,7 @@ export function App() {
 
       <footer className="replay">
         {!replay.active ? (
-          <button ref={replayButton} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
+          <button ref={replayButton} disabled={live.length < 2} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
             Replay
           </button>
         ) : (
