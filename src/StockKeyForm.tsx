@@ -55,7 +55,7 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
           if (e.key === 'Enter') save();
         }}
       />{' '}
-      <button onClick={save}>Guardar clave de Alpha Vantage</button>
+      <button className="on" onClick={save}>Guardar clave de Alpha Vantage</button>
       <div aria-live="polite">{saved && `Clave de Alpha Vantage guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
@@ -94,7 +94,7 @@ export function EodhdKeyForm({ onSaved }: { onSaved: () => void }) {
           if (e.key === 'Enter') save();
         }}
       />{' '}
-      <button onClick={save}>Guardar clave de EODHD</button>
+      <button className="on" onClick={save}>Guardar clave de EODHD</button>
       <div aria-live="polite">{saved && `Clave de EODHD guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
