@@ -74,6 +74,10 @@ function draw(canvas: HTMLCanvasElement, progress: number) {
     ctx.lineTo(w, level);
     ctx.stroke();
     ctx.font = '700 14px Helvetica, Arial, sans-serif';
+    // fondo propio para que la etiqueta se lea cuando las velas pasan por detrás
+    ctx.fillStyle = '#0b0b0b';
+    ctx.fillRect(10, level - 28, ctx.measureText('▲ COMPRA').width + 12, 24);
+    ctx.fillStyle = '#1fd19a';
     ctx.fillText('▲ COMPRA', 16, level - 10);
   }
 }
