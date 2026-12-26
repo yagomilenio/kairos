@@ -3,7 +3,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
-import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { toneClass } from './format';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
@@ -27,7 +27,9 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const fetchedAt = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
-  const query = (draft ?? '').trim();
+  const typed = (draft ?? '').trim();
+  // «US:» es el prefijo interno de las acciones: quien lo escriba busca el ticker.
+  const query = typed.replace(/^us:/i, '');
   const [remote, setRemote] = useState<{ query: string; hits: StockMatch[]; error?: boolean }>({ query: '', hits: [] });
 
   // La lista fija no cubre todo el mercado: se completa con el buscador de Twelve Data.
@@ -112,7 +114,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
         aria-activedescendant={open && results[active] ? `search-${results[active].symbol}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        value={draft ?? value}
+        value={draft ?? symbolLabel(value)}
         onFocus={(e) => {
           e.target.select();
           setOpen(true);
@@ -140,7 +142,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
             }
             if (draft !== null && !query) return;
             // lo escrito solo se acepta si no hay lista con la que comprobarlo
-            const symbol = results[active]?.symbol ?? (failed && isValidSymbol(query) ? query : undefined);
+            const symbol = results[active]?.symbol ?? (failed && isValidSymbol(typed) ? typed : undefined);
             if (symbol) pick(symbol);
           } else if (e.key === 'Escape') {
             close();
