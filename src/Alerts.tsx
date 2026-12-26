@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { parseNumber, exact } from './format';
 import type { AlertsApi } from './useAlerts';
 import { focusAfterRemove } from './focusAfterRemove';
@@ -7,6 +7,7 @@ import { canCreateAlert } from './alerts';
 
 export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
   const [text, setText] = useState('');
+  const inputId = useId();
   const level = parseNumber(text);
   const valid = canCreateAlert(level, api.price);
   const mobile = useRef<HTMLDialogElement>(null);
@@ -29,12 +30,14 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
       {readOnly ? (
         <p>Precios en USD. Para crear alertas, cambia a USD.</p>
       ) : (
+      <>
+      <label className="alert-label" htmlFor={inputId}>Precio de la alerta</label>
       <div className="alert-form">
         <input
+          id={inputId}
           value={text}
           inputMode="decimal"
-          placeholder={api.price === null ? 'Esperando precio…' : `Precio (ahora ${exact(api.price)})`}
-          aria-label="Precio de la alerta"
+          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${exact(api.price)}`}
           aria-invalid={text.trim() !== '' && !(Number.isFinite(level) && level > 0)}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -45,6 +48,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
           Crear
         </button>
       </div>
+      </>
       )}
       <ul className="alert-list">
         {api.alerts.map((a) => (
