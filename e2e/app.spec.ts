@@ -280,3 +280,15 @@ test('cambiar de símbolo descarta el dibujo a medias', async ({ page, mock }) =
 
   await expect(trend).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('en replay la cabecera muestra la fecha del corte en UTC, no «en vivo»', async ({ page, mock }) => {
+  await ready(page, mock);
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  const status = page.locator('.status');
+  await expect(status).toHaveText(/^replay · .+ UTC$/);
+  const before = await status.textContent();
+  await page.getByRole('button', { name: 'Vela anterior' }).click();
+  await expect(status).not.toHaveText(before!);
+  await page.getByRole('button', { name: 'Salir', exact: true }).click();
+  await expect(status).toHaveText('en vivo');
+});
