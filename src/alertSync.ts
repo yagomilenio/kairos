@@ -1,4 +1,5 @@
 /** Copia las alertas activas al backend opcional. La evaluación local sigue igual y cubre cualquier fallo. */
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { ApiError, createClient, type KairosClient, type Provider } from '../packages/contract/src/client';
 import { timeoutSignal } from './abort';
@@ -107,7 +108,8 @@ export function useServerAlerts() {
 
   useEffect(() => {
     const url = apiUrl();
-    if (!url) return;
+    // En la APK sincroniza el código nativo; hacerlo aquí registraría un segundo dispositivo.
+    if (!url || Capacitor.getPlatform() === 'android') return;
     let busy = false;
     let again = false;
     let stopped = false;
