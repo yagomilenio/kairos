@@ -1,5 +1,6 @@
-import type { Provider } from '../../../packages/contract/src/client';
+import type { NewAlert, Provider } from '../../../packages/contract/src/client';
 import { INTERVALS, type Interval } from '../../../src/binance';
+import type { AlertStore } from './alerts';
 import { ServiceError, type Adapter } from './providers/common';
 
 const SYMBOL_RE = /^[A-Za-z0-9._:/-]{1,40}$/;
@@ -14,7 +15,7 @@ function integer(params: URLSearchParams, name: string, min: number, max: number
   return value;
 }
 
-export function createApp(adapters: readonly Adapter[]): (request: Request) => Promise<Response> {
+export function createApp(adapters: readonly Adapter[], alerts?: AlertStore): (request: Request) => Promise<Response> {
   const byId = new Map<string, Adapter>(adapters.map((a) => [a.id, a]));
   // Alpha Vantage y EODHD tienen muy pocas consultas al día: la búsqueda general no las gasta.
   const scarce: readonly Provider[] = ['alphavantage', 'eodhd'];
@@ -61,10 +62,41 @@ export function createApp(adapters: readonly Adapter[]): (request: Request) => P
     }
   }
 
+  async function newAlert(request: Request): Promise<NewAlert> {
+    const body = (await request.json().catch(() => null)) as Partial<NewAlert> | null;
+    const { symbol, direction, price } = body ?? {};
+    const provider = body?.provider;
+    if (!provider || !byId.has(provider)) throw bad('Proveedor no válido');
+    if (typeof symbol !== 'string' || !SYMBOL_RE.test(symbol)) throw bad('Símbolo no válido');
+    if (direction !== 'above' && direction !== 'below') throw bad('Dirección no válida');
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) throw bad('Precio no válido');
+    return { provider, symbol, direction, price };
+  }
+
+  /** Devuelve null si la petición no es de dispositivos ni de alertas. */
+  async function alertRoute(request: Request, path: string): Promise<Response | null> {
+    if (!alerts) return null;
+    const auth = request.headers.get('authorization');
+    if (path === '/v1/devices' && request.method === 'POST') return Response.json(alerts.register(), { status: 201 });
+    if (path === '/v1/alerts' && request.method === 'GET') return Response.json(await alerts.list(auth, byId));
+    if (path === '/v1/alerts' && request.method === 'POST') {
+      return Response.json(alerts.create(auth, await newAlert(request)), { status: 201 });
+    }
+    const id = /^\/v1\/alerts\/([A-Za-z0-9-]{1,64})$/.exec(path)?.[1];
+    if (id && request.method === 'DELETE') {
+      alerts.remove(auth, id);
+      return new Response(null, { status: 204 });
+    }
+    return null;
+  }
+
   return async (request) => {
     try {
+      const url = new URL(request.url);
+      const handled = await alertRoute(request, url.pathname);
+      if (handled) return handled;
       if (request.method !== 'GET') throw new ServiceError('not_found', 'Ruta desconocida');
-      return Response.json(await route(new URL(request.url)));
+      return Response.json(await route(url));
     } catch (error) {
       // Cualquier otro error podría llevar la URL del proveedor con la clave: no se devuelve.
       const known = error instanceof ServiceError ? error : new ServiceError('upstream_error', 'Error interno');

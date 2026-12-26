@@ -36,6 +36,8 @@ export interface Incoming {
   remoteAddress: string;
   origin?: string;
   forwardedFor?: string;
+  authorization?: string;
+  body?: string;
 }
 
 /** Solo cuentan las entradas que añadieron los proxies propios: las de la izquierda las escribe el cliente. */
@@ -50,9 +52,16 @@ export function createHandler({ app, allow, origins, proxyHops = 0 }: HandlerOpt
     const { method, path, origin } = incoming;
     const url = new URL(`http://localhost${path}`);
     let response: Response;
-    if (method === 'OPTIONS') response = new Response(null, { status: 204, headers: { 'access-control-allow-methods': 'GET' } });
-    else if (url.pathname !== '/health' && !allow(clientAddress(incoming, proxyHops))) response = limited();
-    else response = await app(new Request(url, { method }));
+    if (method === 'OPTIONS') {
+      response = new Response(null, {
+        status: 204,
+        headers: { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type' },
+      });
+    } else if (url.pathname !== '/health' && !allow(clientAddress(incoming, proxyHops))) response = limited();
+    else {
+      const headers: Record<string, string> = incoming.authorization ? { authorization: incoming.authorization } : {};
+      response = await app(new Request(url, { method, headers, body: method === 'POST' ? incoming.body : undefined }));
+    }
 
     const headers = new Headers(response.headers);
     headers.set('vary', 'Origin');

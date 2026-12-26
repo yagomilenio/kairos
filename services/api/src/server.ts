@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
+import { createAlertStore } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
 import { corsOrigins, createHandler, positiveInt } from './http';
@@ -29,7 +30,7 @@ const app = createApp([
   createEodhd({ key: keys.eodhd, fetch: upstream('EODHD', 18, 900) }),
   // El adaptador ya guarda sus respuestas durante horas.
   createAlphaVantage({ key: keys.alphavantage, fetch: upstream('ALPHAVANTAGE', 23, 0) }),
-]);
+], createAlertStore({ file: env.ALERTS_FILE }));
 
 const handle = createHandler({
   app,
@@ -38,15 +39,28 @@ const handle = createHandler({
   proxyHops: positiveInt(env, 'TRUSTED_PROXY_HOPS', 0),
 });
 
+/** Una alerta ocupa muy poco: se corta antes de acumular un cuerpo grande. */
+async function readBody(req: IncomingMessage): Promise<string> {
+  let body = '';
+  for await (const chunk of req.setEncoding('utf8')) {
+    body += chunk;
+    if (body.length > 4096) throw new Error('cuerpo demasiado grande');
+  }
+  return body;
+}
+
 const server = createServer((req, res) => {
   const forwardedFor = req.headers['x-forwarded-for'];
-  handle({
+  readBody(req)
+    .then((body) => handle({
+    body,
+    authorization: req.headers.authorization,
     method: req.method ?? 'GET',
     path: req.url ?? '/',
     remoteAddress: req.socket.remoteAddress ?? '',
     origin: req.headers.origin,
     forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
-  })
+  }))
     .then(async (response) => {
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
