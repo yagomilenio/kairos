@@ -306,3 +306,14 @@ summary.home-option::-webkit-details-marker { display: none; }
   /* el campo que sigue a un párrafo va en su línea para no abrir un hueco en el texto */
   .app .settings a ~ input { display: block; }
 }
+
+/* en portátiles la barra se compacta para no partirse en dos filas */
+@media (min-width: 721px) and (max-width: 1440px) and (min-height: 501px) {
+  .bar { column-gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .bar .intervals { gap: 0; }
+  .bar .intervals button { padding-left: 5px; padding-right: 5px; }
+  .bar .sym { width: 130px; }
+}
+
+/* los separadores de la librería de gráficas (z-index 50) no deben tapar los menús de la barra */
+.main { isolation: isolate; }
