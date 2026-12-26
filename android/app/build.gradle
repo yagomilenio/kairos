@@ -46,21 +46,9 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // La firma sale de KEYSTORE_PATH (en GitHub Actions, de un secreto), nunca del repo.
-    // Sin ella el APK release queda sin firmar y Android no lo instala.
-    signingConfigs {
-        release {
-            if (System.getenv("KEYSTORE_PATH")) {
-                storeFile file(System.getenv("KEYSTORE_PATH"))
-                storePassword System.getenv("KEYSTORE_PASSWORD") ? System.getenv("KEYSTORE_PASSWORD") : "android"
-                keyAlias System.getenv("KEY_ALIAS") ? System.getenv("KEY_ALIAS") : "androiddebugkey"
-                keyPassword System.getenv("KEY_PASSWORD") ? System.getenv("KEY_PASSWORD") : "android"
-            }
-        }
-    }
+    // El APK release sale sin firmar: lo firma scripts/firmar-release.sh (docs/firma-android.md).
     buildTypes {
         release {
-            if (System.getenv("KEYSTORE_PATH")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
