@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "api:build": "vite build --ssr services/api/src/server.ts --outDir services/api/dist",
+    "api:start": "node services/api/dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
