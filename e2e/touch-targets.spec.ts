@@ -76,3 +76,13 @@ test('en táctil las opciones del menú de columnas se pueden pulsar', async ({ 
   );
   expect(small).toEqual([]);
 });
+
+test('en Ajustes los campos de clave no quedan pegados al texto', async ({ page, mock: _mock }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const campos = page.locator('.settings input[type="password"]');
+  await expect(campos.first()).toBeVisible();
+  const margenes = await campos.evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e); return Math.min(parseFloat(s.marginTop), parseFloat(s.marginBottom)); }));
+  expect(Math.min(...margenes)).toBeGreaterThanOrEqual(8);
+});
