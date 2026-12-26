@@ -3,7 +3,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
-import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { toneClass } from './format';
 
 const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
@@ -112,7 +112,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
         aria-activedescendant={open && results[active] ? `search-${results[active].symbol}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        value={draft ?? value}
+        value={draft ?? symbolLabel(value)}
         onFocus={(e) => {
           e.target.select();
           setOpen(true);

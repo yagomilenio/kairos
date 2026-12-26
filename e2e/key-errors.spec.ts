@@ -101,3 +101,15 @@ test('en el inicio, un fallo en acciones no oculta el de las criptomonedas', asy
   await expect(page.getByRole('alert')).toContainText('NVDA: Clave de Twelve Data no válida');
   await expect(page.getByRole('alert')).toContainText('Sin conexión. Revisa tu red.');
 });
+
+test('en el inicio, Toronto se distingue y no se ve el prefijo interno', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { androidBridge: { postMessage() {} } });
+    localStorage.setItem('kairos.welcomed', '1');
+    localStorage.setItem('kairos:settings', JSON.stringify({ symbol: 'CA:FFH', watchlist: ['CA:FFH'] }));
+  });
+  await page.goto('/#/graficas');
+
+  await expect(page.getByRole('button', { name: /^FFH\.TO/ })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Símbolo' })).toHaveValue('FFH.TO');
+});

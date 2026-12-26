@@ -10,7 +10,7 @@ import { usesAlpha } from './alphavantage';
 import { usesEodhd } from './eodhd';
 import { usesApi } from './apiSource';
 import { fetchStockQuote, type Quote, quoteNote } from './quotes';
-import { isStockSymbol, STOCK_PREFIX } from './stockSymbol';
+import { isStockSymbol, symbolLabel } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
 import { fetchTickers } from './ticker';
 
@@ -66,7 +66,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
         } catch (e) {
           if (ac.signal.aborted) return;
           const msg = errMsg(e);
-          errors.set(msg, [...(errors.get(msg) ?? []), s.slice(STOCK_PREFIX.length)]);
+          errors.set(msg, [...(errors.get(msg) ?? []), symbolLabel(s)]);
           setError([...errors].map(([m, names]) => `${names.join(', ')}: ${m}`).join(' · '));
           setFailed((f) => ({ ...f, [s]: true }));
         }
@@ -103,7 +103,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
           return (
             <li key={s}>
               <button onClick={() => onSelect(s)}>
-                <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
+                <strong>{symbolLabel(s)}</strong>
                 {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
                 <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>

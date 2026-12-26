@@ -25,7 +25,7 @@ test('una acción en el gráfico pide la clave, deja corregirla y carga', async 
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.fill('AAPL');
   await search.press('Enter');
-  await expect(search).toHaveValue('US:AAPL');
+  await expect(search).toHaveValue('AAPL');
 
   const key = page.getByLabel('Clave de Twelve Data');
   await key.fill('mala');
@@ -177,7 +177,7 @@ test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock 
   await search.fill('FFH');
   await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
   await search.press('Enter');
-  await expect(search).toHaveValue('CA:FFH');
+  await expect(search).toHaveValue('FFH.TO');
   await expect.poll(() => seriesUrls.length).toBeGreaterThan(0);
   expect(seriesUrls[0].searchParams.get('symbol')).toBe('FFH');
   expect(seriesUrls[0].searchParams.get('country')).toBe('Canada');
@@ -202,7 +202,7 @@ test('FFH con clave gratuita explica el plan de Toronto y ofrece FRFHF', async (
   await search.press('Enter');
   await expect(page.getByText('Los valores de Toronto (TSX) necesitan un plan de pago')).toBeVisible();
   await page.getByRole('button', { name: 'Abrir FRFHF' }).click();
-  await expect(search).toHaveValue('US:FRFHF');
+  await expect(search).toHaveValue('FRFHF');
 });
 
 test('un fallo de Toronto que no es de plan no habla de planes', async ({ page, mock: _mock }) => {
@@ -248,7 +248,7 @@ async function openFairfax(page: Page) {
   await search.fill('FFH');
   await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
   await search.press('Enter');
-  await expect(search).toHaveValue('CA:FFH');
+  await expect(search).toHaveValue('FFH.TO');
 }
 
 test('con clave de Alpha Vantage, FFH carga cierres sin pasar por Twelve Data', async ({ page, mock: _mock }) => {
