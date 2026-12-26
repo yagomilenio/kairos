@@ -16,6 +16,9 @@ final class Asset {
     /** El precio es antiguo y el error da su fecha: no se cambia por el de antes. No se guarda. */
     boolean dated;
 
+    /** El fallo puede resolverse solo: se vuelve a pedir sin esperar a la siguiente sesión. */
+    boolean retry;
+
     Asset(String symbol) {
         this.symbol = symbol;
     }
@@ -24,10 +27,15 @@ final class Asset {
         return !Double.isNaN(price);
     }
 
+    /** No hace falta volver a pedirlo pronto. */
+    boolean settled() {
+        return error.isEmpty() ? hasData() : !retry;
+    }
+
     JSONObject toJson() throws JSONException {
         JSONArray rows = new JSONArray();
         for (Bar b : bars) rows.put(new JSONArray().put(b.t).put(b.o).put(b.h).put(b.l).put(b.c).put(b.v));
-        JSONObject o = new JSONObject().put("symbol", symbol).put("error", error).put("bars", rows);
+        JSONObject o = new JSONObject().put("symbol", symbol).put("error", error).put("retry", retry).put("bars", rows);
         if (hasData()) o.put("price", price).put("ref", ref).put("high", high).put("low", low);
         return o;
     }
@@ -35,6 +43,7 @@ final class Asset {
     static Asset fromJson(JSONObject o) throws JSONException {
         Asset a = new Asset(o.getString("symbol"));
         a.error = o.optString("error");
+        a.retry = o.optBoolean("retry", !a.error.isEmpty());
         a.price = o.optDouble("price", Double.NaN);
         a.ref = o.optDouble("ref", 0);
         a.high = o.optDouble("high", 0);

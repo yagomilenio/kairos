@@ -43,6 +43,8 @@ const NEW_YORK = new Intl.DateTimeFormat('en-US', {
 
 const OPEN_MIN = 9 * 60 + 30;
 const CLOSE_MIN = 16 * 60;
+/** Minuto del cierre; el dato de Toronto (EODHD) llega con 20 min de retraso. */
+const closeMin = (symbol: string): number => CLOSE_MIN + (symbol.startsWith('CA:') ? 20 : 0);
 /** Plazo para repetir una ronda de cierre fallida: acotado para no gastar el cupo con un precio que no llega. */
 const CLOSE_RETRY_MS = 20 * 60_000;
 
@@ -58,14 +60,14 @@ const tradingDay = (symbol: string, date: number): boolean => (symbol.startsWith
 export function stockMarketOpen(symbol: string, now: number): boolean {
   const { date, minute } = newYork(now);
   // Un minuto más al final para recoger el cierre.
-  return tradingDay(symbol, date) && minute >= OPEN_MIN && minute <= CLOSE_MIN + 1;
+  return tradingDay(symbol, date) && minute >= OPEN_MIN && minute <= closeMin(symbol) + 1;
 }
 
 /** Hora del último cierre de la bolsa del símbolo. */
 function lastClose(symbol: string, now: number): number {
   for (let time = now; ; time -= 86_400_000) {
     const { date, minute } = newYork(time);
-    const close = time - (time % 60_000) - (minute - CLOSE_MIN) * 60_000;
+    const close = time - (time % 60_000) - (minute - closeMin(symbol)) * 60_000;
     if (close <= now && tradingDay(symbol, date)) return close;
   }
 }

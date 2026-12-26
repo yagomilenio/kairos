@@ -80,7 +80,7 @@ public final class UpdateWorker extends Worker {
                 String symbol = cfg.symbols.get(i);
                 if (!Config.isStock(symbol)) continue;
                 Asset previous = old.find(symbol);
-                complete = previous != null && previous.hasData() && previous.error.isEmpty();
+                complete = previous != null && previous.settled();
             }
             boolean stocksDue = forced || old == null || Calc.stocksDue(complete, old.stocksAt, now, cfg.symbols);
             next.stocksAt = stocksDue ? now : old.stocksAt;
@@ -99,6 +99,7 @@ public final class UpdateWorker extends Worker {
                     Asset previous = old == null ? null : old.find(symbol);
                     if (!a.dated && previous != null && previous.hasData()) {
                         previous.error = a.error;
+                        previous.retry = a.retry;
                         a = previous;
                     }
                 }

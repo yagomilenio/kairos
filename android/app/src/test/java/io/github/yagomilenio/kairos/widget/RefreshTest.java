@@ -24,6 +24,21 @@ public class RefreshTest {
     }
 
     @Test
+    public void soloLosFallosTemporalesQuedanPendientes() throws Exception {
+        Asset permanent = new Asset("US:NADA");
+        permanent.error = "Símbolo no válido";
+        assertTrue(Asset.fromJson(permanent.toJson()).settled());
+        Asset temporary = new Asset("US:AAPL");
+        temporary.error = "Sin conexión";
+        temporary.retry = true;
+        assertFalse(Asset.fromJson(temporary.toJson()).settled());
+        // instantáneas guardadas por versiones anteriores: con error, se reintenta
+        org.json.JSONObject old = permanent.toJson();
+        old.remove("retry");
+        assertFalse(Asset.fromJson(old).settled());
+    }
+
+    @Test
     public void sparesQuotaWhileTheMarketIsClosed() {
         long hour = 3_600_000L;
         // jueves 17-12-2026, 12:00 en Nueva York

@@ -69,4 +69,29 @@ public class EodhdCacheTest {
         // recién abierta, con 20 min de retraso aún no puede haber dato de hoy
         assertFalse(Eodhd.stale(at("2026-12-21T21:00:00Z"), at("2026-12-22T14:35:00Z")));
     }
+
+    @Test
+    public void unRechazoSigueSiendoPermanenteDuranteLaEspera() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.Source rejected = () -> {
+            throw new ApiException("Error 401", 401);
+        };
+        assertThrows(ApiException.class,
+                () -> Eodhd.get(state, "FFH", at("2026-12-23T15:00:00Z"), rejected, s -> {}));
+        ApiException e = assertThrows(ApiException.class,
+                () -> Eodhd.get(state, "FFH", at("2026-12-23T15:10:00Z"), OFFLINE, s -> {}));
+        assertEquals("Error 401", e.getMessage());
+        assertFalse(e.temporary);
+    }
+
+    @Test
+    public void otraClaveConsultaSinEsperar() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.useKey(state, "mala");
+        assertThrows(IOException.class,
+                () -> Eodhd.get(state, "FFH", at("2026-12-23T15:00:00Z"), OFFLINE, s -> {}));
+        Eodhd.useKey(state, "buena");
+        assertEquals(2, Eodhd.get(state, "FFH", at("2026-12-23T15:01:00Z"), () -> BODY, s -> {}).close, 0);
+        assertEquals(2, state.getInt("used"));
+    }
 }

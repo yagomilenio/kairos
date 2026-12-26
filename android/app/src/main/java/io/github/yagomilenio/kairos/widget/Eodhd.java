@@ -41,6 +41,19 @@ final class Eodhd {
         void save(JSONObject state) throws IOException;
     }
 
+    /** Con otra clave no valen ni los rechazos ni las esperas de la anterior; el cupo gastado se conserva. */
+    static void useKey(JSONObject state, String key) throws JSONException {
+        if (state.has("key") && state.getInt("key") == key.hashCode()) return;
+        state.put("key", key.hashCode());
+        JSONObject symbols = state.optJSONObject("symbols");
+        if (symbols == null) return;
+        for (java.util.Iterator<String> i = symbols.keys(); i.hasNext(); ) {
+            JSONObject entry = symbols.getJSONObject(i.next());
+            entry.remove("rejected");
+            entry.remove("at");
+        }
+    }
+
     /** Cotización nueva si el cupo lo permite; si no, o si falla, la última guardada. */
     static Quote get(JSONObject state, String ticker, long now, Source source, Sink sink)
             throws IOException, JSONException, ApiException {
@@ -53,14 +66,23 @@ final class Eodhd {
                 String body = source.download();
                 Quote q = parse(body);
                 entry.put("body", body);
+                entry.remove("rejected");
                 done(state, ticker, now);
                 sink.save(state);
                 return q;
             } catch (IOException | JSONException | ApiException e) {
+                // un rechazo se recuerda: durante la espera no puede pasar por un fallo temporal
+                if (e instanceof ApiException && !((ApiException) e).temporary) entry.put("rejected", e.getMessage());
+                else entry.remove("rejected");
+                sink.save(state);
                 if (cached.isEmpty()) throw e;
             }
         }
-        if (cached.isEmpty()) throw new ApiException("Sin datos de EODHD todavía");
+        if (cached.isEmpty()) {
+            String rejected = entry.optString("rejected");
+            if (!rejected.isEmpty()) throw new ApiException(rejected);
+            throw new ApiException("Sin datos de EODHD todavía", 503);
+        }
         return parse(cached);
     }
 

@@ -70,7 +70,10 @@ public class WidgetBridge extends Plugin {
             return;
         }
         try {
+            boolean changed = !value.equals(Store.keys(getContext()).optString(name));
             Store.saveKey(getContext(), name, value);
+            // los fallos de clave no se reintentan solos hasta la siguiente sesión
+            if (changed) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
             call.resolve();
         } catch (IOException | JSONException e) {
             call.reject("No se pudo guardar la clave", e);

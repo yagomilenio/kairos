@@ -64,6 +64,9 @@ export async function searchStocks(query: string, signal?: AbortSignal): Promise
   return parseStockSearch(body);
 }
 
+/** Clave, plan o símbolo: repetir la misma consulta no lo arregla. */
+export class PermanentError extends Error {}
+
 interface Series {
   status?: string;
   code?: number;
@@ -75,8 +78,9 @@ interface Series {
 export function parseSeries(body: unknown): Candle[] {
   const s = (body ?? {}) as Series;
   if (s.status === 'error' || !Array.isArray(s.values)) {
-    if (s.code === 401) throw new Error('Clave de Twelve Data no válida');
-    throw new Error(s.message ?? 'Respuesta no válida de Twelve Data');
+    if (s.code === 401) throw new PermanentError('Clave de Twelve Data no válida');
+    const Failure = [400, 403, 404].includes(s.code ?? 0) ? PermanentError : Error;
+    throw new Failure(s.message ?? 'Respuesta no válida de Twelve Data');
   }
   return s.values
     .map((v) => ({

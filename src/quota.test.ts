@@ -29,6 +29,13 @@ describe('cupo de acciones', () => {
     expect(alertPollDue('US:A', { ...friday, at: monday }, 1, monday + 3_600_000)).toBe(false);
   });
 
+  it('espera en Toronto el dato retrasado 20 minutos antes de dar el cierre por recogido', () => {
+    const early = at('2026-12-23T21:05:00Z');
+    expect(stockMarketOpen('CA:B', early)).toBe(true);
+    expect(stockMarketOpen('US:A', early)).toBe(false);
+    expect(alertPollDue('CA:B', { at: early, ok: early }, 1, at('2026-12-23T21:30:00Z'))).toBe(true);
+  });
+
   it('cierra Nueva York los festivos de 2027', () => {
     const closed: string[] = [];
     for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2028, 0, 1); t += 86_400_000) {

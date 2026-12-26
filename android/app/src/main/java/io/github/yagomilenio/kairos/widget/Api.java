@@ -59,6 +59,19 @@ final class Api {
         return format.format(new Date(time));
     }
 
+    /** Con un fallo permanente de EODHD no se reintenta, y se dice la causa junto al cierre de respaldo. */
+    static void markBackup(Asset a, Exception failure, String day) {
+        a.retry = failure == null || AlertRule.retrySoon(failure);
+        a.error = (a.retry ? "" : failure.getMessage() + " · ") + "Cierre " + day;
+    }
+
+    static void rethrow(Exception failure) throws IOException, JSONException, ApiException {
+        if (failure instanceof IOException) throw (IOException) failure;
+        // la original: AlertRule.retrySoon distingue por ella si el fallo es temporal
+        if (failure instanceof JSONException) throw (JSONException) failure;
+        if (failure instanceof ApiException) throw (ApiException) failure;
+    }
+
     /** Último precio, para las alertas. */
     double price(String symbol) throws IOException, JSONException, ApiException {
         if (!Config.isStock(symbol)) {
@@ -76,8 +89,7 @@ final class Api {
             }
             Alpha.Close close = backup(symbol, q, now);
             if (close != null && !close.stale) return close.price;
-            if (failure instanceof IOException) throw (IOException) failure;
-            if (failure != null) throw new ApiException(failure.getMessage());
+            rethrow(failure);
             throw new ApiException("Dato antiguo");
         }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
@@ -93,10 +105,13 @@ final class Api {
             else crypto(a, kind, cfg, chart, now);
         } catch (ApiException e) {
             a.error = e.getMessage();
+            a.retry = e.temporary;
         } catch (IOException e) {
             a.error = "Sin conexión";
+            a.retry = true;
         } catch (JSONException e) {
             a.error = "Sin datos";
+            a.retry = true;
         }
         return a;
     }
@@ -136,7 +151,7 @@ final class Api {
                     a.high = close.high;
                     a.low = close.low;
                     a.dated = true;
-                    a.error = "Cierre " + day(close.time, TimeZone.getTimeZone("UTC"));
+                    markBackup(a, failure, day(close.time, TimeZone.getTimeZone("UTC")));
                     return;
                 }
             }
@@ -149,6 +164,7 @@ final class Api {
             a.low = q.low;
             if (Eodhd.stale(q.time, now)) {
                 a.dated = true;
+                a.retry = true;
                 a.error = "Dato del " + day(q.time, TimeZone.getDefault());
             }
             return;

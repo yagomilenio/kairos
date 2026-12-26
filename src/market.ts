@@ -7,7 +7,7 @@ import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
 import { isStockSymbol } from './stockSymbol';
-import { fetchStockCandles, isStockInterval, TWELVE_KEY_STORAGE } from './twelvedata';
+import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
 
 export const STOCK_POLL_MS = 60_000;
 
@@ -72,12 +72,15 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
   let busy = false;
   // Última consulta con datos. Sin ella (al abrir o tras un fallo) se pide aunque la bolsa esté cerrada.
   let lastOk: number | null = null;
+  // Clave con la que hubo un fallo permanente: con otra se vuelve a probar.
+  let rejected: string | true | null = null;
   const poll = () => {
     if (busy) return;
     const key = usesAlpha(symbol) || stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     const now = Date.now();
+    if (rejected === key && !stockMarketOpen(symbol, now)) return;
     // Tras una consulta en sesión se hace una más para recoger el cierre.
     if (lastOk !== null && !stockMarketOpen(symbol, now) && !stockMarketOpen(symbol, lastOk)) return;
     busy = true;
@@ -85,14 +88,17 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
       .then((rows) => {
         if (ac.signal.aborted) return;
         lastOk = rows.length > 0 ? now : null;
+        rejected = null;
         for (const candle of rows) opts.onEvent({ candle, closed: false });
         // Sin velas no se anuncia «polling»: borraría el aviso y volvería la rueda.
         opts.onStatus?.(rows.length > 0 ? 'polling' : 'reconnecting');
       })
       .catch((e: unknown) => {
         lastOk = null;
-        // Con el límite diario agotado no hay reintentos: no se anuncia «reconectando».
-        if (!ac.signal.aborted) opts.onStatus?.(e instanceof RateLimitError ? 'closed' : 'reconnecting');
+        rejected = e instanceof PermanentError ? key : null;
+        // Con el límite diario agotado, o un fallo permanente fuera de sesión, no hay reintentos: no se anuncia «reconectando».
+        const final = e instanceof RateLimitError || (rejected !== null && !stockMarketOpen(symbol, now));
+        if (!ac.signal.aborted) opts.onStatus?.(final ? 'closed' : 'reconnecting');
       })
       .finally(() => {
         busy = false;

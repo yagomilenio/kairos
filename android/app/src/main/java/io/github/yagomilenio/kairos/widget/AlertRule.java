@@ -23,6 +23,14 @@ final class AlertRule {
         return !(e instanceof ApiException) || ((ApiException) e).temporary;
     }
 
+    /**
+     * ¿Sirve aún la respuesta de una ronda incompleta? Solo con la bolsa cerrada; 6 h es menos que una sesión,
+     * así que no puede tapar un cierre nuevo. «at» es 0 si no respondió.
+     */
+    static boolean answered(long at, long now, boolean open) {
+        return !open && at > 0 && now - at < 6 * 3_600_000L;
+    }
+
     /** ¿Están ya disparadas todas? También con la lista vacía. */
     static boolean allFired(List<String> ids, Set<String> fired) {
         return fired.containsAll(ids);
