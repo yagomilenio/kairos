@@ -84,3 +84,20 @@ test('en el inicio, el aviso nombra todos los valores que han fallado', async ({
 
   await expect(page.getByRole('alert')).toContainText('NVDA, AAPL: Clave de Twelve Data no válida');
 });
+
+test('en el inicio, un fallo en acciones no oculta el de las criptomonedas', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { androidBridge: { postMessage() {} } });
+    localStorage.setItem('kairos.welcomed', '1');
+    localStorage.setItem('kairos:twelvedata:key', 'mala');
+    localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['US:NVDA', 'BTCUSDT'] }));
+  });
+  await page.route('**/data-api.binance.vision/**', (route) => route.abort());
+  await page.route('https://api.twelvedata.com/quote*', (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { status: 'error', code: 401 } }),
+  );
+  await page.goto('/#/graficas');
+
+  await expect(page.getByRole('alert')).toContainText('NVDA: Clave de Twelve Data no válida');
+  await expect(page.getByRole('alert')).toContainText('Sin conexión. Revisa tu red.');
+});
