@@ -23,17 +23,20 @@ export class ApiError extends Error {
 export interface ClientOptions {
   baseUrl: string;
   token?: string;
+  /** Token de acceso a la API (API_TOKEN en el servidor). */
+  apiToken?: string;
   fetch?: typeof fetch;
 }
 
 type Query<K extends keyof operations> = NonNullable<operations[K]['parameters']['query']>;
 
-export function createClient({ baseUrl, token, fetch: fetchImpl }: ClientOptions) {
+export function createClient({ baseUrl, token, apiToken, fetch: fetchImpl }: ClientOptions) {
   const root = baseUrl.replace(/\/+$/, '');
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     if (token) headers.set('authorization', `Bearer ${token}`);
+    if (apiToken) headers.set('x-api-token', apiToken);
     if (init.body) headers.set('content-type', 'application/json');
     const res = await (fetchImpl ?? fetch)(`${root}${path}`, { ...init, headers });
     if (!res.ok) {

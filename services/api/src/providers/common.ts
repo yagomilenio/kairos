@@ -4,6 +4,7 @@ import type { Interval } from '../../../../src/binance';
 const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
   unauthorized: 401,
+  forbidden: 403,
   not_found: 404,
   no_data: 404,
   plan_restricted: 403,

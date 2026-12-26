@@ -169,7 +169,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "bad_request" | "unauthorized" | "not_found" | "no_data" | "plan_restricted" | "quota_exceeded" | "not_configured" | "upstream_error";
+            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "no_data" | "plan_restricted" | "quota_exceeded" | "not_configured" | "upstream_error";
             message: string;
         };
     };

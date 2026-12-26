@@ -3,10 +3,12 @@ info:
   title: Kairos API
   version: 0.1.0
   license: { name: MIT, identifier: MIT }
+security: [{ apiToken: [] }]
 paths:
   /health:
     get:
       operationId: getHealth
+      security: []
       responses:
         '200':
           description: Servicio disponible
@@ -78,7 +80,7 @@ paths:
   /v1/alerts:
     get:
       operationId: listAlerts
-      security: [{ device: [] }]
+      security: [{ device: [], apiToken: [] }]
       responses:
         '200':
           description: Alertas del dispositivo
@@ -88,7 +90,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createAlert
-      security: [{ device: [] }]
+      security: [{ device: [], apiToken: [] }]
       requestBody:
         required: true
         content:
@@ -104,7 +106,7 @@ paths:
   /v1/alerts/{id}:
     delete:
       operationId: deleteAlert
-      security: [{ device: [] }]
+      security: [{ device: [], apiToken: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -113,6 +115,7 @@ paths:
 components:
   securitySchemes:
     device: { type: http, scheme: bearer }
+    apiToken: { type: apiKey, in: header, name: x-api-token }
   parameters:
     Provider:
       name: provider
@@ -184,5 +187,5 @@ components:
       properties:
         code:
           type: string
-          enum: [bad_request, unauthorized, not_found, no_data, plan_restricted, quota_exceeded, not_configured, upstream_error]
+          enum: [bad_request, unauthorized, forbidden, not_found, no_data, plan_restricted, quota_exceeded, not_configured, upstream_error]
         message: { type: string }
