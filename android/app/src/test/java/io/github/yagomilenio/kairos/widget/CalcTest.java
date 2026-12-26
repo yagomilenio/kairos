@@ -28,6 +28,7 @@ public class CalcTest {
     @Test
     public void formatsInSpanish() {
         assertEquals("97.412", Calc.price(97412.3));
+        assertEquals("2.549.400", Calc.price(2549400));
         assertEquals("248,30", Calc.price(248.3));
         assertEquals("0,00001235", Calc.price(0.000012345678));
         assertEquals("+2,14%", Calc.pct(2.14));

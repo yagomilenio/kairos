@@ -41,6 +41,8 @@ La gráfica de EE. UU. usa una clave gratuita propia, que se guarda solo en el n
 - **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
 - **Screener de España:** widget de TradingView, sin clave.
 
+Los fondos de inversión (por ejemplo `FFHBX`) salen en el buscador como «Fondo». Su cotización **no está comprobada** con una clave real: Twelve Data los lista en el plan Basic, pero si no devuelve precios la app lo avisa y no muestra ningún valor.
+
 Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de Twelve Data: requieren el plan Grow o superior y sus datos son de fin de día. Como alternativa gratuita, la app acepta una clave de [Alpha Vantage](https://www.alphavantage.co/support/#api-key), con estos límites:
 
 - Solo velas diarias, semanales, mensuales y anuales, sin intradía.

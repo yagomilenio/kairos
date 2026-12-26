@@ -33,7 +33,10 @@ interface SearchRow {
   instrument_name: string;
   exchange: string;
   country: string;
+  instrument_type?: string;
 }
+
+const KINDS: Record<string, StockMatch['kind']> = { ETF: 'ETF', 'Mutual Fund': 'Fondo' };
 
 /**
  * EE. UU. y Toronto: el plan gratuito cubre EE. UU. y algunas bolsas más según la clave;
@@ -50,7 +53,7 @@ export function parseStockSearch(body: unknown): StockMatch[] {
     const symbol = `${prefix}${r.symbol}`;
     if ((r.country !== 'United States' && prefix !== CA_STOCK_PREFIX) || !isStockSymbol(symbol) || seen.has(symbol)) continue;
     seen.add(symbol);
-    out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange });
+    out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange, kind: KINDS[r.instrument_type ?? ''] });
   }
   return out;
 }
@@ -131,7 +134,11 @@ export async function fetchStockCandles(
       // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo, con el texto que la carga reintenta.
       if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Series | null;
-      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
+      if (res.status === 429 || body?.code === 429) return { limited: limitKind(body?.message) };
+      const candles = parseSeries(body);
+      // Sin velas en la primera carga no hay nada que enseñar; al paginar hacia atrás solo significa que no hay más.
+      if (!candles.length && endTime === undefined) throw new PermanentError('Twelve Data no tiene precios de este símbolo');
+      return { value: candles };
     },
     signal,
   );

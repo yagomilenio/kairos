@@ -3,6 +3,7 @@ import type { Market } from './search';
 import { CA_STOCK_PREFIX, STOCK_PREFIX, type StockMatch } from './stockSymbol';
 
 const stock = (ticker: string, name: string, prefix = STOCK_PREFIX): StockMatch => ({ symbol: `${prefix}${ticker}`, ticker, name });
+const etf = (ticker: string, name: string): StockMatch => ({ ...stock(ticker, name), kind: 'ETF' });
 
 /** Lista fija: sin clave no hay buscador de acciones. Las tres primeras se muestran sin escribir nada. */
 export const STOCKS: StockMatch[] = [
@@ -21,8 +22,8 @@ export const STOCKS: StockMatch[] = [
   stock('V', 'Visa'),
   stock('KO', 'Coca-Cola'),
   stock('DIS', 'Walt Disney'),
-  stock('SPY', 'SPDR S&P 500 ETF'),
-  stock('QQQ', 'Invesco QQQ (Nasdaq 100)'),
+  etf('SPY', 'SPDR S&P 500 ETF'),
+  etf('QQQ', 'Invesco QQQ (Nasdaq 100)'),
   stock('FFH', 'Fairfax Financial Holdings (Toronto)', CA_STOCK_PREFIX),
 ];
 

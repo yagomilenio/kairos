@@ -34,4 +34,11 @@ public class SearchTest {
         List<Search.Hit> merged = Search.merge(Arrays.asList(market("BTCUSDT", 1)), Search.stocks("V", new ArrayList<>(), false), "V");
         assertEquals("US:V", merged.get(0).symbol);
     }
+
+    @Test
+    public void distingueFondosYEtf() {
+        assertEquals("Fondo", Search.kindOf("Mutual Fund"));
+        assertEquals("ETF", Search.kindOf("ETF"));
+        assertEquals("Acción", Search.kindOf("Common Stock"));
+    }
 }

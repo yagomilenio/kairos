@@ -36,7 +36,14 @@ final class Toronto {
         // EODHD escribe con guion las clases de acciones: RCI.B es RCI-B.TO
         String url = "https://eodhd.com/api/real-time/" + Uri.encode(ticker.replace('.', '-')) + ".TO?fmt=json&api_token="
                 + Uri.encode(key);
-        return Eodhd.get(state, ticker, now, () -> Api.download(url), s -> {
+        Eodhd.Source source = () -> {
+            try {
+                return Api.download(url);
+            } catch (ApiException e) {
+                throw Eodhd.error(e.code);
+            }
+        };
+        return Eodhd.get(state, ticker, now, source, s -> {
             FileOutputStream out = file.startWrite();
             try {
                 out.write(s.toString().getBytes(StandardCharsets.UTF_8));

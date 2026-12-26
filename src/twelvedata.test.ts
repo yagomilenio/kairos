@@ -1,6 +1,6 @@
 import { isStockSymbol } from './stockSymbol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseSeries, parseStockSearch, searchStocks, seriesUrl } from './twelvedata';
+import { fetchStockCandles, parseSeries, parseStockSearch, searchStocks, seriesUrl } from './twelvedata';
 
 describe('twelvedata', () => {
   it('reconoce símbolos de acciones, incluidos los de una letra y con punto', () => {
@@ -22,6 +22,24 @@ describe('twelvedata', () => {
       { symbol: 'US:AAPL', ticker: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
       { symbol: 'CA:FFH', ticker: 'FFH', name: 'Fairfax Financial Holdings Limited', exchange: 'TSX' },
     ]);
+  });
+
+  it('distingue fondos y ETF de las acciones', () => {
+    const row = { instrument_name: 'x', exchange: 'NASDAQ', country: 'United States' };
+    const found = parseStockSearch({
+      data: [
+        { ...row, symbol: 'FFHBX', instrument_type: 'Mutual Fund' },
+        { ...row, symbol: 'SPY', instrument_type: 'ETF' },
+        { ...row, symbol: 'AAPL', instrument_type: 'Common Stock' },
+      ],
+    });
+    expect(found.map((m) => m.kind)).toEqual(['Fondo', 'ETF', undefined]);
+  });
+
+  it('avisa si el símbolo no tiene precios', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', values: [] }))));
+    await expect(fetchStockCandles('US:FFHBX', '1d', 'clave-sin-precios')).rejects.toThrow('no tiene precios');
+    vi.unstubAllGlobals();
   });
 
   it('ordena las velas de antigua a nueva y lee las horas como UTC', () => {

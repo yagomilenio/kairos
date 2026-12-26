@@ -10,6 +10,8 @@ import java.util.Locale;
 final class Search {
     static final class Hit {
         final String symbol, name;
+        /** «Acción», «ETF» o «Fondo»; solo se enseña en los resultados sin precio. */
+        String kind = "Acción";
         final double price, change, volume;
 
         Hit(String symbol, String name, double price, double change, double volume) {
@@ -27,6 +29,12 @@ final class Search {
         static Hit stock(String ticker, String name) {
             return new Hit(Config.STOCK_PREFIX + ticker, name, Double.NaN, Double.NaN, 0);
         }
+    }
+
+    /** El «instrument_type» de Twelve Data. */
+    static String kindOf(String type) {
+        if (type.equals("ETF")) return "ETF";
+        return type.equals("Mutual Fund") ? "Fondo" : "Acción";
     }
 
     private static final List<String> QUOTES =
@@ -111,7 +119,11 @@ final class Search {
         for (String s : STOCKS) {
             String[] p = s.split("=");
             boolean match = q.isEmpty() || p[0].startsWith(q) || matchesName(p[1], q);
-            if (match && out.size() < (q.isEmpty() ? 3 : 5)) out.add(Hit.stock(p[0], p[1]));
+            if (match && out.size() < (q.isEmpty() ? 3 : 5)) {
+                Hit hit = Hit.stock(p[0], p[1]);
+                if (p[0].equals("SPY") || p[0].equals("QQQ")) hit.kind = "ETF";
+                out.add(hit);
+            }
         }
         if (offerUnknown && q.matches("[A-Z]{1,5}([.][A-Z])?") && !has(out, Config.STOCK_PREFIX + q)) {
             out.add(Hit.stock(q, "Buscar como acción"));
