@@ -1,13 +1,9 @@
-import { Capacitor } from '@capacitor/core';
-import { useState } from 'react';
+import { DataAssistant } from './DataAssistant';
 import { syncAvailable } from './google-auth';
 import { Legal } from './Legal';
-import { stockKey } from './market';
-import { AlphaKeyForm, EodhdKeyForm, StockKeyForm } from './StockKeyForm';
 import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
-  hasKey: boolean;
   onKeySaved: () => void;
   onAlphaSaved: () => void;
   sync: { busy: boolean; msg: string | null };
@@ -17,9 +13,8 @@ interface Props {
   onClose: () => void;
 }
 
-/** Apartado de ajustes: clave de acciones y cuenta de Google. */
-export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
-  const [editing, setEditing] = useState(false);
+/** Apartado de ajustes: claves de datos y cuenta de Google. */
+export function SettingsPanel({ onKeySaved, onAlphaSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   const panelRef = usePanelFocus<HTMLElement>();
   return (
     <section className="settings" aria-label="Ajustes" ref={panelRef} tabIndex={-1}>
@@ -47,28 +42,7 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
           El acceso con Google no está configurado en esta instalación: falta <code>VITE_GOOGLE_CLIENT_ID</code>. Los pasos están en el README.
         </p>
       )}
-      <h3>Acciones de EE. UU.</h3>
-      {hasKey && !editing ? (
-        <div className="settings-row">
-          <span role="status">Clave de Twelve Data guardada (termina en {stockKey().slice(-4)}).</span>
-          <button onClick={() => setEditing(true)}>Cambiar clave</button>
-        </div>
-      ) : (
-        <StockKeyForm
-          banner
-          replace={hasKey}
-          onDismiss={hasKey ? () => setEditing(false) : undefined}
-          onSaved={() => {
-            setEditing(false);
-            onKeySaved();
-          }}
-        />
-      )}
-      <h3>Acciones de Toronto (TSX)</h3>
-      <div className="settings-block">
-        <AlphaKeyForm onSaved={onAlphaSaved} />
-        {Capacitor.getPlatform() === 'android' && <EodhdKeyForm onSaved={onAlphaSaved} />}
-      </div>
+      <DataAssistant onChange={(provider) => (provider === 'twelvedata' ? onKeySaved() : onAlphaSaved())} />
       <Legal />
     </section>
   );

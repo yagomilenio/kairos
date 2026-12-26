@@ -3,7 +3,6 @@ import { setKey as storeKey } from './keys';
 import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
-import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
 
 interface Props {
   onSaved: () => void;
@@ -56,44 +55,6 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
       />{' '}
       <button onClick={save}>Guardar clave de Alpha Vantage</button>
       <div aria-live="polite">{saved && `Clave de Alpha Vantage guardada (termina en ${saved.slice(-4)}).`}</div>
-      {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
-    </div>
-  );
-}
-
-export function EodhdKeyForm({ onSaved }: { onSaved: () => void }) {
-  const [key, setKey] = useState('');
-  const [failed, setFailed] = useState(false);
-  const save = () => {
-    if (!key.trim()) return;
-    setFailed(false);
-    storeKey(EODHD_KEY_STORAGE, key.trim()).then(
-      () => {
-        setKey('');
-        onSaved();
-      },
-      () => setFailed(true),
-    );
-  };
-  const saved = eodhdKey();
-  return (
-    <div>
-      Precio en Favoritos, alertas y widget con{' '}
-      <a href="https://eodhd.com" target="_blank" rel="noopener">
-        una clave de EODHD
-      </a>
-      . Las gráficas no la usan.{' '}
-      <input
-        type="password"
-        aria-label="Clave de EODHD"
-        value={key}
-        onChange={(e) => setKey(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') save();
-        }}
-      />{' '}
-      <button onClick={save}>Guardar clave de EODHD</button>
-      <div aria-live="polite">{saved && `Clave de EODHD guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
   );
