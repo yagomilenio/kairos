@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEodhd } from './eodhd';
+import { createEodhd, XETRA } from './eodhd';
 
 const reply = (body: unknown, status = 200) => vi.fn<typeof fetch>(async () => Response.json(body, { status }));
 const day = (date: string, close: number) => ({ date, open: 1, high: 2, low: 0.5, close, volume: 10 });
@@ -44,5 +44,20 @@ describe('adaptador EODHD', () => {
     await expect(createEodhd({ key: 'k', fetch: reply({ close: 'NA', timestamp: 'NA' }) }).quote('CA:FFH')).rejects.toMatchObject({
       code: 'no_data',
     });
+  });
+
+  it('construye 1y desde las mensuales', async () => {
+    const fetch = reply([day('2025-11-01', 1), day('2025-12-01', 2), day('2026-01-01', 3)]);
+    const candles = await createEodhd({ key: 'k', fetch }).candles({ symbol: 'CA:FFH', interval: '1y', limit: 10 });
+    expect(candles.map((c) => c.close)).toEqual([2, 3]);
+    expect(String(fetch.mock.calls[0]![0])).toContain('period=m');
+  });
+
+  it('Xetra (aparcado, simulado) pide .XETRA en euros y no acepta otros prefijos', async () => {
+    const fetch = reply({ close: 10, timestamp: 1_800_000_000 });
+    const xetra = createEodhd({ key: 'k', fetch }, XETRA);
+    await expect(xetra.quote('DE:SAP')).resolves.toMatchObject({ price: 10, currency: 'EUR' });
+    expect(String(fetch.mock.calls[0]![0])).toContain('/real-time/SAP.XETRA?');
+    await expect(xetra.quote('CA:FFH')).rejects.toMatchObject({ code: 'bad_request' });
   });
 });

@@ -31,14 +31,16 @@ describe('rutas de datos', () => {
     expect((await get(createApp([fake('binance')]), path)).status).toBe(400);
   });
 
-  it('busca aunque un proveedor falle y sin gastar Alpha Vantage', async () => {
-    const down = fake('eodhd', { search: async () => Promise.reject(new ServiceError('not_configured', 'sin clave')) });
+  it('busca aunque un proveedor falle y sin gastar los cupos pequeños', async () => {
+    const down = fake('twelvedata', { search: async () => Promise.reject(new ServiceError('not_configured', 'sin clave')) });
     const alpha = fake('alphavantage');
+    const eodhd = fake('eodhd');
 
-    const res = await get(createApp([down, fake('binance'), alpha]), '/v1/search?q=x');
+    const res = await get(createApp([down, fake('binance'), alpha, eodhd]), '/v1/search?q=x');
 
     expect(await res.json()).toEqual([{ provider: 'binance', symbol: 'X', name: 'X' }]);
     expect(alpha.search).not.toHaveBeenCalled();
+    expect(eodhd.search).not.toHaveBeenCalled();
   });
 
   it('no devuelve el texto de un error inesperado', async () => {

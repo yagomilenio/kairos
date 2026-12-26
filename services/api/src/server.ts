@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { createApp } from './app';
-import { createLimiter, limited } from './limit';
+import { createProviderFetch } from './budget';
+import { corsOrigins, createHandler, positiveInt } from './http';
+import { createLimiter } from './limit';
 import { createAlphaVantage } from './providers/alphavantage';
 import { createBinance } from './providers/binance';
 import { createCoinGecko } from './providers/coingecko';
@@ -8,24 +10,43 @@ import { createEodhd } from './providers/eodhd';
 import { createTwelveData } from './providers/twelvedata';
 
 const env = process.env;
-const app = createApp([
-  createBinance(),
-  createCoinGecko({ key: env.COINGECKO_API_KEY }),
-  createTwelveData({ key: env.TWELVEDATA_API_KEY }),
-  createEodhd({ key: env.EODHD_API_KEY }),
-  createAlphaVantage({ key: env.ALPHAVANTAGE_API_KEY }),
-]);
-const allow = createLimiter(Number(env.RATE_LIMIT_PER_MINUTE) || 60);
 
-async function handle(method: string, path: string, client: string): Promise<Response> {
-  const url = new URL(`http://localhost${path}`);
-  if (url.pathname !== '/health' && !allow(client)) return limited();
-  return app(new Request(url, { method }));
-}
+/** Valores prudentes, por debajo o en el límite de cada plan gratuito. Ver services/api/README.md. */
+const upstream = (name: string, perDay: number, ttlSeconds: number) =>
+  createProviderFetch({ perDay: positiveInt(env, `DAILY_LIMIT_${name}`, perDay), ttlMs: ttlSeconds * 1000 });
+
+const keys = {
+  coingecko: env.COINGECKO_API_KEY,
+  twelvedata: env.TWELVEDATA_API_KEY,
+  eodhd: env.EODHD_API_KEY,
+  alphavantage: env.ALPHAVANTAGE_API_KEY,
+};
+
+const app = createApp([
+  createBinance({ fetch: upstream('BINANCE', 100_000, 5) }),
+  createCoinGecko({ key: keys.coingecko, fetch: upstream('COINGECKO', 300, 60) }),
+  createTwelveData({ key: keys.twelvedata, fetch: upstream('TWELVEDATA', 700, 60) }),
+  createEodhd({ key: keys.eodhd, fetch: upstream('EODHD', 18, 900) }),
+  // El adaptador ya guarda sus respuestas durante horas.
+  createAlphaVantage({ key: keys.alphavantage, fetch: upstream('ALPHAVANTAGE', 23, 0) }),
+]);
+
+const handle = createHandler({
+  app,
+  allow: createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 60)),
+  origins: corsOrigins(env, Object.values(keys).some(Boolean)),
+  proxyHops: positiveInt(env, 'TRUSTED_PROXY_HOPS', 0),
+});
 
 const server = createServer((req, res) => {
-  // La IP de la conexión: X-Forwarded-For lo puede falsificar cualquier cliente.
-  handle(req.method ?? 'GET', req.url ?? '/', req.socket.remoteAddress ?? '')
+  const forwardedFor = req.headers['x-forwarded-for'];
+  handle({
+    method: req.method ?? 'GET',
+    path: req.url ?? '/',
+    remoteAddress: req.socket.remoteAddress ?? '',
+    origin: req.headers.origin,
+    forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
+  })
     .then(async (response) => {
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
@@ -37,5 +58,5 @@ const server = createServer((req, res) => {
 
 // Solo local salvo que se pida otra cosa con HOST.
 const host = env.HOST ?? '127.0.0.1';
-const port = Number(env.PORT) || 8787;
+const port = positiveInt(env, 'PORT', 8787);
 server.listen(port, host, () => console.log(`Kairos API en http://${host}:${port}`));

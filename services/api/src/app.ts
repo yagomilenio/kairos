@@ -16,8 +16,9 @@ function integer(params: URLSearchParams, name: string, min: number, max: number
 
 export function createApp(adapters: readonly Adapter[]): (request: Request) => Promise<Response> {
   const byId = new Map<string, Adapter>(adapters.map((a) => [a.id, a]));
-  // Alpha Vantage solo tiene 25 consultas al día: la búsqueda general no las gasta.
-  const searchable = adapters.filter((a) => a.id !== ('alphavantage' satisfies Provider));
+  // Alpha Vantage y EODHD tienen muy pocas consultas al día: la búsqueda general no las gasta.
+  const scarce: readonly Provider[] = ['alphavantage', 'eodhd'];
+  const searchable = adapters.filter((a) => !scarce.includes(a.id));
 
   function target(params: URLSearchParams): { adapter: Adapter; symbol: string } {
     const adapter = byId.get(params.get('provider') ?? '');
