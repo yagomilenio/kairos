@@ -56,13 +56,16 @@ export function parseQuote(body: unknown): Quote {
 async function alphaQuote(symbol: string): Promise<Quote> {
   const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
   if (!last) throw new Error('Sin datos de Alpha Vantage');
-  return {
+  const quote: Quote = {
     price: last.close,
     changePct: (last.close / prev.close - 1) * 100,
     stale: alphaStale(symbol, '1d'),
     source: 'alpha',
     time: last.time,
   };
+  // Un cierre antiguo deja el último sin recoger: el sondeo tiene que volver a pedirlo.
+  if (quote.stale) quote.pending = true;
+  return quote;
 }
 
 export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
@@ -81,8 +84,9 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     // caché caducada de EODHD: el cierre de Alpha Vantage solo la sustituye si es posterior
     const close = await alphaQuote(symbol).catch(() => null);
     if (!close || close.time! <= delayed.time!) return delayed;
-    // si el de Alpha también es antiguo, el último cierre sigue sin recoger
-    return close.stale && delayed.pending ? { ...close, pending: true } : close;
+    // solo se reintenta si EODHD también espera el cierre: cada ronda pasa por su cupo
+    if (!delayed.pending) delete close.pending;
+    return close;
   }
   if (usesAlpha(symbol)) return alphaQuote(symbol);
   const id = `${key}|${symbol}`;

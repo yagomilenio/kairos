@@ -70,7 +70,7 @@ describe('Toronto con EODHD', () => {
     closes();
     alpha.alphaStale.mockReturnValue(true);
     fetchEodhdQuote.mockRejectedValue(new Error('x'));
-    expect(await stockAlertPrice('CA:FFH', '', signal)).toBeNull();
+    expect(await stockAlertPrice('CA:FFH', '', signal)).toEqual({ price: null, pending: true });
   });
 
   it('la etiqueta dice de dónde y de cuándo es el precio', () => {

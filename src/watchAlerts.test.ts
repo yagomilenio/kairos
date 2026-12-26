@@ -44,7 +44,7 @@ describe('cierres caducados de Alpha Vantage', () => {
 
   it.each([
     ['CA:NUEVA', 0, 11],
-    ['CA:ANTIGUA', 6 * 3_600_000, null],
+    ['CA:ANTIGUA', 6 * 3_600_000, { price: null, pending: true }],
   ])('%s: solo se evalúa una descarga reciente', async (symbol, age, expected) => {
     const store = memStore();
     vi.stubGlobal('localStorage', store);
@@ -52,7 +52,7 @@ describe('cierres caducados de Alpha Vantage', () => {
     const id = `kairos:alphavantage:cache:${symbol.slice(3)}:1d`;
     store.setItem(id, JSON.stringify({ at: Date.now() - age, rows: [row(10), row(11)] }));
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
-    expect(await stockAlertPrice(symbol, '', new AbortController().signal)).toBe(expected);
+    expect(await stockAlertPrice(symbol, '', new AbortController().signal)).toEqual(expected);
   });
 });
 
@@ -228,5 +228,40 @@ describe('sondeo cancelado', () => {
     await pollStocks(store, ['CA:FFH'], async () => null, () => {}, new AbortController().signal);
     expect(JSON.parse(store.getItem(POLLS_KEY)!)['CA:FFH'].pending).toBe(false);
     vi.useRealTimers();
+  });
+});
+
+describe('cierre del día solo con Alpha Vantage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('lo sigue pidiendo hasta que llega, sin gastar cupo mientras vale la caché', async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    vi.stubGlobal('localStorage', store);
+    store.setItem(ALPHA_KEY_STORAGE, 'av');
+    const row = (close: number) => ({ '1. open': close, '2. high': close, '3. low': close, '4. close': close });
+    let published = false;
+    const fetch = vi.fn(async () => {
+      const series = { '2026-12-21': row(10), '2026-12-22': row(11), ...(published ? { '2026-12-23': row(12) } : {}) };
+      return new Response(JSON.stringify({ 'Time Series (Daily)': series }));
+    });
+    vi.stubGlobal('fetch', fetch);
+    const signal = new AbortController().signal;
+    const shown: number[] = [];
+    const round = async (iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      await pollStocks(store, ['CA:CIERRE'], (s) => stockAlertPrice(s, '', signal), (p) => shown.push(...Object.values(p)), signal);
+    };
+    await round('2026-12-23T20:00:00Z');
+    published = true;
+    await round('2026-12-23T21:25:00Z');
+    await round('2026-12-23T23:00:00Z');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await round('2026-12-24T02:05:00Z');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(shown).toEqual([12]);
   });
 });
