@@ -86,15 +86,9 @@ La app es la misma web empaquetada con Capacitor (`android/`). Al abrirse compru
 instalador de Android (la confirmación final siempre la da el usuario).
 
 Para publicar una versión se crea una etiqueta `v1.2` (o se lanza a mano el workflow
-«Release APK»): compila el APK firmado y lo sube a GitHub Releases. La firma sale de
-los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
-y `ANDROID_KEY_PASSWORD`. Tiene que ser la misma clave con la que se firmó el APK ya
-instalado —la debug de `~/.android/debug.keystore`— o Android obligará a desinstalar
-antes de actualizar. El `versionCode` se deriva de la versión (1.2 → 10200).
-
-## SEO
-
-Al compilar con `VITE_SITE_URL` (la URL pública, con HTTPS) se añaden la URL canónica, la imagen para compartir y `sitemap.xml`. Sin ella solo se genera un `robots.txt` que permite indexar.
+«Release APK»): compila el APK, lo firma y lo sube a GitHub Releases. El `versionCode` se
+deriva de la versión (1.2 → 10200). La firma, sus secretos y el cambio desde la clave
+debug sin desinstalar están en [docs/firma-android.md](docs/firma-android.md).
 
 ## Scripts
 

@@ -9,13 +9,8 @@ name: Release APK
 # Si la release ya existe, el workflow falla: nunca sustituye un APK publicado.
 # Solo publica commits que estén en main.
 #
-# La firma sale de estos secretos del repo (Settings > Secrets and variables >
-# Actions). Sin ANDROID_KEYSTORE_BASE64 el workflow falla:
-#   ANDROID_KEYSTORE_BASE64  el keystore en base64 (base64 -w0 debug.keystore)
-#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-#     solo si no son los de la clave debug ("android", androiddebugkey, "android")
-# Tiene que ser la misma clave con la que se firmó el APK ya instalado, o
-# Android obligará a desinstalar antes de actualizar.
+# Firma con rotación de clave (scripts/firmar-release.sh, docs/firma-android.md).
+# Si falta cualquier secreto o un certificado no es el esperado, no se publica.
 
 on:
   push:
@@ -86,32 +81,42 @@ jobs:
         working-directory: android
         run: ./gradlew testDebugUnitTest
 
-      - name: Clave de firma
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Falta el secreto ANDROID_KEYSTORE_BASE64: no se publica con una clave distinta"
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kairos.keystore"
-
-      - name: Compilar el APK firmado
+      - name: Compilar el APK sin firmar
         working-directory: android
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
-        run: |
-          export KEYSTORE_PATH="$RUNNER_TEMP/kairos.keystore"
-          ./gradlew assembleRelease
+        run: ./gradlew assembleRelease
 
-      - name: Preparar el APK
+      - name: Firmar y verificar el APK
         env:
           VERSION: ${{ steps.version.outputs.name }}
-        run: cp android/app/build/outputs/apk/release/app-release.apk "kairos-$VERSION.apk"
+          OLD_KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OLD_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
+          OLD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
+          OLD_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
+          NEW_KS_B64: ${{ secrets.ANDROID_NEW_KEYSTORE_BASE64 }}
+          NEW_KS_PASS: ${{ secrets.ANDROID_NEW_KEYSTORE_PASSWORD }}
+          NEW_KEY_ALIAS: ${{ secrets.ANDROID_NEW_KEY_ALIAS }}
+          NEW_KEY_PASS: ${{ secrets.ANDROID_NEW_KEY_PASSWORD }}
+          LINEAGE_B64: ${{ secrets.ANDROID_LINEAGE_BASE64 }}
+          # Huellas públicas. La antigua es la del APK 1.5 publicado.
+          OLD_CERT_SHA256: bd73b3d6cc268363fad9aa7ac05a2c3002c33afdf3c26243b0bc85e3da22d063
+          NEW_CERT_SHA256: ${{ vars.ANDROID_NEW_CERT_SHA256 }}
+        run: |
+          for v in OLD_KS_B64 NEW_KS_B64 LINEAGE_B64; do
+            if [ -z "${!v}" ]; then
+              echo "Falta el secreto de $v: no se publica (ver docs/firma-android.md)"
+              exit 1
+            fi
+          done
+          printf '%s' "$OLD_KS_B64" | base64 -d > "$RUNNER_TEMP/antigua.keystore"
+          printf '%s' "$NEW_KS_B64" | base64 -d > "$RUNNER_TEMP/nueva.keystore"
+          printf '%s' "$LINEAGE_B64" | base64 -d > "$RUNNER_TEMP/linaje"
+          export OLD_KS="$RUNNER_TEMP/antigua.keystore" NEW_KS="$RUNNER_TEMP/nueva.keystore" LINEAGE="$RUNNER_TEMP/linaje"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner"
+          export APKSIGNER
+          scripts/firmar-release.sh android/app/build/outputs/apk/release/app-release-unsigned.apk "kairos-$VERSION.apk"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
