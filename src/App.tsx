@@ -122,7 +122,8 @@ export function App() {
   const isStock = isStockSymbol(settings.symbol);
   const [hasKey, setHasKey] = useState(() => stockKey() !== '');
   const onKeySaved = () => {
-    setHasKey(true);
+    // también tras borrarla
+    setHasKey(stockKey() !== '');
     setKeyVersion((v) => v + 1);
   };
   const [showSettings, setShowSettings] = useState(false);
@@ -448,7 +449,7 @@ export function App() {
         {(!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
       </header>
       {showSettings && (
-        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
+        <SettingsPanel onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <main className="main">

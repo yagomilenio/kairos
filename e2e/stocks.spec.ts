@@ -342,7 +342,7 @@ test('Ajustes confirma que la clave de Alpha Vantage está guardada', async ({ p
   const field = settings.getByLabel('Clave de Alpha Vantage');
   await field.fill('clave-alfa-1234');
   await field.press('Enter');
-  await expect(field).toHaveValue('');
+  await expect(field).toHaveCount(0);
   await expect(settings.getByText('Clave de Alpha Vantage guardada (termina en 1234).')).toBeVisible();
   await settings.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await open.click();

@@ -3,6 +3,7 @@ package io.github.yagomilenio.kairos.widget;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
@@ -14,6 +15,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -127,6 +130,32 @@ public class WidgetBridge extends Plugin {
                 // sin el mensaje original, que puede llevar la URL con la clave
                 call.reject("No se pudo consultar EODHD");
             }
+        }).start();
+    }
+
+    /** «Probar» del asistente: solo devuelve el código HTTP, 0 si no hay respuesta. No guarda la clave. */
+    @PluginMethod
+    public void checkEodhdKey(PluginCall call) {
+        String value = call.getString("value");
+        if (value == null) {
+            call.reject("Falta la clave");
+            return;
+        }
+        new Thread(() -> {
+            int status = 0;
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL("https://eodhd.com/api/user?fmt=json&api_token=" + Uri.encode(value))
+                        .openConnection();
+                c.setConnectTimeout(10_000);
+                c.setReadTimeout(15_000);
+                status = c.getResponseCode();
+            } catch (IOException ignored) {
+                // sin red; el mensaje puede llevar la URL con la clave
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            call.resolve(new JSObject().put("status", status));
         }).start();
     }
 
