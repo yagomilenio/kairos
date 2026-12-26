@@ -10,6 +10,7 @@ import { useWatchAlerts } from './watchAlerts';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { stockKey, fitInterval, intervalsFor } from './market';
+import { usesApi } from './apiSource';
 import { usesAlpha } from './alphavantage';
 import { SettingsPanel } from './SettingsPanel';
 import { StockKeyForm, TorontoNotice } from './StockKeyForm';
@@ -124,7 +125,7 @@ export function App() {
   };
   const [showSettings, setShowSettings] = useState(false);
   /** Hay una clave que sirve para el valor abierto. */
-  const stockReady = hasKey || usesAlpha(settings.symbol);
+  const stockReady = hasKey || usesApi(settings.symbol) || usesAlpha(settings.symbol);
   const onAlphaSaved = () => {
     // Alpha Vantage no tiene intradía: se ajustan las temporalidades abiertas.
     changeSymbol(settings.symbol);

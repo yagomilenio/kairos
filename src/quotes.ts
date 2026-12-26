@@ -1,6 +1,7 @@
 /** Precio y variación de los favoritos para la pantalla de inicio de la app. */
 import { timeoutSignal } from './abort';
 import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { apiQuote, usesApi, withFallback } from './apiSource';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
@@ -68,7 +69,28 @@ async function alphaQuote(symbol: string): Promise<Quote> {
   return quote;
 }
 
-export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+/** El plan de EODHD va con retraso: más de cuatro días (fin de semana largo) ya es un dato antiguo. */
+const API_STALE_MS = 4 * 86_400_000;
+
+async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
+  const q = await apiQuote(symbol, signal);
+  if (q.changePercent === undefined) throw new Error('La API no da la variación de este valor');
+  const quote: Quote = { price: q.price, changePct: q.changePercent };
+  if (q.provider === 'eodhd' || q.provider === 'alphavantage') {
+    quote.source = q.provider === 'eodhd' ? 'eodhd' : 'alpha';
+    quote.time = q.time;
+    if (Date.now() - q.time > API_STALE_MS) quote.stale = true;
+  }
+  return quote;
+}
+
+export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+  if (!usesApi(symbol)) return ownQuote(symbol, key, signal, maxAgeMs);
+  const own = key || usesAlpha(symbol) || usesEodhd(symbol) ? () => ownQuote(symbol, key, signal, maxAgeMs) : null;
+  return withFallback(() => quoteFromApi(symbol, signal), own, signal);
+}
+
+async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {
   // la caché y el cupo de EODHD van en el puente nativo
   if (usesEodhd(symbol)) {
     let delayed: Quote;

@@ -170,3 +170,7 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 ## Licencia
 
 [MIT](LICENSE).
+
+## Backend opcional
+
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. Las alertas y los widgets de Android no usan el backend.
