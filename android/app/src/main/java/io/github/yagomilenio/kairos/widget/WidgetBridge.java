@@ -1,8 +1,10 @@
 package io.github.yagomilenio.kairos.widget;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -41,14 +43,29 @@ public class WidgetBridge extends Plugin {
 
     @PluginMethod
     public void sync(PluginCall call) {
+        String api = call.getString("api", "");
+        boolean moved = !api.equals(Store.apiUrl(getContext()));
         Store.prefs(getContext()).edit()
                 .putString("appSymbols", call.getString("symbols", ""))
+                .putString("apiUrl", api)
                 .apply();
+        if (moved) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
         try {
             call.resolve(new JSObject().put("fired", AlertWorker.sync(getContext(), call.getString("alerts", "[]"))));
         } catch (JSONException e) {
             call.reject("Alertas no válidas", e);
+            return;
         }
+        Context context = getContext().getApplicationContext();
+        new Thread(() -> {
+            // sin permiso no se podría avisar; la ronda periódica tampoco hace nada
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return;
+            try {
+                AlertWorker.fireFromServer(context);
+            } catch (JSONException ignored) {
+                // queda la evaluación local
+            }
+        }).start();
     }
 
     @PluginMethod

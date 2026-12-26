@@ -1,6 +1,6 @@
 # Kairos
 
-**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor propio y con el código abierto.**
+**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor obligatorio y con el código abierto.**
 
 Dibuja sobre el gráfico, combina indicadores, ponte alertas y ensaya barra a barra con el replay.
 
@@ -53,7 +53,7 @@ La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la
 
 ## Tus datos se quedan contigo
 
-Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor.
+Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.
 
 ## Por dentro
 
@@ -92,6 +92,10 @@ y `ANDROID_KEY_PASSWORD`. Tiene que ser la misma clave con la que se firmó el A
 instalado —la debug de `~/.android/debug.keystore`— o Android obligará a desinstalar
 antes de actualizar. El `versionCode` se deriva de la versión (1.2 → 10200).
 
+## SEO
+
+Al compilar con `VITE_SITE_URL` (la URL pública, con HTTPS) se añaden la URL canónica, la imagen para compartir y `sitemap.xml`. Sin ella solo se genera un `robots.txt` que permite indexar.
+
 ## Scripts
 
 ```
@@ -127,7 +131,7 @@ Cómo funciona:
 
 ## Alertas de precio
 
-No hay backend que vigile el precio. **En la web solo funcionan con la pestaña abierta.** La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
+**En la web solo avisan con la pestaña abierta**, también con el backend opcional, que no envía avisos push. La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
 
 - Como mucho una vez cada 15 minutos, y Android puede retrasarlo para ahorrar batería. Si el precio cruza el nivel y vuelve entre dos lecturas, no hay aviso.
 - Hace falta conceder el permiso de notificaciones y tener conexión.
@@ -172,3 +176,7 @@ No hay backend que vigile el precio. **En la web solo funcionan con la pestaña 
 ## Licencia
 
 [MIT](LICENSE).
+
+## Backend opcional
+
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. La web también copia sus alertas activas al servidor (`/v1/alerts`) y recoge los disparos; la evaluación local sigue funcionando si la API falla.

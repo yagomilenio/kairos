@@ -6,6 +6,7 @@ import { usesEodhd } from './eodhd';
 import type { KV } from './drawings';
 import { stockKey } from './market';
 import { alertPollDue, POLLS_KEY, type Poll } from './quota';
+import { usesApi } from './apiSource';
 import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
@@ -39,7 +40,7 @@ export function checkWatched(store: KV, prices: Record<string, number>, now: num
 
 /** Acciones que se pueden consultar: Toronto va por Alpha Vantage y no necesita la clave de Twelve Data. */
 export const pollableStocks = (symbols: string[], key: string): string[] =>
-  symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesAlpha(s) || usesEodhd(s)));
+  symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesApi(s) || usesAlpha(s) || usesEodhd(s)));
 
 /** «pending»: el precio sirve para evaluar, pero falta el cierre. */
 export type AlertPrice = number | null | { price: number | null; pending: true };
