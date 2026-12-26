@@ -317,3 +317,6 @@ summary.home-option::-webkit-details-marker { display: none; }
 
 /* los separadores de la librería de gráficas (z-index 50) no deben tapar los menús de la barra */
 .main { isolation: isolate; }
+
+/* en móvil «Exportar» queda a la izquierda: el menú se abre hacia la derecha */
+@media (max-width: 720px) { .export-menu .menu-body { left: 0; right: auto; } }

@@ -38,3 +38,11 @@ test('en táctil las cabeceras del screener miden al menos 24px de ancho', async
   const narrow = await headers.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width < 23.5).map((e) => e.textContent));
   expect(narrow).toEqual([]);
 });
+
+test('en móvil el menú de exportar queda dentro de la pantalla', async ({ page }) => {
+  await page.goto('/#/graficas');
+  await page.locator('.export-menu summary').click();
+  const box = await page.locator('.export-menu .menu-body').boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+});
