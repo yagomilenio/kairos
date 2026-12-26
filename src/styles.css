@@ -293,3 +293,10 @@ summary.home-option::-webkit-details-marker { display: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .screener-title { margin: 0; font-size: inherit; }
+
+/* ---------- táctil: controles más altos (salvo en horizontal, donde manda la gráfica) ---------- */
+@media (pointer: coarse) and (min-height: 501px) {
+  .app button, .app select, .app .menu summary { min-height: 40px; }
+  .app .menu summary { display: inline-flex; align-items: center; }
+  .app button.x { min-width: 40px; }
+}
