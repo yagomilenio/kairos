@@ -24,6 +24,31 @@ public class RefreshTest {
     }
 
     @Test
+    public void soloLosFallosTemporalesQuedanPendientes() throws Exception {
+        Asset permanent = new Asset("US:NADA");
+        permanent.error = "Símbolo no válido";
+        assertTrue(Asset.fromJson(permanent.toJson()).settled());
+        Asset temporary = new Asset("US:AAPL");
+        temporary.error = "Sin conexión";
+        temporary.retry = true;
+        assertFalse(Asset.fromJson(temporary.toJson()).settled());
+        // instantáneas guardadas por versiones anteriores: con error, se reintenta
+        org.json.JSONObject old = permanent.toJson();
+        old.remove("retry");
+        assertFalse(Asset.fromJson(old).settled());
+    }
+
+    @Test
+    public void repiteSoloElValorSinCierre() throws Exception {
+        // sábado 19-12-2026, bolsa cerrada
+        long closed = java.time.Instant.parse("2026-12-19T17:00:00Z").toEpochMilli();
+        Asset a = new Asset("CA:FFH");
+        a.pending = true;
+        assertTrue(Calc.priceDue(false, Asset.fromJson(a.toJson()).pending, 30, a.symbol, closed));
+        assertFalse(Calc.priceDue(false, false, 30, "US:AAPL", closed));
+    }
+
+    @Test
     public void sparesQuotaWhileTheMarketIsClosed() {
         long hour = 3_600_000L;
         // jueves 17-12-2026, 12:00 en Nueva York

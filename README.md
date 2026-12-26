@@ -45,9 +45,9 @@ Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de 
 
 - Solo velas diarias, semanales, mensuales y anuales, sin intradía.
 - 25 peticiones al día.
-- En Android, las alertas con la app cerrada y los widgets no usan esta clave.
+- En Android, las alertas con la app cerrada y los widgets solo la usan como respaldo de EODHD: sin clave de EODHD no la usan.
 
-La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app y el widget guardan cachés distintas de Alpha Vantage, así que pueden gastar dos consultas del mismo cupo diario por símbolo.
+La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app, el widget y las alertas comparten la caché de la serie diaria de Alpha Vantage; las series semanal y mensual de las gráficas se descargan aparte.
 
 ## Tus datos se quedan contigo
 

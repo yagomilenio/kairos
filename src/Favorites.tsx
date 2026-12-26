@@ -43,6 +43,8 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
           if (t.lastPrice !== null && t.priceChangePercent !== null) next[t.symbol] = { price: t.lastPrice, changePct: t.priceChangePercent };
         }
         setQuotes((q) => ({ ...q, ...next }));
+        // Un par que Binance rechaza no viene en la respuesta: que no parezca que sigue cargando.
+        setFailed((f) => ({ ...f, ...Object.fromEntries(crypto.filter((s) => !next[s]).map((s) => [s, true])) }));
         setCryptoError(null);
       }, (e: unknown) => {
         if (ac.signal.aborted) return;

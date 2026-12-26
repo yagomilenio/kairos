@@ -74,6 +74,7 @@ public final class AlertWorker extends Worker {
         Api api = new Api(c);
         long now = System.currentTimeMillis();
         boolean complete = true;
+        int keyChanges = prefs.getInt("alertKeyChanges", 0);
         try {
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
             List<String> ids = new ArrayList<>();
@@ -84,16 +85,24 @@ public final class AlertWorker extends Worker {
                 if (!fired(c).has(alert.getString("id"))) symbols.add(alert.getString("symbol"));
             }
             boolean stocks = Calc.alertStocksDue(prefs.getLong("alertStocksAt", 0), now, symbols);
+            // con la hora de cada respuesta obtenida con la bolsa cerrada
+            JSONObject answered = new JSONObject(prefs.getString("alertStocksAnswered", "{}"));
             int start = AlertRule.start(ids, prefs.getString("alertCursor", ""));
             for (int i = 0; i < alerts.length(); i++) {
                 JSONObject alert = alerts.getJSONObject((start + i) % alerts.length());
                 String id = alert.getString("id");
                 String symbol = alert.getString("symbol");
                 if (fired(c).has(id) || (Config.isStock(symbol) && !stocks)) continue;
+                boolean open = Config.isStock(symbol) && Calc.marketOpen(symbol, now);
+                if (Config.isStock(symbol) && AlertRule.answered(answered.optLong(id), now, open)) continue;
                 try {
                     double price = api.price(symbol);
                     // solo las acciones gastan cupo: la ronda siguiente sigue a partir de esta
-                    if (Config.isStock(symbol)) prefs.edit().putString("alertCursor", id).apply();
+                    if (Config.isStock(symbol)) {
+                        prefs.edit().putString("alertCursor", id).apply();
+                        if (api.closePending) complete = false;
+                        else if (!open) answered.put(id, now);
+                    }
                     if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
                 } catch (ApiException | IOException | JSONException e) {
                     if (Config.isStock(symbol) && AlertRule.retrySoon(e)) complete = false;
@@ -101,7 +110,10 @@ public final class AlertWorker extends Worker {
                 }
                 fire(c, id, symbol, alert.getString("text"));
             }
-            if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).apply();
+            // si la clave ha cambiado durante la ronda, lo respondido ya no vale
+            if (prefs.getInt("alertKeyChanges", 0) != keyChanges) stocks = false;
+            if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).remove("alertStocksAnswered").apply();
+            else if (stocks) prefs.edit().putString("alertStocksAnswered", answered.toString()).apply();
             stopIfAllFired(c);
         } catch (JSONException e) {
             return Result.failure();

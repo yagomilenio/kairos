@@ -6,7 +6,10 @@ import android.util.AtomicFile;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -24,11 +27,15 @@ final class Alpha {
     private static final long TTL = 6 * 60 * 60_000L;
     /** Cada intento gasta cupo, también el fallido. */
     private static final long ERROR_TTL = 60 * 60_000L;
+    /** Un corte de red o una ráfaga se pasan pronto. */
+    private static final long SHORT_TTL = 5 * 60_000L;
+    /** Al tercer fallo pasajero seguido ya no es un bache: se deja de gastar cupo cada poco. */
+    private static final int MAX_FAILURES = 3;
 
     static final class Close {
         long time;
         double price, previous, high, low;
-        /** De una descarga caducada: se enseña, pero no dispara alertas. */
+        /** De una descarga caducada o de una sesión anterior: se enseña, pero no dispara alertas. */
         boolean stale;
     }
 
@@ -38,7 +45,19 @@ final class Alpha {
         return !Store.keys(c).optString(KEY_NAME, "").isEmpty();
     }
 
-    static synchronized Close quote(Context c, String ticker, long now)
+    static Close quote(Context c, String ticker, long now) throws IOException, JSONException, ApiException {
+        return load(c, ticker, now, new JSONObject());
+    }
+
+    /** La serie diaria para la app: el cuerpo de Alpha («body») y cuándo se descargó («at»). */
+    static JSONObject daily(Context c, String ticker, long now) throws IOException, JSONException, ApiException {
+        JSONObject state = new JSONObject();
+        load(c, ticker, now, state);
+        return state.getJSONObject(ticker);
+    }
+
+    /** Deja en «out» la entrada del valor tal como queda en la caché. */
+    private static synchronized Close load(Context c, String ticker, long now, JSONObject out)
             throws IOException, JSONException, ApiException {
         String key = Store.keys(c).optString(KEY_NAME, "");
         if (key.isEmpty()) throw new ApiException("Falta la clave de Alpha Vantage");
@@ -51,45 +70,92 @@ final class Alpha {
         }
         String url = "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol="
                 + Uri.encode(ticker.replace('.', '-')) + ".TRT&apikey=" + Uri.encode(key);
-        return get(state, ticker, now, () -> Api.download(url), s -> {
-            FileOutputStream out = file.startWrite();
+        Close close = get(state, ticker, now, key, () -> Api.download(url), s -> {
+            FileOutputStream stream = file.startWrite();
             try {
-                out.write(s.toString().getBytes(StandardCharsets.UTF_8));
-                file.finishWrite(out);
+                stream.write(s.toString().getBytes(StandardCharsets.UTF_8));
+                file.finishWrite(stream);
             } catch (IOException e) {
-                file.failWrite(out);
+                file.failWrite(stream);
                 throw e;
             }
         });
+        out.put(ticker, state.getJSONObject(ticker));
+        return close;
     }
 
-    static Close get(JSONObject state, String ticker, long now, Eodhd.Source source, Eodhd.Sink sink)
+    static Close get(JSONObject state, String ticker, long now, String key, Eodhd.Source source, Eodhd.Sink sink)
             throws IOException, JSONException, ApiException {
         JSONObject entry = state.optJSONObject(ticker);
         if (entry == null) state.put(ticker, entry = new JSONObject());
         String cached = entry.optString("body");
         boolean fresh = !cached.isEmpty() && now - entry.optLong("at") < TTL;
+        // con otra clave, el fallo anterior ya no dice nada
+        String mark = fingerprint(key);
+        if (!mark.equals(entry.optString("key"))) {
+            entry.put("key", mark).put("retry", 0).remove("failures");
+            entry.remove("error");
+        }
         if (!fresh && now >= entry.optLong("retry")) {
-            entry.put("retry", now + ERROR_TTL);
+            entry.put("retry", now + ERROR_TTL).put("temporary", false).remove("error");
             sink.save(state); // antes de llamar, por si el proceso muere
             try {
                 String body = source.download();
                 Close c = parse(body);
-                entry.put("body", body).put("at", now).put("retry", 0);
+                entry.put("body", body).put("at", now).put("retry", 0).remove("failures");
                 sink.save(state);
+                c.stale = oldSession(c, now);
                 return c;
             } catch (IOException | JSONException | ApiException e) {
+                // solo los mensajes propios, que son fijos: los de red pueden llevar la URL con la clave
+                if (e instanceof ApiException) entry.put("error", e.getMessage());
+                if (e instanceof IOException || e instanceof ApiException && ((ApiException) e).temporary) {
+                    int failures = entry.optInt("failures") + 1;
+                    entry.put("failures", failures).put("temporary", true)
+                            .put("retry", now + (failures < MAX_FAILURES ? SHORT_TTL : ERROR_TTL));
+                }
+                sink.save(state);
                 if (cached.isEmpty()) throw e;
             }
         }
-        if (cached.isEmpty()) throw new ApiException("Sin datos de Alpha Vantage");
+        if (cached.isEmpty()) {
+            String message = entry.optString("error", "Sin datos de Alpha Vantage");
+            throw entry.optBoolean("temporary") ? new ApiException(message, 429) : new ApiException(message);
+        }
         Close c = parse(cached);
-        c.stale = !fresh;
+        c.stale = !fresh || oldSession(c, now);
         return c;
     }
 
+    /** Huella de la clave: basta para saber si ha cambiado y no la deja en claro en la caché. */
+    private static String fingerprint(String key) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+            return String.format(Locale.ROOT, "%064x", new BigInteger(1, hash));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** El cierre solo trae fecha: se compara el final de ese día con la última sesión abierta. */
+    private static boolean oldSession(Close c, long now) {
+        return Eodhd.stale(c.time + 24 * 60 * 60_000L - 1, now);
+    }
+
     private static Close parse(String body) throws JSONException, ApiException {
-        JSONObject days = new JSONObject(body).optJSONObject("Time Series (Daily)");
+        JSONObject json = new JSONObject(body);
+        JSONObject days = json.optJSONObject("Time Series (Daily)");
+        // el aviso de ráfaga también menciona el cupo diario
+        String notice = json.optString("Information", json.optString("Note")).toLowerCase(Locale.ROOT);
+        if (days == null && notice.matches("(?s).*(spreading out|per second|per minute).*")) {
+            throw new ApiException("Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos", 429);
+        }
+        if (days == null && json.has("Error Message")) {
+            throw new ApiException("Alpha Vantage no reconoce el valor o la clave");
+        }
+        if (days == null && notice.matches("(?s).*(per day|daily).*")) {
+            throw new ApiException("Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana");
+        }
         // los avisos de cupo y los errores llegan sin serie
         if (days == null) throw new ApiException("Alpha Vantage no ha dado datos");
         List<String> dates = new ArrayList<>();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALPHA_KEY_STORAGE, fetchAlphaCandles, parseAlphaSeries, usesAlpha } from './alphavantage';
+import { ALPHA_KEY_STORAGE, alphaStale, fetchAlphaCandles, parseAlphaSeries, usesAlpha } from './alphavantage';
 
 const body = {
   'Time Series (Daily)': {
@@ -120,5 +120,80 @@ describe('fecha de las velas semanales y mensuales de Alpha Vantage', () => {
     store.set('kairos:alphavantage:cache:VIEJA:1w', JSON.stringify({ at: Date.now(), rows: [cached] }));
     const rows = await fetchAlphaCandles('CA:VIEJA', '1w');
     expect(rows[0].time).toBe(Date.parse('2026-12-21T00:00:00Z'));
+  });
+});
+
+describe('antigüedad del cierre de Alpha Vantage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['antes de abrir', 'CA:PREVIA', '2026-12-24T12:00:00Z', '2026-12-23', false],
+    ['con la sesión abierta', 'CA:ABIERTA', '2026-12-24T16:00:00Z', '2026-12-23', true],
+    ['en festivo', 'CA:FESTIVO', '2026-12-28T16:00:00Z', '2026-12-24', false],
+    ['tras el puente', 'CA:PUENTE', '2026-12-29T16:00:00Z', '2026-12-24', true],
+  ])('recién descargado %s', async (_, symbol, now, date, stale) => {
+    vi.useFakeTimers({ now: Date.parse(now) });
+    const store = new Map([[ALPHA_KEY_STORAGE, 'k']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    const row = body['Time Series (Daily)']['2026-12-23'];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ 'Time Series (Daily)': { [date]: row } }))));
+    await fetchAlphaCandles(symbol, '1d');
+    expect(alphaStale(symbol, '1d')).toBe(stale);
+  });
+});
+
+describe('fallos pasajeros seguidos de Alpha Vantage', () => {
+  const down = async () => new Response('', { status: 503 });
+  const up = async () => new Response(JSON.stringify(body));
+  const MIN = 60_000;
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const ask = (symbol: string) => fetchAlphaCandles(symbol, '1d').catch(() => null);
+  const after = async (minutes: number, symbol: string) => {
+    vi.advanceTimersByTime(minutes * MIN + 1000);
+    await ask(symbol);
+  };
+
+  it('al tercero espera una hora', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await ask('CA:LARGO');
+    await after(5, 'CA:LARGO');
+    await after(5, 'CA:LARGO');
+    await after(5, 'CA:LARGO');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await after(55, 'CA:LARGO');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('las llamadas que comparten descarga cuentan como un solo fallo', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await Promise.all([ask('CA:JUNTAS'), ask('CA:JUNTAS'), ask('CA:JUNTAS')]);
+    await after(5, 'CA:JUNTAS');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('un éxito reinicia la cuenta', async () => {
+    const fetchMock = vi.fn(down);
+    vi.stubGlobal('fetch', fetchMock);
+    await ask('CA:VUELVE');
+    await after(5, 'CA:VUELVE');
+    fetchMock.mockImplementation(up);
+    await after(5, 'CA:VUELVE');
+    fetchMock.mockImplementation(down);
+    await after(6 * 60, 'CA:VUELVE');
+    await after(5, 'CA:VUELVE');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 });

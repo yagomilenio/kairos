@@ -50,3 +50,22 @@ test('en el inicio sin red, las criptomonedas muestran — y el aviso está en e
   await expect(page.getByRole('button', { name: /^BTCUSDT/ })).toContainText('—');
   await expect(page.getByText('Sin conexión. Revisa tu red.')).toBeVisible();
 });
+
+test('en el inicio, un par que Binance rechaza muestra — y los demás cargan', async ({ page }) => {
+  await page.route('**/api/v3/ticker/24hr*', (route) => {
+    const list = JSON.parse(new URL(route.request().url()).searchParams.get('symbols') ?? '[]') as string[];
+    const headers = { 'access-control-allow-origin': '*' };
+    return list.includes('MALOUSDT')
+      ? route.fulfill({ status: 400, headers, json: { code: -1121, msg: 'Invalid symbol.' } })
+      : route.fulfill({ headers, json: list.map((symbol) => ({ symbol, lastPrice: '101', priceChangePercent: '1' })) });
+  });
+  await page.addInitScript(() => {
+    Object.assign(window, { androidBridge: { postMessage() {} } });
+    localStorage.setItem('kairos.welcomed', '1');
+    localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['MALOUSDT', 'BTCUSDT'] }));
+  });
+  await page.goto('/#/graficas');
+
+  await expect(page.getByRole('button', { name: /^BTCUSDT/ })).toContainText('101');
+  await expect(page.getByRole('button', { name: /^MALOUSDT/ })).toContainText('—');
+});

@@ -56,9 +56,11 @@ final class Calc {
         c.setTimeInMillis(now);
         int day = c.get(Calendar.DAY_OF_WEEK);
         int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        // un minuto más al final para recoger el cierre
-        if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < 9 * 60 + 30 || minute > 16 * 60 + 1) return false;
-        return symbol.startsWith(Config.CA_STOCK_PREFIX) ? !torontoHoliday(c) : !usHoliday(c);
+        boolean toronto = symbol.startsWith(Config.CA_STOCK_PREFIX);
+        // EODHD sirve Toronto con 20 min de retraso; un minuto más al final para recoger el cierre
+        int close = 16 * 60 + (toronto ? 20 : 0);
+        if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < 9 * 60 + 30 || minute > close + 1) return false;
+        return toronto ? !torontoHoliday(c) : !usHoliday(c);
     }
 
     static boolean anyMarketOpen(Iterable<String> symbols, long now) {
@@ -136,6 +138,11 @@ final class Calc {
         long age = now - last;
         if (age < 14 * 60_000L) return false;
         return !complete || age >= 6 * 3_600_000L || anyMarketOpen(symbols, now) || anyMarketOpen(symbols, last);
+    }
+
+    /** ¿Toca pedir este valor? «pending»: le falta el cierre, y la caché de EODHD ya limita sus descargas. */
+    static boolean priceDue(boolean stocksDue, boolean pending, int refreshMin, String symbol, long now) {
+        return stocksDue || pending || (refreshMin < 15 && marketOpen(symbol, now));
     }
 
     /**
