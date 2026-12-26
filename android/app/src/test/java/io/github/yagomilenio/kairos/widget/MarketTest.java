@@ -79,4 +79,12 @@ public class MarketTest {
         assertFalse(Calc.anyMarketOpen(Arrays.asList("US:AAPL", "BTCUSDT"), noon));
         assertTrue(Calc.anyMarketOpen(Arrays.asList("US:AAPL", "CA:FFH"), noon));
     }
+
+    @Test
+    public void torontoEsperaElDatoRetrasado() {
+        long late = Instant.parse("2026-12-17T21:15:00Z").toEpochMilli();
+        org.junit.Assert.assertTrue(Calc.marketOpen("CA:SHOP", late));
+        org.junit.Assert.assertFalse(Calc.marketOpen("US:AAPL", late));
+        org.junit.Assert.assertFalse(Calc.marketOpen("CA:SHOP", late + 7 * 60_000L));
+    }
 }

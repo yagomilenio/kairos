@@ -53,6 +53,14 @@ describe('Toronto con EODHD', () => {
     expect(await fetchStockQuote('CA:FFH', '', signal)).toMatchObject({ source: 'eodhd', stale: true });
   });
 
+  it('un cierre de Alpha también antiguo no quita el cierre pendiente', async () => {
+    alpha.usesAlpha.mockReturnValue(true);
+    alpha.alphaStale.mockReturnValue(true);
+    alpha.fetchAlphaCandles.mockResolvedValue([{ close: 20 }, { close: 22, time: 200 }]);
+    fetchEodhdQuote.mockResolvedValue({ ...quote(true), time: 100, pending: true });
+    expect(await stockAlertPrice('CA:FFH', '', signal)).toEqual({ price: null, pending: true });
+  });
+
   it('sin clave de Alpha Vantage, el fallo de EODHD se ve', async () => {
     fetchEodhdQuote.mockRejectedValue(new Error('No se pudo consultar EODHD'));
     await expect(fetchStockQuote('CA:FFH', '', signal)).rejects.toThrow('EODHD');
@@ -62,7 +70,7 @@ describe('Toronto con EODHD', () => {
     closes();
     alpha.alphaStale.mockReturnValue(true);
     fetchEodhdQuote.mockRejectedValue(new Error('x'));
-    expect(await stockAlertPrice('CA:FFH', '', signal)).toBeNull();
+    expect(await stockAlertPrice('CA:FFH', '', signal)).toEqual({ price: null, pending: true });
   });
 
   it('la etiqueta dice de dónde y de cuándo es el precio', () => {

@@ -3,6 +3,7 @@
  * con una copia en memoria para leerlas sin esperar. En la web, en localStorage.
  */
 import { Capacitor } from '@capacitor/core';
+import { resetAlertPolls } from './quota';
 import { widgetBridge as bridge } from './widgetBridge';
 
 const memory = new Map<string, string>();
@@ -17,10 +18,15 @@ export function getKey(name: string): string {
 }
 
 export async function setKey(name: string, value: string): Promise<void> {
-  if (!isAndroid()) return localStorage.setItem(name, value);
-  await bridge.saveKey({ name, value });
-  memory.set(name, value);
-  localStorage.removeItem(name);
+  const changed = value !== getKey(name);
+  if (!isAndroid()) {
+    localStorage.setItem(name, value);
+  } else {
+    await bridge.saveKey({ name, value });
+    memory.set(name, value);
+    localStorage.removeItem(name);
+  }
+  if (changed) resetAlertPolls(localStorage);
 }
 
 /** Carga las claves antes de pintar y saca de localStorage las de versiones anteriores. */

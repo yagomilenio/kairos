@@ -18,6 +18,8 @@ final class Eodhd {
     static final class Quote {
         long time;
         double open, high, low, close, previousClose;
+        /** De la caché, con el cierre de la última sesión todavía sin recoger. */
+        boolean pending;
     }
 
     static Quote parse(String body) throws JSONException {
@@ -41,6 +43,19 @@ final class Eodhd {
         void save(JSONObject state) throws IOException;
     }
 
+    /** Con otra clave no valen ni los rechazos ni las esperas de la anterior; el cupo gastado se conserva. */
+    static void useKey(JSONObject state, String key) throws JSONException {
+        if (state.has("key") && state.getInt("key") == key.hashCode()) return;
+        state.put("key", key.hashCode());
+        JSONObject symbols = state.optJSONObject("symbols");
+        if (symbols == null) return;
+        for (java.util.Iterator<String> i = symbols.keys(); i.hasNext(); ) {
+            JSONObject entry = symbols.getJSONObject(i.next());
+            entry.remove("rejected");
+            entry.remove("at");
+        }
+    }
+
     /** Cotización nueva si el cupo lo permite; si no, o si falla, la última guardada. */
     static Quote get(JSONObject state, String ticker, long now, Source source, Sink sink)
             throws IOException, JSONException, ApiException {
@@ -53,20 +68,46 @@ final class Eodhd {
                 String body = source.download();
                 Quote q = parse(body);
                 entry.put("body", body);
+                entry.remove("rejected");
                 done(state, ticker, now);
                 sink.save(state);
                 return q;
             } catch (IOException | JSONException | ApiException e) {
+                // un rechazo se recuerda: durante la espera no puede pasar por un fallo temporal
+                if (e instanceof ApiException && !((ApiException) e).temporary) entry.put("rejected", e.getMessage());
+                else entry.remove("rejected");
+                sink.save(state);
                 if (cached.isEmpty()) throw e;
             }
         }
-        if (cached.isEmpty()) throw new ApiException("Sin datos de EODHD todavía");
-        return parse(cached);
+        if (cached.isEmpty()) {
+            String rejected = entry.optString("rejected");
+            if (!rejected.isEmpty()) throw new ApiException(rejected);
+            throw new ApiException("Sin datos de EODHD todavía", 503);
+        }
+        Quote q = parse(cached);
+        // con un rechazo no se espera nada: no es un fallo temporal
+        q.pending = !open(now) && entry.optLong("ok") < lastClose(now) && entry.optString("rejected").isEmpty();
+        return q;
     }
 
-    /** Anterior en más de un día al último cierre: ya no puede pasar por actual. */
+    /** Anterior a la última sesión que ya puede haber dado precios: no puede pasar por actual. */
     static boolean stale(long time, long now) {
-        return time < lastClose(now) - 24 * 60 * 60_000L;
+        return time < lastOpen(now);
+    }
+
+    /** Apertura de la última sesión abierta hace al menos 20 min, el retraso de los datos. */
+    private static long lastOpen(long now) {
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/Toronto"));
+        c.setTimeInMillis(now);
+        c.set(Calendar.HOUR_OF_DAY, 9);
+        c.set(Calendar.MINUTE, 30);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        while (c.getTimeInMillis() + 20 * 60_000L > now || !tradingDay(c)) {
+            c.add(Calendar.DATE, -1);
+        }
+        return c.getTimeInMillis();
     }
 
     /** Último cierre de sesión; no tiene en cuenta los cierres anticipados. */
@@ -120,7 +161,8 @@ final class Eodhd {
         } else {
             long close = lastClose(now);
             if (entry.optLong("ok") >= close) return false;
-            if (at >= close && now - at < CLOSED_RETRY) return false;
+            // los reintentos dejan medio cupo libre: tras medianoche UTC gastan ya el de la sesión siguiente
+            if (at >= close && (now - at < CLOSED_RETRY || used >= DAILY_CALLS / 2)) return false;
         }
         entry.put("at", now);
         state.put("used", used + 1);

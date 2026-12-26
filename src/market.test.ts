@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchOlderCandles, OLDER_RETRY_MS, openCandleStream, STOCK_POLL_MS } from './market';
-import { fetchStockCandles } from './twelvedata';
+import { fetchStockCandles, parseSeries, PermanentError } from './twelvedata';
 
 vi.mock('./twelvedata', async (original) => ({ ...(await original<typeof import('./twelvedata')>()), fetchStockCandles: vi.fn() }));
 
@@ -56,6 +56,20 @@ describe('sondeo de acciones', () => {
     await vi.advanceTimersByTimeAsync(10 * STOCK_POLL_MS);
     expect(fetch).toHaveBeenCalledTimes(1);
     stream.close();
+  });
+
+  it('con la bolsa cerrada no repite un fallo permanente', async () => {
+    vi.setSystemTime(new Date('2026-12-19T15:00:00Z'));
+    fetch.mockRejectedValue(new PermanentError('Clave de Twelve Data no válida'));
+    const stream = open();
+    await vi.advanceTimersByTimeAsync(10 * STOCK_POLL_MS);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    stream.close();
+  });
+
+  it('distingue los errores permanentes de Twelve Data', () => {
+    for (const code of [400, 401, 403, 404]) expect(() => parseSeries({ status: 'error', code })).toThrow(PermanentError);
+    expect(() => parseSeries({ status: 'error', code: 500 })).not.toThrow(PermanentError);
   });
 
   it('con la bolsa cerrada reintenta mientras la consulta falle', async () => {

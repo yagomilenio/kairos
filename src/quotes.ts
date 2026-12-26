@@ -11,6 +11,8 @@ export interface Quote {
   changePct: number;
   /** Cotización atrasada: se enseña marcada y no dispara alertas. */
   stale?: boolean;
+  /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
+  pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
   source?: 'eodhd' | 'alpha';
   /** Momento del dato en milisegundos; va con source. */
@@ -54,13 +56,16 @@ export function parseQuote(body: unknown): Quote {
 async function alphaQuote(symbol: string): Promise<Quote> {
   const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
   if (!last) throw new Error('Sin datos de Alpha Vantage');
-  return {
+  const quote: Quote = {
     price: last.close,
     changePct: (last.close / prev.close - 1) * 100,
     stale: alphaStale(symbol, '1d'),
     source: 'alpha',
     time: last.time,
   };
+  // Un cierre antiguo deja el último sin recoger: el sondeo tiene que volver a pedirlo.
+  if (quote.stale) quote.pending = true;
+  return quote;
 }
 
 export async function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
@@ -70,6 +75,7 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     try {
       const q = await fetchEodhdQuote(symbol);
       delayed = { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale, source: 'eodhd', time: q.time };
+      if (q.pending) delayed.pending = true;
     } catch (e) {
       if (!usesAlpha(symbol)) throw e;
       return alphaQuote(symbol);
@@ -77,7 +83,10 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     if (!delayed.stale || !usesAlpha(symbol)) return delayed;
     // caché caducada de EODHD: el cierre de Alpha Vantage solo la sustituye si es posterior
     const close = await alphaQuote(symbol).catch(() => null);
-    return close && close.time! > delayed.time! ? close : delayed;
+    if (!close || close.time! <= delayed.time!) return delayed;
+    // solo se reintenta si EODHD también espera el cierre: cada ronda pasa por su cupo
+    if (!delayed.pending) delete close.pending;
+    return close;
   }
   if (usesAlpha(symbol)) return alphaQuote(symbol);
   const id = `${key}|${symbol}`;

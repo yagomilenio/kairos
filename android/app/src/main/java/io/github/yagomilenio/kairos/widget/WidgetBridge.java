@@ -13,6 +13,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.IOException;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** La web guarda su estado en el WebView, al que el código nativo no llega: aquí lo recibe. */
 @CapacitorPlugin(
@@ -69,7 +70,13 @@ public class WidgetBridge extends Plugin {
             return;
         }
         try {
+            boolean changed = !value.equals(Store.keys(getContext()).optString(name));
             Store.saveKey(getContext(), name, value);
+            // los fallos de clave no se reintentan solos hasta la siguiente sesión
+            // las rondas de alertas tampoco esperan con la clave anterior
+            if (changed) Store.prefs(getContext()).edit().remove("alertStocksAt").remove("alertStocksAnswered")
+                    .putInt("alertKeyChanges", Store.prefs(getContext()).getInt("alertKeyChanges", 0) + 1).apply();
+            if (changed) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
             call.resolve();
         } catch (IOException | JSONException e) {
             call.reject("No se pudo guardar la clave", e);
@@ -95,12 +102,36 @@ public class WidgetBridge extends Plugin {
                         .put("low", q.low)
                         .put("close", q.close)
                         .put("previousClose", q.previousClose)
-                        .put("stale", Eodhd.stale(q.time, now)));
+                        .put("stale", Eodhd.stale(q.time, now))
+                        .put("pending", q.pending));
             } catch (ApiException e) {
                 call.reject(e.getMessage());
             } catch (IOException | JSONException e) {
                 // sin el mensaje original, que puede llevar la URL con la clave
                 call.reject("No se pudo consultar EODHD");
+            }
+        }).start();
+    }
+
+    /** Serie diaria de Alpha Vantage con la misma caché y cupo que el widget y las alertas. */
+    @PluginMethod
+    public void alphaDaily(PluginCall call) {
+        String ticker = call.getString("ticker");
+        if (ticker == null) {
+            call.reject("Falta el símbolo");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSONObject entry = Alpha.daily(getContext(), ticker, System.currentTimeMillis());
+                call.resolve(new JSObject().put("body", entry.getString("body")).put("at", entry.getLong("at")));
+            } catch (ApiException e) {
+                call.reject(e.getMessage(), e.temporary ? "temporary" : null);
+            } catch (IOException e) {
+                // sin el mensaje original, que puede llevar la URL con la clave
+                call.reject("No se pudo consultar Alpha Vantage", "temporary");
+            } catch (JSONException e) {
+                call.reject("Respuesta no válida de Alpha Vantage");
             }
         }).start();
     }

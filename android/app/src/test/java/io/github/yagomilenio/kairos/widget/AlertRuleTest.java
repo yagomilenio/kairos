@@ -48,6 +48,16 @@ public class AlertRuleTest {
     }
 
     @Test
+    public void relanzarNoCambiaSiSeRepiteLaRonda() {
+        for (Exception original : new Exception[] {
+                new java.io.IOException(), Api.httpError(429), Api.httpError(503), Api.httpError(404),
+                new org.json.JSONException("roto")}) {
+            Exception relanzada = org.junit.Assert.assertThrows(Exception.class, () -> Api.rethrow(original));
+            org.junit.Assert.assertEquals(AlertRule.retrySoon(original), AlertRule.retrySoon(relanzada));
+        }
+    }
+
+    @Test
     public void soloRedCupoYServidorRepitenLaRonda() {
         org.junit.Assert.assertTrue(AlertRule.retrySoon(new java.io.IOException()));
         org.junit.Assert.assertTrue(AlertRule.retrySoon(Api.httpError(429)));
@@ -56,5 +66,28 @@ public class AlertRuleTest {
             org.junit.Assert.assertFalse(AlertRule.retrySoon(Api.httpError(status)));
         }
         org.junit.Assert.assertFalse(AlertRule.retrySoon(new ApiException("Dato antiguo")));
+    }
+
+    @Test
+    public void conBolsaCerradaNoRepiteLasYaRespondidas() {
+        long now = 100 * 3_600_000L;
+        assertTrue(AlertRule.answered(now - 900_000L, now, false));
+        assertFalse(AlertRule.answered(now - 900_000L, now, true));
+        assertFalse(AlertRule.answered(now - 6 * 3_600_000L, now, false));
+        assertFalse(AlertRule.answered(0, now, false));
+    }
+
+    @Test
+    public void elRespaldoSoloSeReintentaSiElFalloEsTemporal() {
+        Asset a = new Asset("CA:SHOP");
+        Api.markBackup(a, Api.httpError(503), "24/12");
+        assertTrue(a.retry);
+        assertEquals("Cierre 24/12", a.error);
+        ApiException permanente = Api.httpError(401);
+        Api.markBackup(a, permanente, "24/12");
+        assertFalse(a.retry);
+        assertEquals(permanente.getMessage() + " · Cierre 24/12", a.error);
+        Api.markBackup(a, null, "24/12");
+        assertTrue(a.retry);
     }
 }
