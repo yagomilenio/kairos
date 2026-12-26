@@ -338,3 +338,5 @@ summary.home-option::-webkit-details-marker { display: none; }
   .bar .search { position: static; }
   .bar .search-results { top: auto; left: 12px; right: 12px; width: auto; margin-top: 10px; }
 }
+.load-error { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
+.load-error button { border: 1px solid var(--border-strong); padding: 8px 16px; min-height: 40px; }
