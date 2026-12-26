@@ -57,13 +57,17 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
     };
     // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
     const loadStocks = async () => {
+      // Símbolos que han fallado, agrupados por mensaje.
+      const errors = new Map<string, string[]>();
       for (const s of all.filter((x) => isStockSymbol(x) && (key || usesApi(x) || usesAlpha(x) || usesEodhd(x)))) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
         } catch (e) {
           if (ac.signal.aborted) return;
-          setError(errMsg(e));
+          const msg = errMsg(e);
+          errors.set(msg, [...(errors.get(msg) ?? []), s.slice(STOCK_PREFIX.length)]);
+          setError([...errors].map(([m, names]) => `${names.join(', ')}: ${m}`).join(' · '));
           setFailed((f) => ({ ...f, [s]: true }));
         }
       }
