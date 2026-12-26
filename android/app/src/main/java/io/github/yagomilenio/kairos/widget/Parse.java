@@ -39,6 +39,7 @@ final class Parse {
     /** Llegan de la más nueva a la más antigua; se devuelven en orden cronológico. */
     static List<Bar> series(String body) throws JSONException, ApiException {
         JSONArray rows = twelve(body).getJSONArray("values");
+        if (rows.length() == 0) throw new ApiException("Sin precios");
         List<Bar> out = new ArrayList<>(rows.length());
         for (int i = rows.length() - 1; i >= 0; i--) {
             JSONObject r = rows.getJSONObject(i);

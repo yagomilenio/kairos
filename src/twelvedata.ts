@@ -134,7 +134,11 @@ export async function fetchStockCandles(
       // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo, con el texto que la carga reintenta.
       if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Series | null;
-      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseSeries(body) };
+      if (res.status === 429 || body?.code === 429) return { limited: limitKind(body?.message) };
+      const candles = parseSeries(body);
+      // Sin velas en la primera carga no hay nada que enseñar; al paginar hacia atrás solo significa que no hay más.
+      if (!candles.length && endTime === undefined) throw new PermanentError('Twelve Data no tiene precios de este símbolo');
+      return { value: candles };
     },
     signal,
   );
