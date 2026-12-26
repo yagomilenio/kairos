@@ -62,3 +62,17 @@ test('en móvil la moneda comparte fila con el buscador', async ({ page }) => {
   const quote = await page.locator('.bar select').first().boundingBox();
   expect(Math.abs(search!.y + search!.height / 2 - (quote!.y + quote!.height / 2))).toBeLessThan(10);
 });
+
+test('en táctil las opciones del menú de columnas se pueden pulsar', async ({ page }) => {
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  await page.getByText('Columnas', { exact: true }).click();
+  await expect(page.locator('.col-menu label').first()).toBeVisible();
+  const small = await page.locator('.col-menu label, .col-menu button').evaluateAll((els) =>
+    els
+      .map((e) => ({ text: e.getAttribute('aria-label') ?? e.textContent, box: e.getBoundingClientRect() }))
+      .filter(({ box }) => box.height < 39.5 || box.width < 39.5)
+      .map(({ text, box }) => `${text} ${Math.round(box.width)}x${Math.round(box.height)}`),
+  );
+  expect(small).toEqual([]);
+});

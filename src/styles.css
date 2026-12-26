@@ -303,6 +303,8 @@ summary.home-option::-webkit-details-marker { display: none; }
   .app .menu summary { display: inline-flex; align-items: center; }
   .app button.x { min-width: 40px; }
   .app .screener th button { min-width: 24px; }
+  .app .screener .col-menu button { min-width: 40px; }
+  .app .screener .col-menu label { display: flex; align-items: center; gap: 6px; min-height: 40px; }
   .app input:not([type="checkbox"]), .app label.chk, .app summary { min-height: 40px; }
   .app label.chk { display: flex; align-items: center; }
   .app summary { line-height: 40px; }
