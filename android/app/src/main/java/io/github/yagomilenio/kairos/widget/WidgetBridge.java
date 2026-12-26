@@ -73,6 +73,8 @@ public class WidgetBridge extends Plugin {
             boolean changed = !value.equals(Store.keys(getContext()).optString(name));
             Store.saveKey(getContext(), name, value);
             // los fallos de clave no se reintentan solos hasta la siguiente sesión
+            // las rondas de alertas tampoco esperan con la clave anterior
+            if (changed) Store.prefs(getContext()).edit().remove("alertStocksAt").remove("alertStocksAnswered").apply();
             if (changed) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
             call.resolve();
         } catch (IOException | JSONException e) {
@@ -99,7 +101,8 @@ public class WidgetBridge extends Plugin {
                         .put("low", q.low)
                         .put("close", q.close)
                         .put("previousClose", q.previousClose)
-                        .put("stale", Eodhd.stale(q.time, now)));
+                        .put("stale", Eodhd.stale(q.time, now))
+                        .put("pending", q.pending));
             } catch (ApiException e) {
                 call.reject(e.getMessage());
             } catch (IOException | JSONException e) {

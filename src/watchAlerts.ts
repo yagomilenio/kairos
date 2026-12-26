@@ -5,7 +5,7 @@ import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
 import type { KV } from './drawings';
 import { stockKey } from './market';
-import { alertPollDue, type Poll } from './quota';
+import { alertPollDue, POLLS_KEY, type Poll } from './quota';
 import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
@@ -41,13 +41,15 @@ export function checkWatched(store: KV, prices: Record<string, number>, now: num
 export const pollableStocks = (symbols: string[], key: string): string[] =>
   symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesAlpha(s) || usesEodhd(s)));
 
-/** Precio con el que evaluar una acción, o null si solo hay un cierre caducado. */
-export async function stockAlertPrice(symbol: string, key: string, signal: AbortSignal): Promise<number | null> {
-  const { price, stale } = await fetchStockQuote(symbol, key, signal, QUOTE_MAX_AGE_MS);
-  return stale ? null : price;
-}
+/** «pending»: el precio sirve para evaluar, pero falta el cierre. */
+export type AlertPrice = number | null | { price: number | null; pending: true };
 
-const POLLS_KEY = 'kairos:alertPolls';
+/** Precio con el que evaluar una acción, o null si solo hay un cierre caducado. */
+export async function stockAlertPrice(symbol: string, key: string, signal: AbortSignal): Promise<AlertPrice> {
+  const { price, stale, pending } = await fetchStockQuote(symbol, key, signal, QUOTE_MAX_AGE_MS);
+  const usable = stale ? null : price;
+  return pending ? { price: usable, pending } : usable;
+}
 
 /** Se guarda para que recargar la app no vuelva a gastar cupo. */
 function loadPolls(store: KV): Record<string, Poll> {
@@ -70,7 +72,7 @@ function savePoll(store: KV, symbol: string, poll: Poll): void {
 export async function pollStocks(
   store: KV,
   stocks: string[],
-  price: (symbol: string) => Promise<number | null>,
+  price: (symbol: string) => Promise<AlertPrice>,
   show: (prices: Record<string, number>) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -80,15 +82,17 @@ export async function pollStocks(
     const last = loadPolls(store)[s];
     if (!alertPollDue(s, last, stocks.length, now)) continue;
     const ok = last?.ok ?? 0;
-    savePoll(store, s, { at: now, ok });
+    savePoll(store, s, { ...last, at: now, ok });
     // Una consulta cancelada (cambio de símbolo) no entrega precio: se repite en la siguiente vuelta.
-    const undo = () => savePoll(store, s, { at: last?.at ?? 0, ok });
+    const undo = () => savePoll(store, s, { ...last, at: last?.at ?? 0, ok });
     try {
       const p = await price(s);
       if (signal.aborted) return undo();
-      if (p === null) continue;
-      savePoll(store, s, { at: now, ok: now });
-      show({ [s]: p });
+      const pending = typeof p === 'object' && p !== null;
+      const value = pending ? p.price : p;
+      if (pending) savePoll(store, s, { at: now, ok, pending });
+      else if (value !== null) savePoll(store, s, { at: now, ok: now });
+      if (value !== null) show({ [s]: value });
     } catch {
       if (signal.aborted) return undo();
       // Una acción que falla no deja sin revisar las demás.

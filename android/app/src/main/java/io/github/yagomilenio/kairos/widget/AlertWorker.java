@@ -99,7 +99,8 @@ public final class AlertWorker extends Worker {
                     // solo las acciones gastan cupo: la ronda siguiente sigue a partir de esta
                     if (Config.isStock(symbol)) {
                         prefs.edit().putString("alertCursor", id).apply();
-                        if (!open) answered.put(id, now);
+                        if (api.closePending) complete = false;
+                        else if (!open) answered.put(id, now);
                     }
                     if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
                 } catch (ApiException | IOException | JSONException e) {

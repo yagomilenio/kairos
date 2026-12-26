@@ -81,6 +81,21 @@ export function alertIntervalMs(stocks: number): number {
 export interface Poll {
   at: number;
   ok: number;
+  /** La última respuesta salió de la caché sin el cierre. */
+  pending?: boolean;
+}
+
+export const POLLS_KEY = 'kairos:alertPolls';
+
+/** Con otra clave no vale la espera. Se conserva la entrada: sin ella no se recogería el cierre. */
+export function resetAlertPolls(store: KV): void {
+  try {
+    const polls = JSON.parse(store.getItem(POLLS_KEY) ?? '{}') as Record<string, Poll>;
+    for (const poll of Object.values(polls)) poll.at = 0;
+    store.setItem(POLLS_KEY, JSON.stringify(polls));
+  } catch {
+    // Sin almacenamiento no hay esperas guardadas.
+  }
 }
 
 export function alertPollDue(symbol: string, poll: Poll | undefined, stocks: number, now: number): boolean {
@@ -89,5 +104,5 @@ export function alertPollDue(symbol: string, poll: Poll | undefined, stocks: num
   // Con la bolsa cerrada solo falta recoger el cierre de una acción que ya se vigilaba.
   if (!poll) return false;
   const close = lastClose(symbol, now);
-  return poll.ok < close && (poll.at < close || now - close <= CLOSE_RETRY_MS);
+  return poll.ok < close && (poll.pending || poll.at < close || now - close <= CLOSE_RETRY_MS);
 }

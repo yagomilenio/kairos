@@ -18,6 +18,8 @@ final class Eodhd {
     static final class Quote {
         long time;
         double open, high, low, close, previousClose;
+        /** De la caché, con el cierre de la última sesión todavía sin recoger. */
+        boolean pending;
     }
 
     static Quote parse(String body) throws JSONException {
@@ -83,7 +85,10 @@ final class Eodhd {
             if (!rejected.isEmpty()) throw new ApiException(rejected);
             throw new ApiException("Sin datos de EODHD todavía", 503);
         }
-        return parse(cached);
+        Quote q = parse(cached);
+        // con un rechazo no se espera nada: no es un fallo temporal
+        q.pending = !open(now) && entry.optLong("ok") < lastClose(now) && entry.optString("rejected").isEmpty();
+        return q;
     }
 
     /** Anterior a la última sesión que ya puede haber dado precios: no puede pasar por actual. */

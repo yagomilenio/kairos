@@ -72,8 +72,12 @@ final class Api {
         if (failure instanceof ApiException) throw (ApiException) failure;
     }
 
+    /** El último «price» salió de la caché y falta el cierre: hay que volver a pedirlo. */
+    boolean closePending;
+
     /** Último precio, para las alertas. */
     double price(String symbol) throws IOException, JSONException, ApiException {
+        closePending = false;
         if (!Config.isStock(symbol)) {
             return new JSONObject(get(BINANCE + "/ticker/price?symbol=" + Uri.encode(symbol))).getDouble("price");
         }
@@ -83,7 +87,10 @@ final class Api {
             Exception failure = null;
             try {
                 q = toronto(symbol, now);
-                if (!Eodhd.stale(q.time, now)) return q.close;
+                if (!Eodhd.stale(q.time, now)) {
+                    closePending = q.pending;
+                    return q.close;
+                }
             } catch (IOException | JSONException | ApiException e) {
                 failure = e;
             }

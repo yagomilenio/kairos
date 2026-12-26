@@ -13,6 +13,8 @@ export interface TorontoQuote {
   previousClose: number;
   /** Anterior a la última sesión con precios. */
   stale: boolean;
+  /** De la caché, con el cierre de la última sesión todavía sin recoger. */
+  pending?: boolean;
 }
 
 export const eodhdKey = (): string => getKey(EODHD_KEY_STORAGE);

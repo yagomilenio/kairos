@@ -11,6 +11,8 @@ export interface Quote {
   changePct: number;
   /** Cotización atrasada: se enseña marcada y no dispara alertas. */
   stale?: boolean;
+  /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
+  pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
   source?: 'eodhd' | 'alpha';
   /** Momento del dato en milisegundos; va con source. */
@@ -70,6 +72,7 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     try {
       const q = await fetchEodhdQuote(symbol);
       delayed = { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale, source: 'eodhd', time: q.time };
+      if (q.pending) delayed.pending = true;
     } catch (e) {
       if (!usesAlpha(symbol)) throw e;
       return alphaQuote(symbol);

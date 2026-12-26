@@ -5,6 +5,7 @@ import type { KV } from './drawings';
 import { saveFailed } from './backup';
 import { checkWatched, hasActiveAlerts, pollableStocks, pollStocks, stockAlertPrice } from './watchAlerts';
 import { lastSessionDay } from './marketCalendar';
+import { POLLS_KEY, resetAlertPolls } from './quota';
 
 const memStore = (): KV => {
   const data = new Map<string, string>();
@@ -173,4 +174,36 @@ describe('sondeo cancelado', () => {
     await pollStocks(store, ['US:A'], price, () => {}, new AbortController().signal);
     expect(price).toHaveBeenCalledTimes(1);
   });
+
+  it('evalúa la caché sin el cierre y sigue pidiéndolo hasta que llega', async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const signal = new AbortController().signal;
+    const shown: number[] = [];
+    let pending = false;
+    const price = vi.fn(async () => (pending ? { price: 1, pending: true as const } : 2));
+    const round = async (iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      price.mockClear();
+      await pollStocks(store, ['CA:FFH'], price, (p) => shown.push(...Object.values(p)), signal);
+      return price.mock.calls.length;
+    };
+    await round('2026-12-23T20:00:00Z');
+    pending = true;
+    expect(await round('2026-12-23T21:25:00Z')).toBe(1);
+    expect(await round('2026-12-23T23:00:00Z')).toBe(1);
+    pending = false;
+    expect(await round('2026-12-23T23:30:00Z')).toBe(1);
+    expect(await round('2026-12-23T23:40:00Z')).toBe(0);
+    expect(shown).toEqual([2, 1, 1, 2]);
+    vi.useRealTimers();
+  });
+
+  it('al cambiar la clave no espera y conserva las acciones vigiladas', () => {
+    const store = memStore();
+    store.setItem(POLLS_KEY, JSON.stringify({ 'US:A': { at: 5, ok: 3 } }));
+    resetAlertPolls(store);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)).toEqual({ 'US:A': { at: 0, ok: 3 } });
+  });
+
 });

@@ -94,4 +94,29 @@ public class EodhdCacheTest {
         assertEquals(2, Eodhd.get(state, "FFH", at("2026-12-23T15:01:00Z"), () -> BODY, s -> {}).close, 0);
         assertEquals(2, state.getInt("used"));
     }
+
+    @Test
+    public void laCacheSinElCierreQuedaPendiente() throws Exception {
+        JSONObject state = new JSONObject();
+        // 15:00 de Toronto, con la sesión abierta
+        Eodhd.get(state, "FFH", at("2026-12-23T20:00:00Z"), () -> BODY, s -> {});
+        assertFalse(Eodhd.get(state, "FFH", at("2026-12-23T20:10:00Z"), OFFLINE, s -> {}).pending);
+        // 16:25, falla la consulta del cierre y también durante la espera
+        assertTrue(Eodhd.get(state, "FFH", at("2026-12-23T21:25:00Z"), OFFLINE, s -> {}).pending);
+        assertTrue(Eodhd.get(state, "FFH", at("2026-12-23T21:40:00Z"), OFFLINE, s -> {}).pending);
+        // pasada la espera sale bien
+        assertFalse(Eodhd.get(state, "FFH", at("2026-12-23T23:30:00Z"), () -> BODY, s -> {}).pending);
+        assertFalse(Eodhd.get(state, "FFH", at("2026-12-23T23:40:00Z"), OFFLINE, s -> {}).pending);
+    }
+
+    @Test
+    public void trasUnRechazoNoSeEsperaElCierre() throws Exception {
+        JSONObject state = new JSONObject();
+        Eodhd.get(state, "FFH", at("2026-12-23T20:00:00Z"), () -> BODY, s -> {});
+        Eodhd.Source rejected = () -> {
+            throw new ApiException("Clave no válida");
+        };
+        assertFalse(Eodhd.get(state, "FFH", at("2026-12-23T21:25:00Z"), rejected, s -> {}).pending);
+    }
+
 }
