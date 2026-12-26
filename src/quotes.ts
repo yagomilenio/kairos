@@ -80,7 +80,9 @@ export async function fetchStockQuote(symbol: string, key: string, signal: Abort
     if (!delayed.stale || !usesAlpha(symbol)) return delayed;
     // caché caducada de EODHD: el cierre de Alpha Vantage solo la sustituye si es posterior
     const close = await alphaQuote(symbol).catch(() => null);
-    return close && close.time! > delayed.time! ? close : delayed;
+    if (!close || close.time! <= delayed.time!) return delayed;
+    // si el de Alpha también es antiguo, el último cierre sigue sin recoger
+    return close.stale && delayed.pending ? { ...close, pending: true } : close;
   }
   if (usesAlpha(symbol)) return alphaQuote(symbol);
   const id = `${key}|${symbol}`;
