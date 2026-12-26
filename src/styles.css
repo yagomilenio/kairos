@@ -97,6 +97,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .alerts-mobile { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .soon { width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 24px; border: 0; background: var(--bg); color: var(--text); text-align: center; }
 .soon[open] { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
+.soon p { max-width: 34em; margin: 0; font-size: 15px; line-height: 1.5; text-align: left; }
 .soon button { border-color: var(--border-strong); }
 .alert-label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
 .alert-form { display: flex; gap: 4px; }
