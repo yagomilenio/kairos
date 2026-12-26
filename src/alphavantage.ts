@@ -134,7 +134,7 @@ async function requestNative(id: string, ticker: string): Promise<Candle[]> {
  * Alpha Vantage fecha la semana y el mes con su último día de sesión, que cambia mientras el periodo
  * sigue abierto: se pasan a su inicio (lunes o día 1, UTC) para que cada periodo sea una sola vela.
  */
-function periodStart(time: number, interval: Interval): number {
+export function periodStart(time: number, interval: Interval): number {
   const d = new Date(time);
   if (interval === '1w') return time - ((d.getUTCDay() + 6) % 7) * 86_400_000;
   if (interval === '1M') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);

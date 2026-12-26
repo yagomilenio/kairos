@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node", "vite/client"]
   },
-  "include": ["packages/*/src"]
+  "include": ["packages/*/src", "services/*/src"]
 }
