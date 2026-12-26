@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { setKey as storeKey } from './keys';
+import { API_TOKEN_STORAGE, apiToken } from './apiSource';
 import { stockParts } from './stockSymbol';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
@@ -95,6 +96,40 @@ export function EodhdKeyForm({ onSaved }: { onSaved: () => void }) {
       <button onClick={save}>Guardar clave de EODHD</button>
       <div aria-live="polite">{saved && `Clave de EODHD guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
+    </div>
+  );
+}
+
+export function ApiTokenForm({ onSaved }: { onSaved: () => void }) {
+  const [token, setToken] = useState('');
+  const [failed, setFailed] = useState(false);
+  const save = () => {
+    if (!token.trim()) return;
+    setFailed(false);
+    storeKey(API_TOKEN_STORAGE, token.trim()).then(
+      () => {
+        setToken('');
+        onSaved();
+      },
+      () => setFailed(true),
+    );
+  };
+  const saved = apiToken();
+  return (
+    <div>
+      El <code>API_TOKEN</code> de tu servidor:{' '}
+      <input
+        type="password"
+        aria-label="Token de la API"
+        value={token}
+        onChange={(e) => setToken(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save();
+        }}
+      />{' '}
+      <button onClick={save}>Guardar token</button>
+      <div aria-live="polite">{saved && `Token guardado (termina en ${saved.slice(-4)}).`}</div>
+      {failed && <div role="alert">No se pudo guardar el token en este dispositivo.</div>}
     </div>
   );
 }

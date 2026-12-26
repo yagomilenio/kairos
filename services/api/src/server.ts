@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { ALERT_QUERIES, DEFAULT_LIMITS, createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
-import { corsOrigins, createHandler, positiveInt } from './http';
+import { accessToken, corsOrigins, createHandler, positiveInt } from './http';
 import { createLimiter } from './limit';
 import { createAlphaVantage } from './providers/alphavantage';
 import { createBinance } from './providers/binance';
@@ -45,7 +45,10 @@ const alerts = createAlertStore({
 const app = createApp(adapters, alerts);
 startAlertChecks(alerts, new Map(adapters.map((a) => [a.id, a])), positiveInt(env, 'ALERTS_CHECK_SECONDS', 0));
 
+// Solo local salvo que se pida otra cosa con HOST.
+const host = env.HOST ?? '127.0.0.1';
 const handle = createHandler({
+  token: accessToken(env, Object.values(keys).some(Boolean), host),
   app,
   allow: createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 60)),
   origins: corsOrigins(env, Object.values(keys).some(Boolean)),
@@ -68,6 +71,7 @@ const server = createServer((req, res) => {
     .then((body) => handle({
     body,
     authorization: req.headers.authorization,
+    apiToken: req.headers['x-api-token']?.toString(),
     method: req.method ?? 'GET',
     path: req.url ?? '/',
     remoteAddress: req.socket.remoteAddress ?? '',
@@ -83,7 +87,5 @@ const server = createServer((req, res) => {
     });
 });
 
-// Solo local salvo que se pida otra cosa con HOST.
-const host = env.HOST ?? '127.0.0.1';
 const port = positiveInt(env, 'PORT', 8787);
 server.listen(port, host, () => console.log(`Kairos API en http://${host}:${port}`));

@@ -33,7 +33,9 @@ final class AlertSyncDevice {
                 JSONObject alert = all.getJSONObject(i);
                 if (!done.has(alert.getString("id"))) active.add(alert);
             }
-            return AlertSync.round(api, active, state(c), AlertSyncDevice::send);
+            String apiToken = Store.apiToken(c);
+            return AlertSync.round(api, active, state(c),
+                    (method, url, token, body) -> send(method, url, token, body, apiToken));
         } catch (IOException | JSONException e) {
             // API caída o sin cupo: queda la evaluación local
             return new ArrayList<>();
@@ -70,12 +72,17 @@ final class AlertSyncDevice {
         };
     }
 
-    private static AlertSync.Reply send(String method, String url, String token, String body) throws IOException {
+    private static AlertSync.Reply send(String method, String url, String token, String body, String apiToken)
+            throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);
         try {
             c.setRequestMethod(method);
+            if (!apiToken.isEmpty()) {
+                c.setRequestProperty("x-api-token", apiToken);
+                c.setInstanceFollowRedirects(false);
+            }
             if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
                 c.setDoOutput(true);

@@ -278,7 +278,8 @@ final class Api {
     private String get(String url) throws IOException, ApiException {
         String cached = cache.get(url);
         if (cached != null) return cached;
-        String body = download(url);
+        boolean own = !backend.isEmpty() && url.startsWith(backend.replaceAll("/+$", "") + "/");
+        String body = download(url, own ? Store.apiToken(context) : null);
         cache.put(url, body);
         return body;
     }
@@ -289,9 +290,18 @@ final class Api {
     }
 
     static String download(String url) throws IOException, ApiException {
+        return download(url, null);
+    }
+
+    private static String download(String url, String apiToken) throws IOException, ApiException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);
+        if (apiToken != null && !apiToken.isEmpty()) {
+            c.setRequestProperty("x-api-token", apiToken);
+            // una redirección se llevaría la cabecera a otro servidor
+            c.setInstanceFollowRedirects(false);
+        }
         try {
             int status = c.getResponseCode();
             if (status != 200) throw httpError(status);

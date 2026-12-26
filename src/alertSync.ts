@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, createClient, type KairosClient, type Provider } from '../packages/contract/src/client';
 import { timeoutSignal } from './abort';
 import { activeAlerts, markFired, type PriceAlert } from './alerts';
-import { apiUrl } from './apiSource';
+import { apiToken, apiUrl } from './apiSource';
 import { stockParts } from './stockSymbol';
 import { alertText, type AlertNotice } from './useAlerts';
 import { ALERTS_FIRED, ALERTS_SAVED } from './widgetSync';
@@ -100,7 +100,7 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
 }
 
 const connect = (token?: string) =>
-  createClient({ baseUrl: apiUrl(), token, fetch: (input, init) => fetch(input, { ...init, signal: timeoutSignal(TIMEOUT_MS) }) });
+  createClient({ baseUrl: apiUrl(), token, apiToken: apiToken(), fetch: (input, init) => fetch(input, { ...init, signal: timeoutSignal(TIMEOUT_MS) }) });
 
 /** Sincroniza al abrir, al cambiar las alertas y cada cinco minutos. Sin VITE_API_URL no hace nada. */
 export function useServerAlerts() {
