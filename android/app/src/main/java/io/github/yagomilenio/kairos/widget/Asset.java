@@ -19,6 +19,9 @@ final class Asset {
     /** El fallo puede resolverse solo: se vuelve a pedir sin esperar a la siguiente sesión. */
     boolean retry;
 
+    /** Falta el cierre de la última sesión: se vuelve a pedir solo este valor. */
+    boolean pending;
+
     Asset(String symbol) {
         this.symbol = symbol;
     }
@@ -35,7 +38,8 @@ final class Asset {
     JSONObject toJson() throws JSONException {
         JSONArray rows = new JSONArray();
         for (Bar b : bars) rows.put(new JSONArray().put(b.t).put(b.o).put(b.h).put(b.l).put(b.c).put(b.v));
-        JSONObject o = new JSONObject().put("symbol", symbol).put("error", error).put("retry", retry).put("bars", rows);
+        JSONObject o = new JSONObject().put("symbol", symbol).put("error", error).put("retry", retry).put("pending", pending)
+                .put("bars", rows);
         if (hasData()) o.put("price", price).put("ref", ref).put("high", high).put("low", low);
         return o;
     }
@@ -44,6 +48,7 @@ final class Asset {
         Asset a = new Asset(o.getString("symbol"));
         a.error = o.optString("error");
         a.retry = o.optBoolean("retry", !a.error.isEmpty());
+        a.pending = o.optBoolean("pending");
         a.price = o.optDouble("price", Double.NaN);
         a.ref = o.optDouble("ref", 0);
         a.high = o.optDouble("high", 0);

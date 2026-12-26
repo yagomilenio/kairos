@@ -159,6 +159,7 @@ final class Api {
                     a.high = close.high;
                     a.low = close.low;
                     a.dated = true;
+                    a.pending = q != null && q.pending && close.stale;
                     markBackup(a, failure, day(close.time, TimeZone.getTimeZone("UTC")));
                     return;
                 }
@@ -166,6 +167,7 @@ final class Api {
             if (failure instanceof IOException) throw (IOException) failure;
             if (failure instanceof JSONException) throw (JSONException) failure;
             if (failure != null) throw (ApiException) failure;
+            a.pending = q.pending;
             a.price = q.close;
             a.ref = q.previousClose;
             a.high = q.high;

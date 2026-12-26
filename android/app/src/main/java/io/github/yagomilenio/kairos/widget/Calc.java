@@ -140,6 +140,11 @@ final class Calc {
         return !complete || age >= 6 * 3_600_000L || anyMarketOpen(symbols, now) || anyMarketOpen(symbols, last);
     }
 
+    /** ¿Toca pedir este valor? «pending»: le falta el cierre, y la caché de EODHD ya limita sus descargas. */
+    static boolean priceDue(boolean stocksDue, boolean pending, int refreshMin, String symbol, long now) {
+        return stocksDue || pending || (refreshMin < 15 && marketOpen(symbol, now));
+    }
+
     /**
      * Consultas a Twelve Data en una sesión de 390 min de un widget que refresca cada menos de 15 min: una
      * por acción y vuelta. Con 15 o más, o a mano, devuelve 0: no hay consultas extra de precio.
