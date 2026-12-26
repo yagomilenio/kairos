@@ -4,12 +4,13 @@ import { formatValue } from './columns';
 import { toneClass } from './format';
 import { errMsg } from './errMsg';
 import { Logo } from './Logo';
+import { Sparkline } from './Sparkline';
 import { stockKey } from './market';
 import { usesAlpha } from './alphavantage';
 import { usesEodhd } from './eodhd';
 import { usesApi } from './apiSource';
 import { fetchStockQuote, type Quote, quoteNote } from './quotes';
-import { isStockSymbol, STOCK_PREFIX } from './stockSymbol';
+import { isStockSymbol, symbolLabel } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
 import { fetchTickers } from './ticker';
 
@@ -56,13 +57,17 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
     };
     // De una en una: al salir de la pantalla se cancelan las que aún no se han pedido.
     const loadStocks = async () => {
+      // Símbolos que han fallado, agrupados por mensaje.
+      const errors = new Map<string, string[]>();
       for (const s of all.filter((x) => isStockSymbol(x) && (key || usesApi(x) || usesAlpha(x) || usesEodhd(x)))) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
         } catch (e) {
           if (ac.signal.aborted) return;
-          setError(errMsg(e));
+          const msg = errMsg(e);
+          errors.set(msg, [...(errors.get(msg) ?? []), symbolLabel(s)]);
+          setError([...errors].map(([m, names]) => `${names.join(', ')}: ${m}`).join(' · '));
           setFailed((f) => ({ ...f, [s]: true }));
         }
       }
@@ -89,7 +94,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
       </div>
       <SymbolSearch value={current} onSelect={onSelect} />
       <h2>Favoritos</h2>
-      {(error ?? cryptoError) && <p className="neg" role="alert">{error ?? cryptoError}</p>}
+      {(error || cryptoError) && <p className="neg" role="alert">{[error, cryptoError].filter(Boolean).join(' · ')}</p>}
       {symbols.length === 0 && <p className="muted">Aún no tienes favoritos. Busca un valor y añádelo desde su gráfica.</p>}
       <ul>
         {symbols.map((s) => {
@@ -98,7 +103,8 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
           return (
             <li key={s}>
               <button onClick={() => onSelect(s)}>
-                <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
+                <strong>{symbolLabel(s)}</strong>
+                {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
                 <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? 'Sin clave' : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
               </button>
