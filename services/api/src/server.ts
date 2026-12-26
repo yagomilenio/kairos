@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
-import { createAlertStore, startAlertChecks } from './alerts';
+import { ALERT_QUERIES, DEFAULT_LIMITS, createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
 import { corsOrigins, createHandler, positiveInt } from './http';
@@ -31,7 +31,17 @@ const adapters = [
   // El adaptador ya guarda sus respuestas durante horas.
   createAlphaVantage({ key: keys.alphavantage, fetch: upstream('ALPHAVANTAGE', 23, 0) }),
 ];
-const alerts = createAlertStore({ file: env.ALERTS_FILE });
+const alerts = createAlertStore({
+  file: env.ALERTS_FILE,
+  limits: {
+    devices: positiveInt(env, 'ALERTS_MAX_DEVICES', DEFAULT_LIMITS.devices),
+    perDevice: positiveInt(env, 'ALERTS_MAX_PER_DEVICE', DEFAULT_LIMITS.perDevice),
+    total: positiveInt(env, 'ALERTS_MAX_TOTAL', DEFAULT_LIMITS.total),
+  },
+  perDay: Object.fromEntries(
+    Object.entries(ALERT_QUERIES).map(([id, q]) => [id, positiveInt(env, `ALERTS_DAILY_${id.toUpperCase()}`, q.perDay)]),
+  ),
+});
 const app = createApp(adapters, alerts);
 startAlertChecks(alerts, new Map(adapters.map((a) => [a.id, a])), positiveInt(env, 'ALERTS_CHECK_SECONDS', 0));
 

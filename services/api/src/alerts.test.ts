@@ -101,3 +101,68 @@ describe('evaluación periódica', () => {
     }
   });
 });
+
+describe('límites sin cuenta', () => {
+  const quoting = (id: 'binance' | 'eodhd') => ({
+    id,
+    search: vi.fn(),
+    candles: vi.fn(),
+    quote: vi.fn(async () => ({ price: 100, time: NOW })),
+  });
+
+  it('corta por dispositivo y en total, y libera registros vacíos', () => {
+    const store = createAlertStore({ limits: { devices: 2, perDevice: 2, total: 3 } });
+    const [a, b] = [store.register().token, store.register().token].map((t) => `Bearer ${t}`);
+    store.create(a!, alert);
+    store.create(a!, alert);
+    expect(() => store.create(a!, alert)).toThrow('Máximo de 2');
+    store.create(b!, alert);
+    expect(() => store.create(b!, alert)).toThrow('más alertas');
+    expect(() => store.register()).toThrow('más dispositivos');
+  });
+
+  it('las alertas no pasan de su parte del cupo aunque se rote de símbolo', async () => {
+    const eodhd = quoting('eodhd');
+    const store = createAlertStore({ now: () => NOW, perDay: { eodhd: 2 } });
+    const token = `Bearer ${store.register().token}`;
+    for (const symbol of ['A', 'B', 'C', 'D']) {
+      const { id } = store.create(token, { ...alert, provider: 'eodhd', symbol });
+      await store.list(token, new Map([['eodhd', eodhd]]));
+      store.remove(token, id);
+    }
+    expect(eodhd.quote).toHaveBeenCalledTimes(2);
+  });
+
+  it('no repite un símbolo antes de su intervalo ni dispara una alerta nueva con la respuesta guardada', async () => {
+    let time = NOW;
+    const eodhd = quoting('eodhd');
+    const adapters = new Map([['eodhd', eodhd]]);
+    const store = createAlertStore({ now: () => time });
+    const token = `Bearer ${store.register().token}`;
+    store.create(token, { ...alert, provider: 'eodhd', price: 200 });
+    await store.list(token, adapters);
+    time += 60_000;
+    store.create(token, { ...alert, provider: 'eodhd' });
+    expect((await store.list(token, adapters))[1]!.triggeredAt).toBeUndefined();
+    expect(eodhd.quote).toHaveBeenCalledTimes(1);
+    time += 6 * 3_600_000;
+    expect((await store.list(token, adapters))[1]!.triggeredAt).toBe(time);
+  });
+
+  it('reintenta a los 15 minutos una consulta que falló', async () => {
+    let time = NOW;
+    const eodhd = quoting('eodhd');
+    vi.mocked(eodhd.quote).mockRejectedValueOnce(new Error('sin red'));
+    const adapters = new Map([['eodhd', eodhd]]);
+    const store = createAlertStore({ now: () => time });
+    const token = `Bearer ${store.register().token}`;
+    store.create(token, { ...alert, provider: 'eodhd' });
+    await store.list(token, adapters);
+    time += 60_000;
+    await store.list(token, adapters);
+    expect(eodhd.quote).toHaveBeenCalledTimes(1);
+    time += 15 * 60_000;
+    expect((await store.list(token, adapters))[0]!.triggeredAt).toBe(time);
+    expect(eodhd.quote).toHaveBeenCalledTimes(2);
+  });
+});
