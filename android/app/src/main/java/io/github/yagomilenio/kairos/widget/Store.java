@@ -121,6 +121,11 @@ final class Store {
         return prefs(c).getString("apiUrl", "");
     }
 
+    /** Token de acceso al backend; lo escribe el usuario en Ajustes. */
+    static String apiToken(Context c) {
+        return keys(c).optString("kairos:api:token");
+    }
+
     static synchronized String twelveKey(Context c) {
         String name = "kairos:twelvedata:key";
         // las versiones anteriores la dejaban en las preferencias, que sí entran en la copia

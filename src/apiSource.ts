@@ -5,13 +5,18 @@ import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
 import { PermanentError } from './twelvedata';
+import { getKey } from './keys';
 
 const TIMEOUT_MS = 20_000;
 const DAILY_UP: readonly string[] = ['1d', '1w', '1M', '1y'];
 /** Repetir la petición no cambia estas respuestas. */
-const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured'];
+const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured', 'forbidden'];
 
 export const apiUrl = (): string => import.meta.env.VITE_API_URL ?? '';
+
+/** Lo escribe cada usuario en Ajustes: metido en la build, cualquiera podría extraerlo. */
+export const API_TOKEN_STORAGE = 'kairos:api:token';
+export const apiToken = (): string => getKey(API_TOKEN_STORAGE);
 
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
 export const usesApi = (symbol: string): boolean => apiUrl() !== '' && stockParts(symbol) !== null;
@@ -35,7 +40,7 @@ async function firstOf<T>(list: Provider[], call: (provider: Provider) => Promis
   throw failure;
 }
 
-const client = () => createClient({ baseUrl: apiUrl() });
+const client = () => createClient({ baseUrl: apiUrl(), apiToken: apiToken() });
 
 export function apiCandles(symbol: string, interval: Interval, limit: number, before?: number, signal?: AbortSignal): Promise<Candle[]> {
   return firstOf(
