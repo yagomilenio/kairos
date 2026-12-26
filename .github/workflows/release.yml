@@ -7,6 +7,7 @@ name: Release APK
 # indicando la versión). El versionCode sale de la versión: 1.2 -> 10200,
 # 1.2.3 -> 10203. Tiene que crecer siempre o Android no acepta la actualización.
 # Si la release ya existe, el workflow falla: nunca sustituye un APK publicado.
+# Solo publica commits que estén en main.
 #
 # La firma sale de estos secretos del repo (Settings > Secrets and variables >
 # Actions). Sin ANDROID_KEYSTORE_BASE64 el workflow falla:
@@ -36,6 +37,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Solo se publica desde main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "El commit $GITHUB_SHA no está en main: no se publica"
+            exit 1
+          fi
 
       - name: Versión desde la etiqueta o la entrada manual
         id: version
