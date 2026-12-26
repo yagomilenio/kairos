@@ -21,10 +21,15 @@ test('Escape cierra Ajustes', async ({ page }) => {
   await expect(page.locator('.settings')).toBeHidden();
 });
 
-test('a 360 px las temporalidades caben en una fila sin desbordar la página', async ({ page }) => {
+test('a 360 px se ven todas las temporalidades y las herramientas sin desplazar de lado', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/#/graficas');
   await expect(page.locator('.status')).toHaveText('en vivo');
-  expect((await page.locator('.bar .intervals').boundingBox())!.height).toBeLessThan(40);
+  for (const row of ['.bar .intervals', '.tools']) {
+    expect(await page.locator(row).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  for (const button of await page.locator('.bar .intervals button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

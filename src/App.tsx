@@ -98,6 +98,10 @@ const STATUS_LABELS: Record<string, string> = {
   closed: 'sin conexión',
 };
 
+// En UTC, como el eje del gráfico.
+const replayDate = (ms: number) =>
+  `${new Date(ms).toLocaleString('es-ES', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' })} UTC`;
+
 export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
   const [replay, setReplay] = useState<ReplayState>(idleReplay);
@@ -445,7 +449,11 @@ export function App() {
         <button onClick={() => setShowScreener(true)}>
           Screener
         </button>
-        {(!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {replay.active ? (
+          <span className="status replaying">replay · {replayDate(replay.full[replay.cut]?.time ?? 0)}</span>
+        ) : (
+          (!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
+        )}
       </header>
       {showSettings && (
         <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
@@ -604,7 +612,7 @@ export function App() {
 
       <footer className="replay">
         {!replay.active ? (
-          <button ref={replayButton} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
+          <button ref={replayButton} disabled={live.length < 2} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
             Replay
           </button>
         ) : (
@@ -616,7 +624,7 @@ export function App() {
             <input
               type="range"
               aria-label="Posición de la reproducción"
-              aria-valuetext={new Date(replay.full[replay.cut]?.time ?? 0).toLocaleString('es-ES')}
+              aria-valuetext={replayDate(replay.full[replay.cut]?.time ?? 0)}
               min={0}
               max={Math.max(replay.full.length - 2, 0)}
               value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}

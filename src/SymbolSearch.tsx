@@ -106,6 +106,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
         ref={input}
         className="sym"
         role="combobox"
+        enterKeyHint="search"
         aria-label="Símbolo"
         aria-expanded={open}
         aria-controls="search-results"

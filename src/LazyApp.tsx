@@ -14,7 +14,7 @@ class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert">
+      <div role="alert" className="load-error">
         <p>No se han podido cargar las gráficas.</p>
         <button onClick={() => location.reload()}>Recargar</button>
       </div>
