@@ -744,6 +744,8 @@ export function Chart(props: Props) {
       candle.applyOptions({ baseValue: { type: 'price', price: baselinePrice(bars) } } as never);
     }
     candle.setData(mainData(props.chartType, bars) as never);
+    // sin velas el eje conservaría los precios del símbolo anterior
+    chart.priceScale('right').applyOptions({ visible: bars.length > 0 });
     applyRef.current?.(bars);
 
     if (bars.length > 0) {

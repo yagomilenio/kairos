@@ -42,3 +42,8 @@ describe('combineStocks', () => {
     expect(combineStocks(findStocks('apple', true), found).map((s) => s.symbol)).toEqual(['US:AAPL', 'US:APPLE']);
   });
 });
+
+it('la palabra ETF del nombre solo cuenta si se escribe entera', () => {
+  expect(findStocks('et', false).map((s) => s.ticker)).not.toContain('SPY');
+  expect(findStocks('etf', false).map((s) => s.ticker)).toContain('SPY');
+});

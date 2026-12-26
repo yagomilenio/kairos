@@ -35,7 +35,8 @@ const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 function matchesName(name: string, query: string): boolean {
   const q = compact(query);
   const words = name.split(/[^A-Za-z0-9]+/);
-  return q !== '' && words.some((_, i) => compact(words.slice(i).join('')).startsWith(q));
+  // «ETF» es el tipo de producto: a medio escribir colaría SPY al buscar «ET».
+  return q !== '' && words.some((word, i) => (word !== 'ETF' || q.startsWith(word)) && compact(words.slice(i).join('')).startsWith(q));
 }
 
 const UNKNOWN = 'Buscar como acción';

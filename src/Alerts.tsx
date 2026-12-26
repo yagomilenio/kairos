@@ -68,7 +68,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
       <dialog ref={mobile} className="soon" aria-labelledby="soon-title">
         <h2 id="soon-title">Avisos en el móvil</h2>
         <p>
-          La app de Android avisa también estando cerrada, si le das permiso de notificaciones. Comprueba los precios
+          {Capacitor.isNativePlatform() ? 'Kairos' : 'La app de Android'} avisa también estando cerrada, si le das permiso de notificaciones. Comprueba los precios
           como mucho cada 15 minutos y Android puede retrasarlo, así que no es un aviso en tiempo real. Las acciones de
           Toronto avisan con la app cerrada si guardas una clave de EODHD (datos con retraso); solo con la de Alpha
           Vantage, únicamente con la app abierta.

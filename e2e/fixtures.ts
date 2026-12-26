@@ -15,7 +15,7 @@ function row(openTime: number, iv: number, i: number): unknown[] {
   const high = Math.max(open, close) + 120;
   const low = Math.min(open, close) - 120;
   const vol = 50 + ((i * 37) % 90);
-  return [openTime, String(open), String(high), String(low), String(close), String(vol), openTime + iv - 1, '0', 0, '0', '0', '0'];
+  return [openTime, open.toFixed(2), high.toFixed(2), low.toFixed(2), close.toFixed(2), String(vol), openTime + iv - 1, '0', 0, '0', '0', '0'];
 }
 
 /** Devuelve `limit` velas que terminan en `endTime` (inclusive) o en la última cerrada. */
