@@ -46,6 +46,29 @@ export function createAlertStore({ file, now = Date.now }: AlertStoreOptions = {
     return alerts;
   };
 
+  /** Una consulta por símbolo, lo vigilen las alertas que lo vigilen. Un fallo del proveedor las deja activas. */
+  const evaluate = async (alerts: StoredAlert[], adapters: ReadonlyMap<string, Adapter>) => {
+    const active = alerts.filter((a) => a.triggeredAt === undefined);
+    const quotes = new Map(active.map((a) => [`${a.provider} ${a.symbol}`, a]));
+    let fired = false;
+    await Promise.allSettled(
+      [...quotes.values()].map(async ({ provider, symbol }) => {
+        const quote = await adapters.get(provider)?.quote(symbol);
+        if (!quote) return;
+        for (const a of active) {
+          if (a.provider !== provider || a.symbol !== symbol || a.triggeredAt !== undefined) continue;
+          // Un cierre de días anteriores a la alerta no la dispara.
+          if (quote.time < a.createdAt - DAY_MS) continue;
+          if (a.direction === 'above' ? quote.price >= a.price : quote.price <= a.price) {
+            a.triggeredAt = now();
+            fired = true;
+          }
+        }
+      }),
+    );
+    if (fired) save();
+  };
+
   return {
     register(): { token: string } {
       if (devices.size >= MAX_DEVICES) throw new ServiceError('quota_exceeded', 'No se admiten más dispositivos');
@@ -73,31 +96,34 @@ export function createAlertStore({ file, now = Date.now }: AlertStoreOptions = {
       save();
     },
 
-    /** No hay tarea de fondo: se evalúan al consultarlas. Un fallo del proveedor las deja activas. */
     async list(authorization: string | null, adapters: ReadonlyMap<string, Adapter>): Promise<Alert[]> {
       const alerts = alertsOf(authorization);
-      const active = alerts.filter((a) => a.triggeredAt === undefined);
-      const quotes = new Map(active.map((a) => [`${a.provider} ${a.symbol}`, a]));
-      let fired = false;
-      await Promise.allSettled(
-        [...quotes.values()].map(async ({ provider, symbol }) => {
-          const quote = await adapters.get(provider)?.quote(symbol);
-          if (!quote) return;
-          for (const a of active) {
-            if (a.provider !== provider || a.symbol !== symbol || a.triggeredAt !== undefined) continue;
-            // Un cierre de días anteriores a la alerta no la dispara.
-            if (quote.time < a.createdAt - DAY_MS) continue;
-            if (a.direction === 'above' ? quote.price >= a.price : quote.price <= a.price) {
-              a.triggeredAt = now();
-              fired = true;
-            }
-          }
-        }),
-      );
-      if (fired) save();
+      await evaluate(alerts, adapters);
       return alerts.map(publicAlert);
     },
+
+    /** Evalúa las alertas de todos los dispositivos, sin esperar a que las consulten. */
+    checkAll: (adapters: ReadonlyMap<string, Adapter>): Promise<void> => evaluate([...devices.values()].flat(), adapters),
   };
 }
 
 export type AlertStore = ReturnType<typeof createAlertStore>;
+
+/** Evaluación periódica; 0 la desactiva. Devuelve la función que la para. */
+export function startAlertChecks(store: AlertStore, adapters: ReadonlyMap<string, Adapter>, seconds: number): () => void {
+  if (seconds === 0) return () => {};
+  let running = false;
+  const timer = setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      await store.checkAll(adapters);
+    } catch (error) {
+      console.error('No se pudieron guardar las alertas', error);
+    } finally {
+      running = false;
+    }
+    // Entre un minuto y un día: protege el cupo y el límite de setInterval.
+  }, Math.min(Math.max(seconds, 60), 86_400) * 1000);
+  return () => clearInterval(timer);
+}

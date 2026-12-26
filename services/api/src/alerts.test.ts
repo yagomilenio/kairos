@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../packages/contract/src/client';
-import { createAlertStore } from './alerts';
+import { createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import type { Adapter } from './providers/common';
 
@@ -65,5 +65,39 @@ describe('alertas del dispositivo', () => {
     await first.client(token).createAlert(alert);
     expect(readFileSync(file, 'utf8')).not.toContain(token);
     expect(await setup(file).client(token).listAlerts()).toHaveLength(1);
+  });
+});
+
+describe('evaluación periódica', () => {
+  const adapter = () => ({ id: 'binance' as const, search: vi.fn(), candles: vi.fn(), quote: vi.fn(async () => ({ price: 100, time: NOW })) });
+
+  it('dispara las de todos los dispositivos con una consulta por símbolo', async () => {
+    const binance = adapter();
+    const store = createAlertStore({ now: () => NOW });
+    const tokens = [store.register().token, store.register().token];
+    for (const token of tokens) store.create(`Bearer ${token}`, alert);
+    await store.checkAll(new Map([['binance', binance]]));
+    expect(binance.quote).toHaveBeenCalledTimes(1);
+    // Sin adaptadores al listar: lo disparado viene de checkAll.
+    for (const token of tokens) expect((await store.list(`Bearer ${token}`, new Map()))[0]!.triggeredAt).toBe(NOW);
+  });
+
+  it('respeta el intervalo mínimo, se puede parar y 0 la desactiva', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = createAlertStore();
+      const check = vi.spyOn(store, 'checkAll');
+      startAlertChecks(store, new Map(), 0);
+      const stop = startAlertChecks(store, new Map(), 1);
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(check).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(check).toHaveBeenCalledTimes(1);
+      stop();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(check).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

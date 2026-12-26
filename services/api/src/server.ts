@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
-import { createAlertStore } from './alerts';
+import { createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
 import { corsOrigins, createHandler, positiveInt } from './http';
@@ -23,14 +23,17 @@ const keys = {
   alphavantage: env.ALPHAVANTAGE_API_KEY,
 };
 
-const app = createApp([
+const adapters = [
   createBinance({ fetch: upstream('BINANCE', 100_000, 5) }),
   createCoinGecko({ key: keys.coingecko, fetch: upstream('COINGECKO', 300, 60) }),
   createTwelveData({ key: keys.twelvedata, fetch: upstream('TWELVEDATA', 700, 60) }),
   createEodhd({ key: keys.eodhd, fetch: upstream('EODHD', 18, 900) }),
   // El adaptador ya guarda sus respuestas durante horas.
   createAlphaVantage({ key: keys.alphavantage, fetch: upstream('ALPHAVANTAGE', 23, 0) }),
-], createAlertStore({ file: env.ALERTS_FILE }));
+];
+const alerts = createAlertStore({ file: env.ALERTS_FILE });
+const app = createApp(adapters, alerts);
+startAlertChecks(alerts, new Map(adapters.map((a) => [a.id, a])), positiveInt(env, 'ALERTS_CHECK_SECONDS', 0));
 
 const handle = createHandler({
   app,

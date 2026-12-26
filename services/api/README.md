@@ -16,6 +16,7 @@ node --env-file=.env services/api/dist/server.js   # con variables en .env (igno
 | `TWELVEDATA_API_KEY`, `EODHD_API_KEY`, `ALPHAVANTAGE_API_KEY` | vacías | Sin clave, ese proveedor responde `not_configured` |
 | `COINGECKO_API_KEY` | vacía | Opcional (clave demo) |
 | `ALERTS_FILE` | vacía | Fichero donde persistir las alertas; sin él se pierden al reiniciar |
+| `ALERTS_CHECK_SECONDS` | `0` | Cada cuánto evaluar las alertas sin que nadie las consulte (mínimo 60; `0` lo desactiva). Gasta cupo del proveedor |
 | `CORS_ORIGINS` | vacía | Orígenes web permitidos, separados por comas y sin barra final |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Peticiones por IP y minuto |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies propios delante del servidor |
@@ -36,7 +37,7 @@ Si pones un proxy delante, indica en `TRUSTED_PROXY_HOPS` cuántos hay (normalme
 ## Límites conocidos
 
 - La caché, los presupuestos y el límite por IP viven en memoria: se pierden al reiniciar y cada instancia cuenta por separado.
-- Las alertas del servidor solo se evalúan cuando el cliente las consulta; no hay avisos push.
+- Las alertas del servidor se evalúan al consultarlas y, con `ALERTS_CHECK_SECONDS`, también periódicamente. No hay avisos push, y la web y Android todavía no las registran en el servidor.
 - Registrar un dispositivo no requiere cuenta, y no hay autenticación en los datos: varias IP pueden agotar el presupuesto del día.
 - Solo Binance se ha probado contra el proveedor real; el resto, con respuestas simuladas.
 - Xetra (Alemania) está implementado sobre EODHD, pero sin registrar en el servidor hasta tener una clave real.
