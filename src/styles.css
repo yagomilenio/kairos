@@ -323,3 +323,9 @@ summary.home-option::-webkit-details-marker { display: none; }
 
 /* en móvil el buscador comparte fila con el logo y la moneda */
 @media (max-width: 720px) and (orientation: portrait) { .bar .search { flex: 1 1 140px; width: auto; min-width: 0; } }
+/* En vertical el buscador va tras el logo: la lista se ancla a la barra para no salirse. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .bar { position: relative; }
+  .bar .search { position: static; }
+  .bar .search-results { top: auto; left: 12px; right: 12px; width: auto; margin-top: 10px; }
+}
