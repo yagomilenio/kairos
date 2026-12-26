@@ -3,6 +3,7 @@ import type { CoinMarket } from './coingecko';
 import {
   COLUMN_BY_KEY,
   COLUMNS,
+  columnLabel,
   computeRow,
   DAY_MS,
   DEFAULT_COLUMN_KEYS,
@@ -144,6 +145,14 @@ describe('computeRow', () => {
     expect(out.rank).toBe(7);
   });
 
+  it('distancia al ATH y ATL es null en pares que no cotizan en dólares', () => {
+    for (const symbol of ['ETHBTC', 'BTCEUR']) {
+      const out = computeRow(['distAth', 'distAtl'], { ticker: tick({ symbol }), market: market(), now: NOW });
+      expect(out.distAth).toBeNull();
+      expect(out.distAtl).toBeNull();
+    }
+  });
+
   it('sin suministro máximo, % circulante es null; con CoinGecko null, todo null', () => {
     expect(computeRow(['circOfMax'], { market: market({ maxSupply: null }), now: NOW }).circOfMax).toBeNull();
     const out = computeRow(['marketCap', 'distAth'], { market: null, ticker: tick(), now: NOW });
@@ -171,23 +180,25 @@ describe('formatValue', () => {
   });
 
   it('porcentajes con y sin signo', () => {
-    expect(formatValue('pct', 2.5)).toBe('+2.50%');
-    expect(formatValue('pct', -1)).toBe('-1.00%');
-    expect(formatValue('pctPlain', 12.345)).toBe('12.35%');
-    expect(formatValue('pct3', 0.0123)).toBe('0.012%');
+    expect(formatValue('pct', 2.5)).toBe('+2,50%');
+    expect(formatValue('pct', -1)).toBe('-1,00%');
+    expect(formatValue('pctPlain', 12.345)).toBe('12,35%');
+    expect(formatValue('pct3', 0.0123)).toBe('0,012%');
   });
 
   it('cantidades compactas', () => {
-    expect(formatValue('compact', 1_234_000_000)).toBe('1.23B');
-    expect(formatValue('compact', 5_600_000)).toBe('5.60M');
-    expect(formatValue('compact', 1500)).toBe('1.50K');
-    expect(formatValue('compact', 42)).toBe('42.00');
+    expect(formatValue('compact', 1_234_000_000)).toBe('1,23B');
+    expect(formatValue('compact', 5_600_000)).toBe('5,60M');
+    expect(formatValue('compact', 1500)).toBe('1,50K');
+    expect(formatValue('compact', 42)).toBe('42,00');
   });
 
   it('precio, múltiplo y entero', () => {
-    expect(formatValue('price', 47082.012)).toBe('47082.01');
-    expect(formatValue('price', 2.5)).toBe('2.5000');
-    expect(formatValue('multiple', 1.5)).toBe('1.50x');
+    expect(formatValue('price', 47082.012)).toBe('47.082,01');
+    expect(formatValue('price', 2.5)).toBe('2,5000');
+    expect(formatValue('price', 463.1)).toBe('463,10');
+    expect(formatValue('price', 60.5)).toBe('60,50');
+    expect(formatValue('multiple', 1.5)).toBe('1,50x');
     expect(formatValue('int', 6.9)).toBe('7');
   });
 
@@ -218,5 +229,36 @@ describe('signClass y orden', () => {
     const get = (r: { v: number | null }) => r.v;
     expect(sortNullsLast(rows, get, 'asc').map(get)).toEqual([1, 2, 5, null]);
     expect(sortNullsLast(rows, get, 'desc').map(get)).toEqual([5, 2, 1, null]);
+  });
+});
+
+describe('velas diarias y medianoche UTC', () => {
+  const today = Math.floor(NOW / DAY_MS) * DAY_MS;
+  const series = (n: number, lastDay: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const day = lastDay - (n - 1 - i) * DAY_MS;
+      return bar(day, 100 + ((day / DAY_MS) % 7));
+    });
+
+  it('avgVol30 descarta la vela que estaba abierta al descargar', () => {
+    const candles = series(32, today);
+    candles[31] = { ...candles[31], volume: 1 };
+    const ctx: RowContext = { daily: candles, dailyAt: today + DAY_MS - 10_000, now: today + DAY_MS + 10_000 };
+    expect(COLUMN_BY_KEY.avgVol30.compute(ctx)).toBe(10);
+  });
+
+  it('beta90 aguanta un día de desfase entre el activo y BTC', () => {
+    const n = COLUMN_BY_KEY.beta90.dailyDays as number;
+    const ctx: RowContext = { daily: series(n, today + DAY_MS), btcDaily: series(n, today), now: today + DAY_MS + 10_000 };
+    expect(COLUMN_BY_KEY.beta90.compute(ctx)).not.toBeNull();
+  });
+});
+
+describe('columnLabel', () => {
+  it('pone el intervalo solo en la columna de cierre', () => {
+    const by = (key: string) => COLUMNS.find((c) => c.key === key)!;
+    expect(columnLabel(by('price'), '1h')).toBe('Cierre 1h');
+    expect(columnLabel(by('price'), '4h')).toBe('Cierre 4h');
+    expect(columnLabel(by('last'), '1h')).toBe('Último');
   });
 });

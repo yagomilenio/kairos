@@ -1,4 +1,6 @@
+import { timeoutSignal } from './abort';
 import type { KV } from './drawings';
+import { errMsg } from './errMsg';
 
 export const COINGECKO_REST = 'https://api.coingecko.com/api/v3';
 /** Los datos de capitalización cambian despacio y el plan gratuito limita las peticiones. */
@@ -97,7 +99,7 @@ export function marketsUrl(bases: readonly string[]): string {
 export type MarketsFetcher = (bases: string[], signal?: AbortSignal) => Promise<CoinMarket[]>;
 
 export const fetchMarkets: MarketsFetcher = async (bases, signal) => {
-  const res = await fetch(marketsUrl(bases), { signal });
+  const res = await fetch(marketsUrl(bases), { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`CoinGecko ${res.status}`);
   const rows = (await res.json()) as unknown[];
   return Array.isArray(rows) ? rows.map(parseMarket).filter((c): c is CoinMarket => c !== null) : [];
@@ -158,7 +160,7 @@ export async function getMarkets(
       const picked = pickBySymbol(await fetcher(chunk, signal));
       for (const b of chunk) cache[b] = { at: now, coin: picked[b.toLowerCase()] ?? null };
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errMsg(e);
       if (signal?.aborted) break;
     }
   }

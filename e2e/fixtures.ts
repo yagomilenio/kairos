@@ -51,16 +51,54 @@ export async function mockBinance(page: Page): Promise<Mock> {
       body: JSON.stringify(klines(interval, limit, end ? Number(end) : undefined)),
     });
   });
+  // Lista de mercados del buscador.
+  await page.route(`${REST}/api/v3/ticker/24hr*`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(
+        ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((symbol, i) => ({ symbol, openPrice: '100', lastPrice: '101', quoteVolume: String(1000 - i) })),
+      ),
+    }),
+  );
+  // Acciones: búsqueda vacía y velas diarias fijas; la clave «mala» se rechaza.
+  await page.route('https://api.twelvedata.com/**', (route) => {
+    const url = new URL(route.request().url());
+    const body = url.pathname.endsWith('/symbol_search')
+      ? {
+          data:
+            url.searchParams.get('symbol') === 'AAPL'
+              ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }]
+              : url.searchParams.get('symbol') === 'FFH'
+                ? [
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' },
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Ltd.', exchange: 'NEO', country: 'Canada' },
+                  ]
+                : [],
+        }
+      : url.searchParams.get('apikey') === 'mala'
+        ? { status: 'error', code: 401 }
+        : {
+            values: [3, 2, 1].map((d) => ({ datetime: `2025-12-0${d}`, open: '100', high: '110', low: '90', close: '105', volume: '1000' })),
+          };
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: body });
+  });
   // El WebSocket se acepta y se deja en silencio: no hay tráfico real.
   await page.routeWebSocket(WS, () => {});
   return mock;
 }
 
+// auto: ningún test debe depender de la red real (Binance/Twelve Data); sin esto,
+// los que no pedían el mock fallaban donde Binance no responde.
 export const test = base.extend<{ mock: Mock }>({
-  mock: async ({ page }, use) => {
-    const mock = await mockBinance(page);
-    await use(mock);
-  },
+  mock: [
+    async ({ page }, use) => {
+      const mock = await mockBinance(page);
+      await use(mock);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

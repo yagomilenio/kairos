@@ -5,6 +5,7 @@ import {
   hitTest,
   moveAnchor,
   pointInRect,
+  selectionAt,
   translateDrawing,
   type Projector,
 } from './drawing-edit';
@@ -253,5 +254,17 @@ describe('editar no corrompe lo persistido', () => {
     const after = before.map((d) => (d.id === 'a' ? translateDrawing(d, 10, 10) : d));
     expect(after.slice(1)).toEqual(snapshot.slice(1));
     expect(before).toEqual(snapshot);
+  });
+});
+
+describe('selectionAt', () => {
+  const d = mk('t', 'trend', A(100, 100), A(200, 100));
+
+  it('un toque junto a un anclaje no deselecciona el dibujo seleccionado', () => {
+    expect(selectionAt([d], 't', pt(82, 100), proj, true)).toBe('t');
+  });
+  it('sin selección previa, o con ratón, los anclajes no amplían la zona', () => {
+    expect(selectionAt([d], null, pt(82, 100), proj, true)).toBeNull();
+    expect(selectionAt([d], 't', pt(82, 100), proj, false)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import type { CoinMarket } from './coingecko';
-import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, type Series } from './indicators';
+import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, lastOf } from './indicators';
 import {
   avgVolume,
   beta,
@@ -13,6 +13,7 @@ import {
 } from './marketStats';
 import { dropOpenCandle, levelOf, type RatingLevel, type ScreenerMetrics } from './screener';
 import { rangePosition24h, spreadPct, type Ticker24h } from './ticker';
+import { fixed, signedPct, significant, toneClass } from './format';
 
 /**
  * Registro de columnas del screener. Cada columna declara de qué fuente sale su dato,
@@ -48,6 +49,8 @@ export interface RowContext {
   ticker?: Ticker24h | null;
   /** Velas diarias ascendentes; la última puede estar abierta. */
   daily?: Candle[] | null;
+  /** Cuándo se pidieron las velas diarias; decide cuál estaba ya cerrada. Por defecto, now. */
+  dailyAt?: number;
   /** Velas diarias de BTCUSDT, referencia de la beta. */
   btcDaily?: Candle[] | null;
   /** null = CoinGecko no conoce el símbolo. */
@@ -84,7 +87,6 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 const finite = (v: number | null | undefined): number | null => (v !== null && v !== undefined && Number.isFinite(v) ? v : null);
-const lastOf = (s: Series): number | null => finite(s.length > 0 ? s[s.length - 1] : null);
 const closed = (ctx: RowContext): Candle[] => ctx.candles ?? [];
 
 /** Precio vivo si hay ticker; si no, el cierre de la última vela diaria. */
@@ -93,6 +95,14 @@ function livePrice(ctx: RowContext): number | null {
   if (t !== null) return t;
   const d = ctx.daily;
   return d && d.length > 0 ? finite(d[d.length - 1].close) : null;
+}
+
+/** Pares cotizados en dólares o en una stablecoin de dólar. */
+const USD_PAIR = /(USDT|USDC|FDUSD|BUSD|TUSD|USDP|DAI)$/;
+
+/** Precio vivo comparable con las cifras en USD de CoinGecko; null en pares como ETHBTC o BTCEUR. */
+function usdPrice(ctx: RowContext): number | null {
+  return ctx.ticker && USD_PAIR.test(ctx.ticker.symbol) ? livePrice(ctx) : null;
 }
 
 const TREND_VALUE = { up: 1, flat: 0, down: -1 } as const;
@@ -122,11 +132,14 @@ const perfColumns: ColumnDef[] = (Object.keys(PERF_PERIODS) as PerfKey[]).map((k
   compute: (ctx: RowContext) => (ctx.daily ? performance(ctx.daily, PERF_PERIODS[k]) : null),
 }));
 
+/** Nombre visible: la columna de cierre dice de qué intervalo es. */
+export const columnLabel = (c: ColumnDef, interval: string): string => (c.key === 'price' ? `${c.label} ${interval}` : c.label);
+
 export const COLUMNS: readonly ColumnDef[] = [
   /* ---- precio y 24 h ---- */
   {
     key: 'price',
-    label: 'Precio',
+    label: 'Cierre',
     title: 'Cierre de la última vela cerrada del intervalo',
     category: 'price',
     needs: ['interval'],
@@ -341,7 +354,8 @@ export const COLUMNS: readonly ColumnDef[] = [
     title: 'Beta frente a BTCUSDT sobre 90 rendimientos log diarios',
     category: 'risk',
     needs: ['daily'],
-    dailyDays: 91,
+    // Una de margen: BTC y el activo pueden descargarse a distinto lado de la medianoche UTC.
+    dailyDays: 92,
     needsBtc: true,
     format: 'd2',
     compute: (c) => (c.daily && c.btcDaily ? beta(c.daily, c.btcDaily, 90) : null),
@@ -404,7 +418,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     needs: ['daily'],
     dailyDays: 32,
     format: 'compact',
-    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, DAY_MS, c.now), 30) : null),
+    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, '1d', c.dailyAt ?? c.now), 30) : null),
   },
 
   /* ---- mercado (CoinGecko) ---- */
@@ -477,7 +491,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const ath = c.market?.ath ?? null;
       return px !== null && ath !== null ? distancePct(px, ath) : null;
     },
@@ -491,7 +505,7 @@ export const COLUMNS: readonly ColumnDef[] = [
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const atl = c.market?.atl ?? null;
       return px !== null && atl !== null ? distancePct(px, atl) : null;
     },
@@ -504,6 +518,23 @@ export const COLUMN_BY_KEY: Readonly<Record<string, ColumnDef>> = Object.fromEnt
 export const DEFAULT_COLUMN_KEYS: readonly string[] = ['price', 'rsi', 'macdHist', 'trend', 'rvol', 'percentB', 'rating'];
 
 export const isColumnKey = (k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(COLUMN_BY_KEY, k);
+
+/** Mueve una columna un puesto (-1 antes, 1 después). Fuera de rango, deja el orden igual. */
+export function moveColumn(keys: readonly string[], key: string, delta: -1 | 1): string[] {
+  const next = [...keys];
+  const from = next.indexOf(key);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= next.length) return next;
+  [next[from], next[to]] = [next[to]!, next[from]!];
+  return next;
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Búsqueda en etiqueta y descripción, sin distinguir mayúsculas ni acentos. */
+export function matchesColumn(col: ColumnDef, query: string): boolean {
+  return fold(`${col.label} ${col.title ?? ''}`).includes(fold(query.trim()));
+}
 
 export interface Requirements {
   interval: boolean;
@@ -560,36 +591,36 @@ export const DASH = '—';
 
 function compact(v: number): string {
   const a = Math.abs(v);
-  if (a >= 1e12) return `${(v / 1e12).toFixed(2)}T`;
-  if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
-  if (a >= 1e3) return `${(v / 1e3).toFixed(2)}K`;
-  return v.toFixed(a >= 100 ? 0 : 2);
+  if (a >= 1e12) return `${fixed(v / 1e12, 2)}T`;
+  if (a >= 1e9) return `${fixed(v / 1e9, 2)}B`;
+  if (a >= 1e6) return `${fixed(v / 1e6, 2)}M`;
+  if (a >= 1e3) return `${fixed(v / 1e3, 2)}K`;
+  return fixed(v, a >= 100 ? 0 : 2);
 }
 
 export function formatValue(kind: FormatKind, v: number | null): string {
   if (v === null) return DASH;
   switch (kind) {
     case 'price':
-      return v >= 1000 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
+      return v >= 10 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
     case 'pct':
-      return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+      return signedPct(v);
     case 'pctPlain':
-      return `${v.toFixed(2)}%`;
+      return `${fixed(v, 2)}%`;
     case 'pct3':
-      return `${v.toFixed(3)}%`;
+      return `${fixed(v, 3)}%`;
     case 'compact':
       return compact(v);
     case 'multiple':
-      return `${v.toFixed(2)}x`;
+      return `${fixed(v, 2)}x`;
     case 'int':
       return String(Math.round(v));
     case 'd1':
-      return v.toFixed(1);
+      return fixed(v, 1);
     case 'd2':
-      return v.toFixed(2);
+      return fixed(v, 2);
     case 'sig3':
-      return v.toPrecision(3);
+      return significant(v, 3);
     case 'trend':
       return v > 0 ? TREND_LABEL.up : v < 0 ? TREND_LABEL.down : TREND_LABEL.flat;
     case 'rating':
@@ -600,6 +631,7 @@ export function formatValue(kind: FormatKind, v: number | null): string {
 /** Clase CSS de color según el signo; las columnas sin `signed` no se colorean. */
 export function signClass(col: ColumnDef, v: number | null): string {
   if (!col.signed || v === null || v === 0) return '';
+  if (col.format === 'pct' || col.format === 'pct3') return toneClass(v, col.format === 'pct3' ? 3 : 2);
   return v > 0 ? 'pos' : 'neg';
 }
 

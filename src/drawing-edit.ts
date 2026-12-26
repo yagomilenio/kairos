@@ -15,6 +15,9 @@ export interface Projector {
 export const HIT_TOLERANCE_PX = 6;
 /** Tolerancia (px) para agarrar un anclaje del dibujo seleccionado. */
 export const ANCHOR_TOLERANCE_PX = 8;
+/** Con el dedo se apunta peor que con el ratón. */
+export const TOUCH_HIT_TOLERANCE_PX = 16;
+export const TOUCH_ANCHOR_TOLERANCE_PX = 20;
 
 const TEXT_ASCENT = 14;
 const TEXT_DESCENT = 4;
@@ -42,7 +45,12 @@ export function distToDrawing(d: Drawing, pt: Pt, proj: Projector): number {
   const P = pts as Pt[];
   switch (d.kind) {
     case 'trend':
+    case 'arrow':
       return distToSegment(pt, P[0], P[1]);
+    case 'extended':
+      return Math.min(distToSegment(pt, P[0], P[1], true), distToSegment(pt, P[1], P[0], true));
+    case 'measure':
+      return distToRect(pt, P[0], P[1]);
     case 'ray':
       return distToSegment(pt, P[0], P[1], true);
     case 'hline':
@@ -92,6 +100,16 @@ export function hitAnchor(d: Drawing, pt: Pt, proj: Projector, tol = ANCHOR_TOLE
     }
   });
   return best;
+}
+
+/** Un dedo tiembla al tocar: necesita más recorrido que el ratón para contar como arrastre. */
+export const TOUCH_DRAG_THRESHOLD_PX = 10;
+
+/** Selección tras un clic o toque: los anclajes del dibujo ya seleccionado también cuentan, como al pulsar. */
+export function selectionAt(drawings: Drawing[], selectedId: string | null, pt: Pt, proj: Projector, touch: boolean): string | null {
+  const sel = drawings.find((d) => d.id === selectedId);
+  if (sel && hitAnchor(sel, pt, proj, touch ? TOUCH_ANCHOR_TOLERANCE_PX : ANCHOR_TOLERANCE_PX) !== null) return sel.id;
+  return hitTest(drawings, pt, proj, touch ? TOUCH_HIT_TOLERANCE_PX : HIT_TOLERANCE_PX);
 }
 
 /* ---------- edición en coordenadas (tiempo, precio) ---------- */

@@ -1,0 +1,134 @@
+/** Precio y variación de los favoritos para la pantalla de inicio de la app. */
+import { timeoutSignal } from './abort';
+import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { apiQuote, usesApi, withFallback } from './apiSource';
+import { fetchEodhdQuote, usesEodhd } from './eodhd';
+import { limitKind, withLimit } from './rateLimit';
+import { stockParts } from './stockSymbol';
+import { TWELVE_REST } from './twelvedata';
+
+export interface Quote {
+  price: number;
+  changePct: number;
+  /** Cotización atrasada: se enseña marcada y no dispara alertas. */
+  stale?: boolean;
+  /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
+  pending?: boolean;
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
+  source?: 'eodhd' | 'alpha';
+  /** Momento del dato en milisegundos; va con source. */
+  time?: number;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** Aviso que acompaña al precio; vacío si no hay nada que advertir. */
+export function quoteNote({ source, time, stale }: Quote): string {
+  if (!source || time === undefined) return stale ? 'antiguo' : '';
+  const d = new Date(time);
+  // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
+  if (source === 'alpha') return `cierre del ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${stale ? 'antiguo' : 'retrasado'}, ${when}`;
+}
+
+/** Cada acción cuesta una consulta del cupo gratuito (8 por minuto, 800 al día). */
+const TTL_MS = 5 * 60_000;
+const cache = new Map<string, { at: number; quote: Quote }>();
+
+interface Body {
+  status?: string;
+  code?: number;
+  message?: string;
+  close?: string;
+  percent_change?: string;
+}
+
+export function parseQuote(body: unknown): Quote {
+  const b = (body ?? {}) as Body;
+  if (b.status === 'error') throw new Error(b.code === 401 ? 'Clave de Twelve Data no válida' : (b.message ?? 'Error de Twelve Data'));
+  const price = Number(b.close);
+  const changePct = Number(b.percent_change);
+  if (!(price > 0) || !Number.isFinite(changePct)) throw new Error('Respuesta no válida de Twelve Data');
+  return { price, changePct };
+}
+
+/** Último cierre frente al anterior, con la misma caché que la gráfica. */
+async function alphaQuote(symbol: string): Promise<Quote> {
+  const [prev, last] = await fetchAlphaCandles(symbol, '1d', 2);
+  if (!last) throw new Error('Sin datos de Alpha Vantage');
+  const quote: Quote = {
+    price: last.close,
+    changePct: (last.close / prev.close - 1) * 100,
+    stale: alphaStale(symbol, '1d'),
+    source: 'alpha',
+    time: last.time,
+  };
+  // Un cierre antiguo deja el último sin recoger: el sondeo tiene que volver a pedirlo.
+  if (quote.stale) quote.pending = true;
+  return quote;
+}
+
+/** El plan de EODHD va con retraso: más de cuatro días (fin de semana largo) ya es un dato antiguo. */
+const API_STALE_MS = 4 * 86_400_000;
+
+async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
+  const q = await apiQuote(symbol, signal);
+  if (q.changePercent === undefined) throw new Error('La API no da la variación de este valor');
+  const quote: Quote = { price: q.price, changePct: q.changePercent };
+  if (q.provider === 'eodhd' || q.provider === 'alphavantage') {
+    quote.source = q.provider === 'eodhd' ? 'eodhd' : 'alpha';
+    quote.time = q.time;
+    if (Date.now() - q.time > API_STALE_MS) quote.stale = true;
+  }
+  return quote;
+}
+
+export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+  if (!usesApi(symbol)) return ownQuote(symbol, key, signal, maxAgeMs);
+  const own = key || usesAlpha(symbol) || usesEodhd(symbol) ? () => ownQuote(symbol, key, signal, maxAgeMs) : null;
+  return withFallback(() => quoteFromApi(symbol, signal), own, signal);
+}
+
+async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {
+  // la caché y el cupo de EODHD van en el puente nativo
+  if (usesEodhd(symbol)) {
+    let delayed: Quote;
+    try {
+      const q = await fetchEodhdQuote(symbol);
+      delayed = { price: q.close, changePct: (q.close / q.previousClose - 1) * 100, stale: q.stale, source: 'eodhd', time: q.time };
+      if (q.pending) delayed.pending = true;
+    } catch (e) {
+      if (!usesAlpha(symbol)) throw e;
+      return alphaQuote(symbol);
+    }
+    if (!delayed.stale || !usesAlpha(symbol)) return delayed;
+    // caché caducada de EODHD: el cierre de Alpha Vantage solo la sustituye si es posterior
+    const close = await alphaQuote(symbol).catch(() => null);
+    if (!close || close.time! <= delayed.time!) return delayed;
+    // solo se reintenta si EODHD también espera el cierre: cada ronda pasa por su cupo
+    if (!delayed.pending) delete close.pending;
+    return close;
+  }
+  if (usesAlpha(symbol)) return alphaQuote(symbol);
+  const id = `${key}|${symbol}`;
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;
+  const parts = stockParts(symbol);
+  if (!parts) throw new Error(`Símbolo de acción no válido: ${symbol}`);
+  const p = new URLSearchParams({ symbol: parts.ticker, country: parts.country, apikey: key });
+  if (parts.exchange) p.set('exchange', parts.exchange);
+  const quote = await withLimit<Quote>(
+    key,
+    async () => {
+      const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
+      // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo.
+      if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
+      const body = (await res.json()) as Body | null;
+      return res.status === 429 || body?.code === 429 ? { limited: limitKind(body?.message) } : { value: parseQuote(body) };
+    },
+    signal,
+  );
+  cache.set(id, { at: Date.now(), quote });
+  return quote;
+}

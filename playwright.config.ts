@@ -4,6 +4,8 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: './e2e',
+  // Las capturas de referencia se generan en cada ejecución: van con los resultados, no con el código.
+  snapshotPathTemplate: 'test-results/capturas/{testFileName}/{arg}{ext}',
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -23,5 +25,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Client ID ficticio: sin él no se muestra la sincronización con Google. Los tests no llaman a Google.
+    env: { VITE_GOOGLE_CLIENT_ID: 'e2e-client-id' },
   },
 });

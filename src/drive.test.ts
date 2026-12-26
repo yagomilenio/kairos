@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { touchDrawings, touchSettings, type Snapshot } from './backup';
-import { BACKUP_NAME, createDriveClient, DriveError, InvalidBackupError, syncWithDrive } from './drive';
+import { describe, expect, it, vi } from 'vitest';
+import { onSnapshotApplied, touchDrawings, touchSettings, type Snapshot } from './backup';
+import { BACKUP_NAME, createDriveClient, DRIVE_TIMEOUT_MS, DriveError, InvalidBackupError, syncWithDrive } from './drive';
 import { loadDrawings, newDrawing, saveDrawings, type KV } from './drawings';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
 
@@ -38,7 +38,7 @@ const fakeDrive = (token = 'tok') => {
       const found = [...files.entries()]
         .filter(([, f]) => q.includes(`name='${f.name}'`) && (!inAppData || f.parents.includes('appDataFolder')))
         .map(([id]) => ({ id }));
-      return Response.json({ files: found.slice(0, 1) });
+      return Response.json({ files: found.slice(0, Number(url.searchParams.get('pageSize') ?? 100)) });
     }
     if (method === 'GET' && url.pathname.startsWith('/drive/v3/files/')) {
       const f = files.get(decodeURIComponent(url.pathname.split('/').pop()!));
@@ -60,6 +60,10 @@ const fakeDrive = (token = 'tok') => {
       if (!f) return new Response('nf', { status: 404 });
       f.content = String(init.body);
       return Response.json({ id: url.pathname.split('/').pop() });
+    }
+    if (method === 'DELETE' && url.pathname.startsWith('/drive/v3/files/')) {
+      files.delete(decodeURIComponent(url.pathname.split('/').pop()!));
+      return new Response(null, { status: 204 });
     }
     return new Response('ruta no simulada', { status: 500 });
   }) as typeof fetch;
@@ -117,6 +121,24 @@ describe('drive: cliente', () => {
     }, d.fetchFn);
     await expect(c.read()).rejects.toThrow('caducada');
     expect(d.calls).toEqual([]);
+  });
+
+  it('una petición que no responde vence en vez de quedarse colgada', async () => {
+    vi.useFakeTimers();
+    try {
+      const hung = ((_u: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_ok, fail) => {
+          init?.signal?.addEventListener('abort', () => fail(init.signal!.reason));
+        })) as typeof fetch;
+      let err: unknown;
+      void createDriveClient(() => 'tok', hung)
+        .read()
+        .catch((e: unknown) => (err = e));
+      await vi.advanceTimersByTimeAsync(DRIVE_TIMEOUT_MS);
+      expect((err as DOMException | undefined)?.name).toBe('TimeoutError');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('un JSON roto en Drive se devuelve como data null (no revienta)', async () => {
@@ -204,6 +226,23 @@ describe('drive: sincronización', () => {
     expect(d.remote().drawings.BTCUSDT.value).toEqual([mine]);
   });
 
+  it('avisa al aplicar la fusión aunque después falle la subida', async () => {
+    const d = fakeDrive();
+    const theirs = line();
+    d.seed(JSON.stringify(snap({ drawings: { BTCUSDT: { updatedAt: 100, value: [theirs] } } })));
+    const s = mem();
+    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
+    let seen: unknown;
+    const off = onSnapshotApplied(() => {
+      seen = loadDrawings(s, 'BTCUSDT');
+    });
+    const run = syncWithDrive(s, createDriveClient(() => 'tok', failing), 9000);
+    await expect(run).rejects.toBeInstanceOf(DriveError);
+    off();
+    expect(seen).toEqual([theirs]);
+  });
+
   it('sincronizar dos veces reutiliza el mismo fichero', async () => {
     const d = fakeDrive();
     const s = mem();
@@ -234,5 +273,87 @@ describe('drive: sincronización', () => {
     expect(d.calls.some((c) => c.startsWith('PATCH') || c.startsWith('POST'))).toBe(false);
     expect(loadSettings(s).symbol).toBe('ETHUSDT');
     expect(loadDrawings(s, 'ETHUSDT')).toEqual([dr]);
+  });
+});
+
+describe('drive: copias duplicadas', () => {
+  const copy = (symbol: string, at: number) => snap({ drawings: { [symbol]: { updatedAt: at, value: [line()] } } });
+  const file = (content: string): FakeFile => ({ name: BACKUP_NAME, parents: ['appDataFolder'], content });
+
+  it('fusiona todas en la primera y borra las demás', async () => {
+    const d = fakeDrive();
+    d.files.set('a', file(JSON.stringify(copy('BTCUSDT', 100))));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const s = mem();
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 1000);
+    expect([...d.files.keys()]).toEqual(['a']);
+    expect(Object.keys(d.remote().drawings).sort()).toEqual(['BTCUSDT', 'ETHUSDT']);
+    expect(loadDrawings(s, 'ETHUSDT')).toHaveLength(1);
+  });
+
+  it('no borra una copia que no sabe leer, y sincroniza con las válidas', async () => {
+    const d = fakeDrive();
+    d.files.set('rota', file('no es json{'));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const s = mem();
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 1000);
+    expect(d.files.get('rota')!.content).toBe('no es json{');
+    expect(loadDrawings(s, 'ETHUSDT')).toHaveLength(1);
+  });
+
+  it('si la subida falla no borra ninguna copia', async () => {
+    const d = fakeDrive();
+    d.files.set('a', file(JSON.stringify(copy('BTCUSDT', 100))));
+    d.files.set('b', file(JSON.stringify(copy('ETHUSDT', 200))));
+    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Response('caído', { status: 503 }) : d.fetchFn(input, init)) as typeof fetch;
+    await expect(syncWithDrive(mem(), createDriveClient(() => 'tok', failing), 1000)).rejects.toBeInstanceOf(DriveError);
+    expect([...d.files.keys()]).toEqual(['a', 'b']);
+  });
+});
+
+describe('syncWithDrive: dibujos sin marca', () => {
+  it('un borrado remoto antiguo no elimina un dibujo local sin marca fuera de la watchlist', async () => {
+    const s = mem();
+    saveDrawings(s, 'XYZUSDT', [newDrawing('hline', [{ t: 1, p: 1 }])]);
+    const data: Snapshot = {
+      version: 1,
+      settings: { updatedAt: 0, value: DEFAULT_SETTINGS },
+      drawings: { XYZUSDT: { updatedAt: 100, value: [] } },
+    };
+    const client = {
+      read: async () => ({ id: 'f', data }),
+      write: async () => 'f',
+      remove: async () => undefined,
+    };
+    await syncWithDrive(s, client, 9000);
+    expect(loadDrawings(s, 'XYZUSDT')).toHaveLength(1);
+  });
+});
+
+describe('syncWithDrive: listas sin marca frente a una remota', () => {
+  it('une por id en vez de sustituir la lista remota', async () => {
+    const s = mem();
+    const mine = line();
+    const theirs = line();
+    saveDrawings(s, 'BTCUSDT', [mine]);
+    const d = fakeDrive();
+    d.seed(JSON.stringify(snap({ drawings: { BTCUSDT: { updatedAt: 100, value: [theirs] } } })));
+    await syncWithDrive(s, createDriveClient(() => 'tok', d.fetchFn), 9000);
+    const ids = [theirs.id, mine.id];
+    expect(loadDrawings(s, 'BTCUSDT').map((x) => x.id)).toEqual(ids);
+    expect(d.remote().drawings.BTCUSDT.value.map((x) => x.id)).toEqual(ids);
+    expect(d.remote().drawings.BTCUSDT.updatedAt).toBe(9000);
+  });
+});
+
+describe('corte al descargar la copia', () => {
+  it('no lo confunde con una copia inválida', async () => {
+    const cut = new DOMException('La descarga ha tardado demasiado', 'TimeoutError');
+    const fetchFn = (async (input: RequestInfo | URL) =>
+      String(input).includes('alt=media')
+        ? ({ ok: true, status: 200, json: () => Promise.reject(cut) } as unknown as Response)
+        : Response.json({ files: [{ id: 'f1' }] })) as typeof fetch;
+    await expect(syncWithDrive(mem(), createDriveClient(() => 'tok', fetchFn), 1)).rejects.toBe(cut);
   });
 });

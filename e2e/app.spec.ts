@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 // Si se importara de src/, cambiar la clave por error no rompería este test.
 const KEY = 'kairos:drawings:BTCUSDT';
 
-const overlay = (page: Page) => page.locator('.chart > div > canvas');
+const overlay = (page: Page) => page.locator('.chart .pane:first-child .pane-plot > div > canvas');
 
 /** Píxeles no transparentes del canvas de dibujo: 0 significa que no hay nada pintado. */
 async function paintedPixels(page: Page): Promise<number> {
@@ -24,9 +24,9 @@ const storedDrawings = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as { kind: string; points: { t: number; p: number }[] }[], KEY);
 
 async function ready(page: Page, mock: { requests: URL[] }) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
 async function drawTrend(page: Page) {
@@ -65,7 +65,7 @@ test('el dibujo sobrevive a una recarga', async ({ page, mock }) => {
   await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect.poll(() => paintedPixels(page)).toBeGreaterThan(0);
   expect(await storedDrawings(page)).toHaveLength(1);
 });
@@ -113,7 +113,7 @@ test('el selector de tipo de gráfico cambia sin errores y persiste tras recarga
     .toBe('heikin');
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect(page.getByLabel('Tipo de gráfico')).toHaveValue('heikin');
   await expect(page.locator('.error')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
@@ -184,4 +184,99 @@ test('arrastrar un dibujo no mueve el gráfico, arrastrar en vacío sí', async 
   await page.mouse.move(ex + 120, ey, { steps: 8 });
   await page.mouse.up();
   await expect.poll(candles).not.toBe(base);
+});
+
+test('un segundo dedo no mueve ni suelta el dibujo que se arrastra', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const before = await storedDrawings(page);
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  const mx = box.x + box.width * 0.475;
+  const my = box.y + box.height * 0.35;
+
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  await page.mouse.move(mx + 40, my + 30, { steps: 8 });
+  await page.evaluate(
+    ([x, y]) => {
+      for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+        window.dispatchEvent(new PointerEvent(type, { pointerId: 99, clientX: x, clientY: y }));
+      }
+    },
+    [mx - 80, my - 60],
+  );
+  // el arrastre sigue abierto: todavía no se ha guardado nada
+  expect(await storedDrawings(page)).toEqual(before);
+  await page.mouse.up();
+  await expect.poll(async () => (await storedDrawings(page))[0].points[0].t).toBeGreaterThan(before[0].points[0].t);
+});
+
+test('desde un desplegable Supr no borra, pero Ctrl+Z y Ctrl+Y sí actúan', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  const select = page.getByLabel('Tipo de gráfico');
+
+  await page.mouse.click(box.x + box.width * 0.475, box.y + box.height * 0.35);
+  await select.focus();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Backspace');
+  expect(await storedDrawings(page)).toHaveLength(1);
+
+  // control: con el foco fuera del desplegable, el mismo dibujo seleccionado sí se borra
+  await select.blur();
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
+
+  await select.focus();
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  await page.keyboard.press('Control+y');
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
+});
+
+test('al entrar en replay el foco pasa a Play', async ({ page, mock }) => {
+  await ready(page, mock);
+  await page.getByRole('button', { name: 'Replay', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+});
+
+test('Espacio elige la fila del screener igual que Intro', async ({ page, mock }) => {
+  await ready(page, mock);
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  await page.getByRole('main', { name: 'Screener' }).locator('tbody tr', { hasText: 'ETHUSDT' }).press(' ');
+  await expect.poll(() => mock.requests.at(-1)?.searchParams.get('symbol')).toBe('ETHUSDT');
+});
+
+test('con un diálogo abierto, los atajos no tocan los dibujos de detrás', async ({ page, mock }) => {
+  await ready(page, mock);
+  await drawTrend(page);
+  await expect.poll(async () => (await storedDrawings(page)).length).toBe(1);
+  await page.getByRole('button', { name: 'Avisos en el móvil' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Avisos en el móvil' });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Control+z');
+  expect(await storedDrawings(page)).toHaveLength(1);
+  // Pulsar en el texto del diálogo quita el foco del botón.
+  await dialog.getByRole('heading').click();
+  await page.keyboard.press('Control+z');
+  expect(await storedDrawings(page)).toHaveLength(1);
+});
+
+test('cambiar de símbolo descarta el dibujo a medias', async ({ page, mock }) => {
+  await ready(page, mock);
+  const trend = page.getByRole('button', { name: 'Tendencia' });
+  await trend.click();
+  const box = await overlay(page).boundingBox();
+  if (!box) throw new Error('canvas de dibujo sin caja');
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.4);
+
+  await page.locator('button.link:not([aria-current])').first().click();
+
+  await expect(trend).toHaveAttribute('aria-pressed', 'false');
 });

@@ -11,14 +11,19 @@ const stored = (page: Page) =>
   );
 
 async function ready(page: Page, mock: { requests: URL[] }) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await expect.poll(() => mock.requests.length).toBeGreaterThan(0);
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
 }
 
-test('las alertas avisan de que solo funcionan con la pestaña abierta', async ({ page, mock }) => {
+test('el diálogo de avisos en el móvil se abre y se cierra', async ({ page, mock }) => {
   await ready(page, mock);
-  await expect(page.locator('.alerts-warn')).toContainText('pestaña abierta');
+  const soon = page.getByRole('dialog', { name: 'Avisos en el móvil' });
+  await expect(soon).toBeHidden();
+  await page.getByRole('button', { name: 'Avisos en el móvil' }).click();
+  await expect(soon).toBeVisible();
+  await soon.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(soon).toBeHidden();
 });
 
 test('crea una alerta, la persiste, sobrevive a una recarga y se borra', async ({ page, mock }) => {
@@ -37,10 +42,10 @@ test('crea una alerta, la persiste, sobrevive a una recarga y se borra', async (
   await expect(input).toHaveValue('');
 
   await page.reload();
-  await expect(page.locator('.status')).toHaveText('open');
+  await expect(page.locator('.status')).toHaveText('en vivo');
   await expect(page.locator('.alert-list li')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Borrar alerta 90000' }).click();
+  await page.getByRole('button', { name: 'Borrar alerta 90.000' }).click();
   await expect(page.locator('.alert-list li')).toHaveCount(0);
   await expect.poll(async () => (await stored(page)).length).toBe(0);
 });
@@ -83,8 +88,66 @@ test('la línea de la alerta sigue dibujada al cambiar el tipo de gráfico', asy
   const withAlert = await alertPixels(page);
   expect(withAlert).toBeGreaterThan(50);
 
-  await page.getByRole('button', { name: 'Borrar alerta 61000' }).click();
+  await page.getByRole('button', { name: 'Borrar alerta 61.000' }).click();
   await expect(page.locator('.alert-list li')).toHaveCount(0);
   // Si la línea se hubiera perdido al cambiar de tipo, borrar la alerta no cambiaría nada.
   await expect.poll(() => alertPixels(page)).toBeLessThan(withAlert - 50);
 });
+
+test('la ronda de alertas de acciones no repite el precio en caché', async ({ page, mock }) => {
+  // Lunes, 10:00 en Nueva York: en sesión.
+  await page.clock.install({ time: new Date('2026-01-05T15:00:00Z') });
+  await page.addInitScript(() => {
+    localStorage.setItem('kairos:twelvedata:key', 'buena');
+    localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['US:AAPL'] }));
+    const alert = { id: 'a1', symbol: 'US:AAPL', dir: 'above', price: 200, createdAt: 0, firedAt: null };
+    localStorage.setItem('kairos:alerts:US:AAPL', JSON.stringify([alert]));
+  });
+  let calls = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('https://api.twelvedata.com/quote*', async (route) => {
+    const first = ++calls === 1;
+    if (first) await held;
+    await route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ close: first ? '190' : '210', percent_change: '1' }),
+    });
+  });
+  await ready(page, mock);
+  await expect.poll(() => calls).toBe(1);
+
+  // La respuesta tarda: en la ronda siguiente la caché aún no habrá cumplido los 5 min.
+  await page.clock.runFor(2000);
+  const answered = page.waitForResponse('https://api.twelvedata.com/quote*');
+  release();
+  await (await answered).finished();
+
+  await page.clock.runFor(5 * 60_000);
+  await expect(page.getByText('AAPL: el precio ha subido hasta 200', { exact: true })).toBeVisible();
+  expect(calls).toBe(2);
+});
+
+for (const [name, ageHours, fired] of [
+  ['un cierre reciente de Alpha Vantage dispara la alerta', 0, 1],
+  ['un cierre caducado de Alpha Vantage no dispara la alerta', 24, 0],
+] as const) {
+  test(name, async ({ page }) => {
+    await page.addInitScript((hours) => {
+      const day = 86_400_000;
+      const today = Math.floor(Date.now() / day) * day;
+      const rows = [2, 1].map((n) => ({ time: today - n * day, open: 210, high: 210, low: 210, close: 210, volume: 1 }));
+      localStorage.setItem('kairos:alphavantage:key', 'av');
+      localStorage.setItem('kairos:settings', JSON.stringify({ symbol: 'CA:RY', interval: '1d', watchlist: ['CA:RY'] }));
+      localStorage.setItem('kairos:alphavantage:cache:RY:1d', JSON.stringify({ at: Date.now() - hours * 3_600_000, rows }));
+      const alert = { id: 'a1', symbol: 'CA:RY', dir: 'above', price: 200, createdAt: 0, firedAt: null };
+      localStorage.setItem('kairos:alerts:CA:RY', JSON.stringify([alert]));
+    }, ageHours);
+    await page.route('https://www.alphavantage.co/**', (route) => route.abort());
+    await page.goto('/#/graficas');
+    await expect(page.locator('.alert-list li')).toHaveCount(1);
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('el precio ha subido hasta 200')).toHaveCount(fired);
+  });
+}

@@ -1,4 +1,5 @@
-export type DrawingKind = 'trend' | 'ray' | 'hline' | 'vline' | 'rect' | 'fib' | 'text';
+import { fixed } from './format';
+export type DrawingKind = 'trend' | 'ray' | 'hline' | 'vline' | 'rect' | 'fib' | 'text' | 'extended' | 'arrow' | 'measure';
 
 /** Punto anclado a tiempo (ms del open de una barra, o cualquier instante) y precio. */
 export interface Anchor {
@@ -28,6 +29,9 @@ export const POINTS_NEEDED: Record<DrawingKind, number> = {
   rect: 2,
   fib: 2,
   text: 1,
+  extended: 2,
+  arrow: 2,
+  measure: 2,
 };
 
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
@@ -91,6 +95,14 @@ export function distToSegment(p: Pt, a: Pt, b: Pt, ray = false): number {
   let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
   t = ray ? Math.max(0, t) : Math.min(1, Math.max(0, t));
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** Variación de `a` a `b`: diferencia de precio y porcentaje sobre `a`. */
+export function measureLabel(a: Anchor, b: Anchor): string {
+  const diff = b.p - a.p;
+  const sign = diff > 0 ? '+' : '';
+  const pct = a.p === 0 ? '' : ` (${sign}${fixed((diff / a.p) * 100, 2)}%)`;
+  return `${sign}${fixed(diff, 2)}${pct}`;
 }
 
 /** Precio de cada nivel de Fibonacci entre dos anclas (0 en la primera, 1 en la segunda). */
@@ -165,7 +177,7 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-const KEY = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
+export const drawingsKey = (symbol: string) => `kairos:drawings:${symbol.toUpperCase()}`;
 
 export function isDrawing(x: unknown): x is Drawing {
   const d = x as Drawing;
@@ -178,22 +190,27 @@ export function isDrawing(x: unknown): x is Drawing {
     d.points.length === POINTS_NEEDED[d.kind] &&
     d.points.every((p) => Number.isFinite(p?.t) && Number.isFinite(p?.p)) &&
     !!d.style &&
-    typeof d.style.color === 'string'
+    typeof d.style.color === 'string' &&
+    Number.isFinite(d.style.width) &&
+    d.style.width > 0 &&
+    (d.text === undefined || typeof d.text === 'string')
   );
 }
 
-export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): void {
+/** Devuelve false si no se ha podido escribir: entonces sigue lo anterior. */
+export function saveDrawings(store: KV, symbol: string, drawings: Drawing[]): boolean {
   try {
-    if (drawings.length === 0) store.removeItem(KEY(symbol));
-    else store.setItem(KEY(symbol), JSON.stringify(drawings));
+    if (drawings.length === 0) store.removeItem(drawingsKey(symbol));
+    else store.setItem(drawingsKey(symbol), JSON.stringify(drawings));
+    return true;
   } catch {
-    /* cuota llena o almacenamiento bloqueado: se ignora */
+    return false; // cuota llena o almacenamiento bloqueado
   }
 }
 
 export function loadDrawings(store: KV, symbol: string): Drawing[] {
   try {
-    const raw = store.getItem(KEY(symbol));
+    const raw = store.getItem(drawingsKey(symbol));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter(isDrawing) : [];

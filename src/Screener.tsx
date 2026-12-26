@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchKlines, INTERVAL_MS, type Interval } from './binance';
+import { fetchKlines, type Interval } from './binance';
 import { baseAsset, getMarkets, memoryStore, type CoinMarket } from './coingecko';
 import {
   CATEGORY_LABEL,
   COLUMN_BY_KEY,
   COLUMNS,
+  columnLabel,
   computeRow,
+  DEFAULT_COLUMN_KEYS,
   formatValue,
+  matchesColumn,
+  moveColumn,
   requirements,
   signClass,
   sortNullsLast,
@@ -19,18 +23,18 @@ import type { Candle } from './indicators';
 import { analyze, dropOpenCandle, mapPool, SCREENER_CONCURRENCY, SCREENER_LIMIT, type ScreenerMetrics } from './screener';
 import type { Ticker24h } from './ticker';
 import { fetchTickers } from './ticker';
+import { errMsg } from './errMsg';
 
 type RowData =
   | { status: 'loading' }
   | { status: 'error'; error: string }
-  | { status: 'ok'; metrics: ScreenerMetrics | null; candles: Candle[] | null; daily: Candle[] | null };
+  | { status: 'ok'; metrics: ScreenerMetrics | null; candles: Candle[] | null; daily: Candle[] | null; dailyAt: number };
 
 type SortState = { key: string; dir: 'asc' | 'desc' };
 
 const NON_NUMERIC = new Set(['trend', 'rating']);
 const isNum = (c: ColumnDef) => !NON_NUMERIC.has(c.format);
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Props {
   symbols: string[];
@@ -39,7 +43,6 @@ interface Props {
   columns: string[];
   onColumnsChange: (keys: string[]) => void;
   onSelect: (symbol: string) => void;
-  onClose: () => void;
 }
 
 /**
@@ -48,7 +51,7 @@ interface Props {
  * fuente compartida (ticker, CoinGecko, BTC) deja esas celdas en blanco y se avisa arriba.
  * El rating y la tendencia son heurísticas descriptivas, no recomendaciones.
  */
-export function Screener({ symbols, interval, current, columns, onColumnsChange, onSelect, onClose }: Props) {
+export function Screener({ symbols, interval, current, columns, onColumnsChange, onSelect }: Props) {
   const [rows, setRows] = useState<Record<string, RowData>>({});
   const [tickers, setTickers] = useState<Record<string, Ticker24h> | null>(null);
   const [markets, setMarkets] = useState<Record<string, CoinMarket | null> | null>(null);
@@ -58,6 +61,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
   const [tick, setTick] = useState(0);
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
   // Mientras el selector de columnas está abierto, Escape y el clic fuera lo cierran.
   // Escape se captura y se detiene para que no llegue al manejador global de App.
@@ -123,12 +127,13 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     void mapPool(list, SCREENER_CONCURRENCY, async (symbol) => {
       let next: RowData;
       try {
+        const dailyAt = Date.now();
         const [candles, daily] = await Promise.all([
           req.interval ? fetchKlines(symbol, interval, SCREENER_LIMIT, undefined, ac.signal) : Promise.resolve(null),
           req.dailyDays > 0 ? fetchDailyHistory(symbol, req.dailyDays, ac.signal) : Promise.resolve(null),
         ]);
-        const closed = candles ? dropOpenCandle(candles, INTERVAL_MS[interval], Date.now()) : null;
-        next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily };
+        const closed = candles ? dropOpenCandle(candles, interval, Date.now()) : null;
+        next = { status: 'ok', metrics: closed ? analyze(closed) : null, candles: closed, daily, dailyAt };
       } catch (e) {
         next = { status: 'error', error: errMsg(e) };
       }
@@ -152,6 +157,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           metrics: row.metrics ?? undefined,
           candles: row.candles ?? undefined,
           daily: row.daily ?? undefined,
+          dailyAt: row.dailyAt,
           ticker: tickers ? (tickers[symbol] ?? null) : undefined,
           market: markets ? (base ? (markets[base] ?? null) : null) : undefined,
           btcDaily: btcDaily ?? undefined,
@@ -183,28 +189,48 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
 
   const byCategory = useMemo(() => {
     const m = new Map<Category, ColumnDef[]>();
-    for (const c of COLUMNS) m.set(c.category, [...(m.get(c.category) ?? []), c]);
+    for (const c of COLUMNS) {
+      if (matchesColumn(c, query)) m.set(c.category, [...(m.get(c.category) ?? []), c]);
+    }
     return [...m.entries()];
-  }, []);
+  }, [query]);
 
   const span = Math.max(visible.length, 1);
 
   return (
-    <section className="screener" aria-label="Screener">
+    <>
       <div className="screener-head">
-        <strong>Screener</strong>
         <span className="muted">
           {interval} · {symbols.length} símbolos · {visible.length} columnas
         </span>
         <details className="col-picker" ref={pickerRef} onToggle={(e) => setPickerOpen(e.currentTarget.open)}>
           <summary>Columnas</summary>
           <div className="col-menu">
+            <input type="search" aria-label="Buscar columna" placeholder="Buscar columna" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <button onClick={() => onColumnsChange([...DEFAULT_COLUMN_KEYS])}>Restaurar predeterminadas</button>
+            {visible.length > 0 && (
+              <fieldset>
+                <legend>Orden</legend>
+                {visible.map((c, i) => (
+                  <div key={c.key} className="col-order">
+                    <span>{columnLabel(c, interval)}</span>
+                    <button aria-label={`Subir ${columnLabel(c, interval)}`} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
+                      ↑
+                    </button>
+                    <button aria-label={`Bajar ${columnLabel(c, interval)}`} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
+                      ↓
+                    </button>
+                  </div>
+                ))}
+              </fieldset>
+            )}
+            {byCategory.length === 0 && <span className="muted">Sin coincidencias.</span>}
             {byCategory.map(([cat, cols]) => (
               <fieldset key={cat}>
                 <legend>{CATEGORY_LABEL[cat]}</legend>
                 {cols.map((c) => (
                   <label key={c.key} title={c.title}>
-                    <input type="checkbox" checked={columns.includes(c.key)} onChange={() => toggleColumn(c.key)} /> {c.label}
+                    <input type="checkbox" checked={columns.includes(c.key)} onChange={() => toggleColumn(c.key)} /> {columnLabel(c, interval)}
                   </label>
                 ))}
               </fieldset>
@@ -212,7 +238,6 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           </div>
         </details>
         <button onClick={() => setTick((t) => t + 1)}>Actualizar</button>
-        <button onClick={onClose}>Cerrar</button>
         <span className="muted note">
           El rating y la tendencia son heurísticas orientativas; no son una recomendación de inversión.
         </span>
@@ -220,14 +245,16 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           Powered by CoinGecko
         </a>
       </div>
-      {notes.length > 0 && (
-        <div className="err" style={{ padding: '0 10px 6px' }}>
-          {notes.join(' · ')}
-        </div>
-      )}
+      <div role="status">
+        {notes.length > 0 && (
+          <div className="err" style={{ padding: '0 10px 6px' }}>
+            {notes.join(' · ')}
+          </div>
+        )}
+      </div>
       {symbols.length === 0 ? (
         <div className="muted" style={{ padding: '6px 10px' }}>
-          La watchlist está vacía.
+          No hay criptomonedas en la watchlist.
         </div>
       ) : (
         <div className="screener-scroll">
@@ -247,7 +274,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                     aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   >
                     <button onClick={() => toggleSort(c.key)}>
-                      {c.label}
+                      {columnLabel(c, interval)}
                       {sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
                   </th>
@@ -259,10 +286,13 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                 <tr
                   key={symbol}
                   className={symbol === current ? 'on' : ''}
+                  aria-current={symbol === current ? 'true' : undefined}
                   tabIndex={0}
                   onClick={() => onSelect(symbol)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') onSelect(symbol);
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault(); // Espacio desplazaría la lista
+                    onSelect(symbol);
                   }}
                 >
                   <td>{symbol}</td>
@@ -291,6 +321,6 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
           </table>
         </div>
       )}
-    </section>
+    </>
   );
 }
