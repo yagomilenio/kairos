@@ -27,7 +27,9 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const fetchedAt = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
-  const query = (draft ?? '').trim();
+  const typed = (draft ?? '').trim();
+  // «US:» es el prefijo interno de las acciones: quien lo escriba busca el ticker.
+  const query = typed.replace(/^us:/i, '');
   const [remote, setRemote] = useState<{ query: string; hits: StockMatch[]; error?: boolean }>({ query: '', hits: [] });
 
   // La lista fija no cubre todo el mercado: se completa con el buscador de Twelve Data.
@@ -140,7 +142,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
             }
             if (draft !== null && !query) return;
             // lo escrito solo se acepta si no hay lista con la que comprobarlo
-            const symbol = results[active]?.symbol ?? (failed && isValidSymbol(query) ? query : undefined);
+            const symbol = results[active]?.symbol ?? (failed && isValidSymbol(typed) ? typed : undefined);
             if (symbol) pick(symbol);
           } else if (e.key === 'Escape') {
             close();
