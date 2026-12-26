@@ -29,3 +29,12 @@ test('en táctil los campos, casillas y desplegables también miden 40px', async
   await expect(page.getByText('Columnas', { exact: true })).toBeVisible();
   expect(await low()).toEqual([]);
 });
+
+test('en táctil las cabeceras del screener miden al menos 24px de ancho', async ({ page }) => {
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Screener' }).click();
+  const headers = page.locator('.screener th button');
+  await expect(headers.first()).toBeVisible();
+  const narrow = await headers.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width < 23.5).map((e) => e.textContent));
+  expect(narrow).toEqual([]);
+});
