@@ -289,7 +289,41 @@ summary.home-option::-webkit-details-marker { display: none; }
 .favorites .muted { color: var(--muted); }
 .favorites .pos { color: var(--up); }
 .favorites .neg { color: var(--down); }
-.bar .home-button { background: none; border: 0; padding: 0; }
+.bar .home-button { background: none; border: 0; padding: 0; text-transform: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .screener-title { margin: 0; font-size: inherit; }
+
+/* ---------- táctil: controles más altos (salvo en horizontal, donde manda la gráfica) ---------- */
+@media (pointer: coarse) and (min-height: 501px) {
+  .app button, .app select, .app .menu summary { min-height: 40px; }
+  .app .menu summary { display: inline-flex; align-items: center; }
+  .app button.x { min-width: 40px; }
+  .app .screener th button { min-width: 24px; }
+  .app input:not([type="checkbox"]), .app label.chk, .app summary { min-height: 40px; }
+  .app label.chk { display: flex; align-items: center; }
+  .app summary { line-height: 40px; }
+}
+
+/* en portátiles la barra se compacta para no partirse en dos filas */
+@media (min-width: 721px) and (max-width: 1440px) and (min-height: 501px) {
+  .bar { column-gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .bar .intervals { gap: 0; }
+  .bar .intervals button { padding-left: 5px; padding-right: 5px; }
+  .bar .sym { width: 130px; }
+}
+
+/* los separadores de la librería de gráficas (z-index 50) no deben tapar los menús de la barra */
+.main { isolation: isolate; }
+
+/* en móvil «Exportar» queda a la izquierda: el menú se abre hacia la derecha */
+@media (max-width: 720px) { .export-menu .menu-body { left: 0; right: auto; } }
+
+/* en móvil el buscador comparte fila con el logo y la moneda */
+@media (max-width: 720px) and (orientation: portrait) { .bar .search { flex: 1 1 140px; width: auto; min-width: 0; } }
+/* En vertical el buscador va tras el logo: la lista se ancla a la barra para no salirse. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .bar { position: relative; }
+  .bar .search { position: static; }
+  .bar .search-results { top: auto; left: 12px; right: 12px; width: auto; margin-top: 10px; }
+}

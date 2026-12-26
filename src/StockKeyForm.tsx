@@ -44,17 +44,20 @@ export function AlphaKeyForm({ onSaved }: { onSaved: () => void }) {
       <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">
         pide una clave de Alpha Vantage
       </a>
-      .{' '}
-      <input
-        type="password"
-        aria-label="Clave de Alpha Vantage"
-        value={key}
-        onChange={(e) => setKey(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') save();
-        }}
-      />{' '}
-      <button onClick={save}>Guardar clave de Alpha Vantage</button>
+      .
+      <div>
+        <input
+          type="password"
+          placeholder="Pega aquí tu clave"
+          aria-label="Clave de Alpha Vantage"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+          }}
+        />{' '}
+        <button className="on" onClick={save}>Guardar clave de Alpha Vantage</button>
+      </div>
       <div aria-live="polite">{saved && `Clave de Alpha Vantage guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
@@ -82,17 +85,20 @@ export function EodhdKeyForm({ onSaved }: { onSaved: () => void }) {
       <a href="https://eodhd.com" target="_blank" rel="noopener">
         una clave de EODHD
       </a>
-      . Las gráficas no la usan.{' '}
-      <input
-        type="password"
-        aria-label="Clave de EODHD"
-        value={key}
-        onChange={(e) => setKey(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') save();
-        }}
-      />{' '}
-      <button onClick={save}>Guardar clave de EODHD</button>
+      . Las gráficas no la usan.
+      <div>
+        <input
+          type="password"
+          placeholder="Pega aquí tu clave"
+          aria-label="Clave de EODHD"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+          }}
+        />{' '}
+        <button className="on" onClick={save}>Guardar clave de EODHD</button>
+      </div>
       <div aria-live="polite">{saved && `Clave de EODHD guardada (termina en ${saved.slice(-4)}).`}</div>
       {failed && <div role="alert">No se pudo guardar la clave en este dispositivo.</div>}
     </div>
@@ -152,6 +158,7 @@ export function StockKeyForm({ onSaved, banner, onDismiss, replace, symbol, onOp
       </ol>
       <input
         type="password"
+        placeholder="Pega aquí tu clave"
         aria-label="Clave de Twelve Data"
         value={key}
         onChange={(e) => setKey(e.target.value)}
