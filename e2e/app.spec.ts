@@ -292,3 +292,8 @@ test('en replay la cabecera muestra la fecha del corte en UTC, no «en vivo»', 
   await page.getByRole('button', { name: 'Salir', exact: true }).click();
   await expect(status).toHaveText('en vivo');
 });
+
+test('el campo de alerta dice en pantalla que se escribe un precio', async ({ page, mock }) => {
+  await ready(page, mock);
+  await expect(page.getByLabel('Precio de la alerta')).toHaveAttribute('placeholder', /^Precio \(ahora .+\)$/);
+});

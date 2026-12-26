@@ -33,7 +33,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         <input
           value={text}
           inputMode="decimal"
-          placeholder={api.price === null ? 'Esperando precio…' : `Ahora ${exact(api.price)}`}
+          placeholder={api.price === null ? 'Esperando precio…' : `Precio (ahora ${exact(api.price)})`}
           aria-label="Precio de la alerta"
           aria-invalid={text.trim() !== '' && !(Number.isFinite(level) && level > 0)}
           onChange={(e) => setText(e.target.value)}
