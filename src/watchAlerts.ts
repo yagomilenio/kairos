@@ -84,14 +84,17 @@ export async function pollStocks(
     const ok = last?.ok ?? 0;
     savePoll(store, s, { ...last, at: now, ok });
     // Una consulta cancelada (cambio de símbolo) no entrega precio: se repite en la siguiente vuelta.
-    const undo = () => savePoll(store, s, { ...last, at: last?.at ?? 0, ok });
+    // Si la clave cambia durante la consulta, no se pisa el reinicio de esperas.
+    const reset = () => loadPolls(store)[s]?.at === 0;
+    const undo = () => {
+      if (!reset()) savePoll(store, s, { ...last, at: last?.at ?? 0, ok });
+    };
     try {
       const p = await price(s);
       if (signal.aborted) return undo();
       const pending = typeof p === 'object' && p !== null;
       const value = pending ? p.price : p;
-      if (pending) savePoll(store, s, { at: now, ok, pending });
-      else if (value !== null) savePoll(store, s, { at: now, ok: now });
+      if (!reset()) savePoll(store, s, { at: now, ok: pending || value === null ? ok : now, pending });
       if (value !== null) show({ [s]: value });
     } catch {
       if (signal.aborted) return undo();

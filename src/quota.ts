@@ -91,7 +91,11 @@ export const POLLS_KEY = 'kairos:alertPolls';
 export function resetAlertPolls(store: KV): void {
   try {
     const polls = JSON.parse(store.getItem(POLLS_KEY) ?? '{}') as Record<string, Poll>;
-    for (const poll of Object.values(polls)) poll.at = 0;
+    // «ok» también: un precio de la caché tras un rechazo no es el cierre
+    for (const poll of Object.values(polls)) {
+      poll.at = 0;
+      poll.ok = 0;
+    }
     store.setItem(POLLS_KEY, JSON.stringify(polls));
   } catch {
     // Sin almacenamiento no hay esperas guardadas.

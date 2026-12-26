@@ -74,7 +74,8 @@ public class WidgetBridge extends Plugin {
             Store.saveKey(getContext(), name, value);
             // los fallos de clave no se reintentan solos hasta la siguiente sesión
             // las rondas de alertas tampoco esperan con la clave anterior
-            if (changed) Store.prefs(getContext()).edit().remove("alertStocksAt").remove("alertStocksAnswered").apply();
+            if (changed) Store.prefs(getContext()).edit().remove("alertStocksAt").remove("alertStocksAnswered")
+                    .putInt("alertKeyChanges", Store.prefs(getContext()).getInt("alertKeyChanges", 0) + 1).apply();
             if (changed) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
             call.resolve();
         } catch (IOException | JSONException e) {

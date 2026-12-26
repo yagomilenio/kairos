@@ -203,7 +203,30 @@ describe('sondeo cancelado', () => {
     const store = memStore();
     store.setItem(POLLS_KEY, JSON.stringify({ 'US:A': { at: 5, ok: 3 } }));
     resetAlertPolls(store);
-    expect(JSON.parse(store.getItem(POLLS_KEY)!)).toEqual({ 'US:A': { at: 0, ok: 3 } });
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)).toEqual({ 'US:A': { at: 0, ok: 0 } });
   });
 
+  it('un sondeo en curso no pisa el reinicio por cambio de clave', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+    const store = memStore();
+    const signal = new AbortController().signal;
+    const price = async () => {
+      resetAlertPolls(store);
+      return 1;
+    };
+    await pollStocks(store, ['US:A'], price, () => {}, signal);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)['US:A']).toEqual({ at: 0, ok: 0 });
+    vi.useRealTimers();
+  });
+
+  it('un resultado nulo sin pendiente borra la marca anterior', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T23:00:00Z'));
+    const store = memStore();
+    store.setItem(POLLS_KEY, JSON.stringify({ 'CA:FFH': { at: 1, ok: 0, pending: true } }));
+    await pollStocks(store, ['CA:FFH'], async () => null, () => {}, new AbortController().signal);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)['CA:FFH'].pending).toBe(false);
+    vi.useRealTimers();
+  });
 });

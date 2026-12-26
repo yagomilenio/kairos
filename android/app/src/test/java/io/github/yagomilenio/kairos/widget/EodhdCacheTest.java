@@ -119,4 +119,15 @@ public class EodhdCacheTest {
         assertFalse(Eodhd.get(state, "FFH", at("2026-12-23T21:25:00Z"), rejected, s -> {}).pending);
     }
 
+    @Test
+    public void losReintentosNocturnosDejanCupoParaLaSesion() throws Exception {
+        JSONObject state = new JSONObject();
+        String[] tickers = {"FFH", "RY", "TD"};
+        for (String t : tickers) Eodhd.get(state, t, at("2026-12-22T15:00:00Z"), () -> BODY, s -> {});
+        // toda la noche fallando, con el contador ya reiniciado a medianoche UTC
+        for (long now = at("2026-12-23T00:00:00Z"); now < at("2026-12-23T14:30:00Z"); now += 15 * 60_000L) {
+            for (String t : tickers) Eodhd.get(state, t, now, OFFLINE, s -> {});
+        }
+        assertEquals(Eodhd.DAILY_CALLS / 2, state.getInt("used"));
+    }
 }

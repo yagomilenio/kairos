@@ -161,7 +161,8 @@ final class Eodhd {
         } else {
             long close = lastClose(now);
             if (entry.optLong("ok") >= close) return false;
-            if (at >= close && now - at < CLOSED_RETRY) return false;
+            // los reintentos dejan medio cupo libre: tras medianoche UTC gastan ya el de la sesión siguiente
+            if (at >= close && (now - at < CLOSED_RETRY || used >= DAILY_CALLS / 2)) return false;
         }
         entry.put("at", now);
         state.put("used", used + 1);

@@ -74,6 +74,7 @@ public final class AlertWorker extends Worker {
         Api api = new Api(c);
         long now = System.currentTimeMillis();
         boolean complete = true;
+        int keyChanges = prefs.getInt("alertKeyChanges", 0);
         try {
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
             List<String> ids = new ArrayList<>();
@@ -109,6 +110,8 @@ public final class AlertWorker extends Worker {
                 }
                 fire(c, id, symbol, alert.getString("text"));
             }
+            // si la clave ha cambiado durante la ronda, lo respondido ya no vale
+            if (prefs.getInt("alertKeyChanges", 0) != keyChanges) stocks = false;
             if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).remove("alertStocksAnswered").apply();
             else if (stocks) prefs.edit().putString("alertStocksAnswered", answered.toString()).apply();
             stopIfAllFired(c);

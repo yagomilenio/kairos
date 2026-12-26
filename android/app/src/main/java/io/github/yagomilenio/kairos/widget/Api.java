@@ -97,7 +97,8 @@ final class Api {
             Alpha.Close close = backup(symbol, q, now);
             if (close != null && !close.stale) return close.price;
             rethrow(failure);
-            throw new ApiException("Dato antiguo");
+            // con el cierre pendiente es temporal: la ronda lo vuelve a pedir
+            throw new ApiException("Dato antiguo", q != null && q.pending ? 503 : 0);
         }
         if (twelveKey.isEmpty()) throw new ApiException("Falta la clave de Twelve Data");
         return Parse.quote(get(TWELVE + "/quote?symbol=" + ticker(symbol) + "&apikey=" + Uri.encode(twelveKey)))[0];
