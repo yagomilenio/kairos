@@ -33,7 +33,10 @@ interface SearchRow {
   instrument_name: string;
   exchange: string;
   country: string;
+  instrument_type?: string;
 }
+
+const KINDS: Record<string, StockMatch['kind']> = { ETF: 'ETF', 'Mutual Fund': 'Fondo' };
 
 /**
  * EE. UU. y Toronto: el plan gratuito cubre EE. UU. y algunas bolsas más según la clave;
@@ -50,7 +53,7 @@ export function parseStockSearch(body: unknown): StockMatch[] {
     const symbol = `${prefix}${r.symbol}`;
     if ((r.country !== 'United States' && prefix !== CA_STOCK_PREFIX) || !isStockSymbol(symbol) || seen.has(symbol)) continue;
     seen.add(symbol);
-    out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange });
+    out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange, kind: KINDS[r.instrument_type ?? ''] });
   }
   return out;
 }

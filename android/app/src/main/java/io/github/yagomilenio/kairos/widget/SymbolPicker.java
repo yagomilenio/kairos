@@ -113,7 +113,7 @@ final class SymbolPicker {
                 Search.stocks(q, found, !markets.isEmpty()), q);
         for (Search.Hit h : hits) {
             String text = Config.label(h.symbol) + "  " + h.name + (Double.isNaN(h.price)
-                    ? "  · Acción"
+                    ? "  · " + h.kind
                     : "  " + Calc.price(h.price) + "  " + Calc.pct(h.change));
             row(results, text, () -> pick(h.symbol));
         }
@@ -170,6 +170,7 @@ final class SymbolPicker {
                     if ((!us && !toronto) || !ticker.matches("[A-Z][A-Z0-9.]{0,9}")) continue;
                     String name = r.optString("instrument_name");
                     Search.Hit hit = us ? Search.Hit.stock(ticker, name) : Search.Hit.toronto(ticker, name);
+                    hit.kind = Search.kindOf(r.optString("instrument_type"));
                     if (seen.contains(hit.symbol)) continue;
                     seen.add(hit.symbol);
                     found.add(hit);
