@@ -113,7 +113,7 @@ final class SymbolPicker {
                 Search.stocks(q, found, !markets.isEmpty()), q);
         for (Search.Hit h : hits) {
             String text = Config.label(h.symbol) + "  " + h.name + (Double.isNaN(h.price)
-                    ? "  · " + h.kind
+                    ? "  · " + h.kind + (h.symbol.startsWith(Config.CA_STOCK_PREFIX) ? " · Toronto" : "")
                     : "  " + Calc.price(h.price) + "  " + Calc.pct(h.change));
             row(results, text, () -> pick(h.symbol));
         }

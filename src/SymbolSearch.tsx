@@ -170,7 +170,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{m.name}</span>
                   <span />
-                  <span className="muted num">{m.kind ?? (m.symbol.startsWith(CA_STOCK_PREFIX) ? 'Toronto' : 'Acción')}</span>
+                  <span className="muted num">{(m.kind ?? 'Acción') + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : '')}</span>
                 </>
               ) : (
                 <>
