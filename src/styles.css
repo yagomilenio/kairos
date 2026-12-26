@@ -138,6 +138,8 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
   .search, .sym { width: 100%; }
   .bar .intervals { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
   .bar .intervals button { flex: none; }
+  /* Desvanecido: indica que hay más intervalos. El margen deja ver entero el último. */
+  .bar .intervals { padding-right: 32px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .main { flex: none; flex-direction: column; }
   .chart { flex: none; height: calc(65vh - 48px + var(--subpanes, 0) * 70px); min-height: 360px; order: -1; }
   .tools { width: auto; flex-direction: row; padding: 8px 12px; overflow-x: auto; border-right: 0; border-top: 1px solid var(--border); }
@@ -172,7 +174,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .home-caption { min-height: 2.3em; margin: 0 0 16px; font-size: clamp(30px, 5vw, 60px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; animation: caption 0.45s ease-out; }
 @keyframes caption { from { opacity: 0; translate: 0 16px; } }
 .home-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-.home-chapters button { border: 1px solid var(--border-strong); padding: 6px 14px; }
+.home-chapters button { border: 1px solid var(--border-strong); padding: 6px 14px; min-height: 40px; }
 .home-chapters button[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
 .home-features { list-style: none; margin: 96px 0; padding: 0; counter-reset: feature; }
 .home-features li { counter-increment: feature; display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 28px 0; border-top: 1px solid var(--text); }
