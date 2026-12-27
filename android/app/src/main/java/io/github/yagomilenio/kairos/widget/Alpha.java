@@ -60,7 +60,7 @@ final class Alpha {
     private static synchronized Close load(Context c, String ticker, long now, JSONObject out)
             throws IOException, JSONException, ApiException {
         String key = Store.keys(c).optString(KEY_NAME, "");
-        if (key.isEmpty()) throw new ApiException("Falta la clave de Alpha Vantage");
+        if (key.isEmpty()) throw new ApiException(L.tr("Falta la clave de Alpha Vantage", "Missing Alpha Vantage key"));
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "alphavantage.json"));
         JSONObject state;
         try {
@@ -119,7 +119,7 @@ final class Alpha {
             }
         }
         if (cached.isEmpty()) {
-            String message = entry.optString("error", "Sin datos de Alpha Vantage");
+            String message = entry.optString("error", L.tr("Sin datos de Alpha Vantage", "No Alpha Vantage data"));
             throw entry.optBoolean("temporary") ? new ApiException(message, 429) : new ApiException(message);
         }
         Close c = parse(cached);
@@ -148,19 +148,19 @@ final class Alpha {
         // el aviso de ráfaga también menciona el cupo diario
         String notice = json.optString("Information", json.optString("Note")).toLowerCase(Locale.ROOT);
         if (days == null && notice.matches("(?s).*(spreading out|per second|per minute).*")) {
-            throw new ApiException("Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos", 429);
+            throw new ApiException(L.tr("Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos", "Too many Alpha Vantage requests in a row. Retrying in a few minutes"), 429);
         }
         if (days == null && json.has("Error Message")) {
-            throw new ApiException("Alpha Vantage no reconoce el valor o la clave");
+            throw new ApiException(L.tr("Alpha Vantage no reconoce el valor o la clave", "Alpha Vantage does not recognise the symbol or the key"));
         }
         if (days == null && notice.matches("(?s).*(per day|daily).*")) {
-            throw new ApiException("Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana");
+            throw new ApiException(L.tr("Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana", "You have used up today's Alpha Vantage requests. Try again tomorrow"));
         }
         // los avisos de cupo y los errores llegan sin serie
-        if (days == null) throw new ApiException("Alpha Vantage no ha dado datos");
+        if (days == null) throw new ApiException(L.tr("Alpha Vantage no ha dado datos", "Alpha Vantage returned no data"));
         List<String> dates = new ArrayList<>();
         for (Iterator<String> i = days.keys(); i.hasNext(); ) dates.add(i.next());
-        if (dates.size() < 2) throw new ApiException("Alpha Vantage no ha dado datos");
+        if (dates.size() < 2) throw new ApiException(L.tr("Alpha Vantage no ha dado datos", "Alpha Vantage returned no data"));
         Collections.sort(dates);
         String date = dates.get(dates.size() - 1);
         JSONObject last = days.getJSONObject(date);
@@ -174,7 +174,7 @@ final class Alpha {
         try {
             c.time = format.parse(date).getTime();
         } catch (ParseException e) {
-            throw new ApiException("Alpha Vantage no ha dado datos");
+            throw new ApiException(L.tr("Alpha Vantage no ha dado datos", "Alpha Vantage returned no data"));
         }
         return c;
     }

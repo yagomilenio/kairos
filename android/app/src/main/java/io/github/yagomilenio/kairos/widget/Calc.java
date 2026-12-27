@@ -256,16 +256,17 @@ final class Calc {
         return out;
     }
 
-    private static DecimalFormat spanish(String pattern) {
-        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(new Locale("es", "ES")));
+    private static DecimalFormat localized(String pattern) {
+        Locale locale = Locale.forLanguageTag(L.tr("es-ES", "en-GB"));
+        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(locale));
     }
 
     static String price(double p) {
         double a = Math.abs(p);
-        if (a >= 1000) return spanish("#,##0").format(p);
-        if (a >= 10) return spanish("0.00").format(p);
-        if (a >= 1) return spanish("0.0000").format(p);
-        return spanish("0.##############").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
+        if (a >= 1000) return localized("#,##0").format(p);
+        if (a >= 10) return localized("0.00").format(p);
+        if (a >= 1) return localized("0.0000").format(p);
+        return localized("0.##############").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
     }
 
     /** Signo de una variación tal como se enseña: 0 si con dos decimales se queda en cero. */
@@ -275,6 +276,6 @@ final class Calc {
 
     static String pct(double v) {
         int sign = sign(v);
-        return (sign > 0 ? "+" : "") + spanish("0.00").format(sign == 0 ? 0 : v) + "%";
+        return (sign > 0 ? "+" : "") + localized("0.00").format(sign == 0 ? 0 : v) + "%";
     }
 }

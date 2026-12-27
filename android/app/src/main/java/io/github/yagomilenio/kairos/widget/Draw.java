@@ -38,7 +38,7 @@ final class Draw {
         d.paint.setColor(dark ? 0xff000000 : 0xffffffff);
         canvas.drawRoundRect(new RectF(0, 0, w, h), 16, 16, d.paint);
         if (data == null || data.assets.isEmpty()) {
-            d.write("Cargando…", w / 2, h / 2 + 4, 13, d.muted, Paint.Align.CENTER, false);
+            d.write(L.tr("Cargando…", "Loading…"), w / 2, h / 2 + 4, 13, d.muted, Paint.Align.CENTER, false);
             return bitmap;
         }
         Asset first = data.assets.get(0);
@@ -80,17 +80,17 @@ final class Draw {
         boolean stock = Config.isStock(a.symbol);
         switch (cfg.period) {
             case TODAY:
-                return "hoy";
+                return L.tr("hoy", "today");
             case TODAY_UTC:
-                return stock ? "hoy" : "hoy UTC";
+                return stock ? L.tr("hoy", "today") : L.tr("hoy UTC", "today UTC");
             case H24:
-                return stock ? "hoy" : "24h";
+                return stock ? L.tr("hoy", "today") : "24h";
             case D7:
                 return "7d";
             case D30:
                 return "30d";
             default:
-                return "gráfica";
+                return L.tr("gráfica", "chart");
         }
     }
 
@@ -146,7 +146,7 @@ final class Draw {
     }
 
     private void list(List<Asset> assets, int count, float w, float h, long updated) {
-        write("Mi lista", PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
+        write(L.tr("Mi lista", "My list"), PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
         write(time(updated), w - PAD - 24, PAD + 10, 10, muted, Paint.Align.RIGHT, false);
         boolean mini = !cfg.mini.equals("none");
         float top = PAD + 18, rowMin = cfg.mini.equals("candle") ? 34 : 28;

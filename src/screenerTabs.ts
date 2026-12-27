@@ -1,8 +1,9 @@
 /** Pestañas de la vista Screener (lógica pura, sin React). */
+import { tr } from './i18n';
 
 export const SCREENER_TABS = [
-  ['crypto', 'Cripto'],
-  ['stocks', 'Acciones'],
+  ['crypto', tr('Cripto', 'Crypto')],
+  ['stocks', tr('Acciones', 'Stocks')],
 ] as const;
 
 export type ScreenerTab = (typeof SCREENER_TABS)[number][0];

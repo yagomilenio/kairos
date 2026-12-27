@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Toronto (TSX) con la clave gratuita de Alpha Vantage: solo cierres (diario, semanal y mensual) y 25 peticiones al día. */
 import { Capacitor } from '@capacitor/core';
 import { getKey } from './keys';
@@ -31,9 +32,9 @@ export class TransientError extends Error {}
 /** Los avisos de cupo llegan en inglés. El de ráfaga también menciona el cupo diario: se mira antes. */
 function noticeError(notice: string): Error {
   if (/spreading out|per second|per minute/i.test(notice)) {
-    return new TransientError('Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos');
+    return new TransientError(tr('Demasiadas consultas seguidas a Alpha Vantage. Se reintentará en unos minutos', 'Too many Alpha Vantage requests in a row. It will retry in a few minutes'));
   }
-  if (/per day|daily/i.test(notice)) return new Error('Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana');
+  if (/per day|daily/i.test(notice)) return new Error(tr('Has agotado las consultas de hoy de Alpha Vantage. Vuelve a intentarlo mañana', 'You have used up today\'s Alpha Vantage requests. Try again tomorrow'));
   return new Error(`Alpha Vantage: ${notice}`);
 }
 const pending = new Map<string, Promise<Candle[]>>();
@@ -69,9 +70,9 @@ export function parseAlphaSeries(body: unknown): Candle[] {
   const b = (body ?? {}) as Record<string, unknown>;
   const name = Object.keys(b).find((k) => k.includes('Time Series'));
   if (!name) {
-    if (b['Error Message']) throw new Error('Alpha Vantage no reconoce el valor o la clave');
+    if (b['Error Message']) throw new Error(tr('Alpha Vantage no reconoce el valor o la clave', 'Alpha Vantage does not recognise the symbol or the key'));
     const notice = b.Information ?? b.Note;
-    throw typeof notice === 'string' ? noticeError(notice) : new Error('Respuesta no válida de Alpha Vantage');
+    throw typeof notice === 'string' ? noticeError(notice) : new Error(tr('Respuesta no válida de Alpha Vantage', 'Invalid response from Alpha Vantage'));
   }
   const rows = Object.entries(b[name] as Record<string, Record<string, string>>)
     .map(([date, v]) => ({
@@ -84,7 +85,7 @@ export function parseAlphaSeries(body: unknown): Candle[] {
     }))
     .sort((a, z) => a.time - z.time);
   // una serie vacía no se guarda en caché como si fuera buena
-  if (rows.length === 0) throw new Error('Alpha Vantage no tiene datos de este valor');
+  if (rows.length === 0) throw new Error(tr('Alpha Vantage no tiene datos de este valor', 'Alpha Vantage has no data for this symbol'));
   return rows;
 }
 
@@ -158,7 +159,7 @@ function noteFailure(failKey: string, error: Error): void {
 async function fetchSeries(symbol: string, interval: Interval, limit: number): Promise<Candle[]> {
   const parts = stockParts(symbol);
   const fn = SERIES[interval];
-  if (!parts || !fn) throw new Error(`Alpha Vantage no ofrece velas de ${interval} para ${symbol}`);
+  if (!parts || !fn) throw new Error(tr(`Alpha Vantage no ofrece velas de ${interval} para ${symbol}`, `Alpha Vantage has no ${interval} candles for ${symbol}`));
   const id = cacheId(parts.ticker, interval);
   const hit = readCache(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows.slice(-limit);

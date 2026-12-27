@@ -1,4 +1,5 @@
 import type { KV } from './drawings';
+import type { Candle } from './indicators';
 
 /** Alertas de precio: lógica pura y persistencia por símbolo. Sin backend: en la web solo evalúan con la pestaña abierta; en Android también AlertWorker. */
 
@@ -12,6 +13,12 @@ export interface PriceAlert {
   createdAt: number;
   /** Marca de tiempo del disparo; null mientras siga activa. */
   firedAt: number | null;
+  /** Última comprobación del precio; es lo que se muestra. */
+  checkedAt?: number;
+  /** Hasta cuándo se han mirado máximos y mínimos. */
+  barsAt?: number;
+  /** Última comprobación hecha por el backend opcional. */
+  serverCheckedAt?: number;
 }
 
 export const alertsKey = (symbol: string): string => `kairos:alerts:${symbol.toUpperCase()}`;
@@ -46,6 +53,33 @@ export function evaluateAlerts(
     return done;
   });
   return fired.length ? { alerts: next, fired } : { alerts, fired };
+}
+
+const MINUTE_MS = 60_000;
+/** Máximo de velas por petición a Binance: unas 16 horas. */
+const MAX_BARS = 1000;
+
+/** Velas de 1 minuto que hay que pedir para no dejar huecos en las alertas activas. */
+export function barsNeeded(alerts: PriceAlert[], now: number): number {
+  const since = Math.min(...alerts.filter((a) => a.firedAt === null).map((a) => a.barsAt ?? a.createdAt));
+  if (!Number.isFinite(since)) return 0;
+  return Math.max(1, Math.min(Math.floor(now / MINUTE_MS) - Math.floor(since / MINUTE_MS) + 1, MAX_BARS));
+}
+
+/**
+ * Evalúa con el máximo y el mínimo de las velas. Una vela abierta antes de crear la alerta
+ * lleva precios que no cuentan. Misma regla que en el servidor.
+ */
+export function evaluateBars(alerts: PriceAlert[], symbol: string, bars: Candle[], now: number): EvalResult {
+  const fired: PriceAlert[] = [];
+  const next = alerts.map((a) => {
+    if (a.firedAt !== null || a.symbol !== symbol) return a;
+    const hit = bars.some((b) => b.time >= a.createdAt && reached(a.dir, a.price, a.dir === 'above' ? b.high : b.low));
+    const done = { ...a, checkedAt: now, barsAt: now, firedAt: hit ? now : null };
+    if (hit) fired.push(done);
+    return done;
+  });
+  return { alerts: next, fired };
 }
 
 /** Un nivel igual al precio actual no se admite: ya estaría alcanzado. */
@@ -84,6 +118,9 @@ function sanitize(raw: unknown, symbol: string): PriceAlert[] {
       price: o.price,
       createdAt: typeof o.createdAt === 'number' && Number.isFinite(o.createdAt) ? o.createdAt : 0,
       firedAt: typeof o.firedAt === 'number' && Number.isFinite(o.firedAt) ? o.firedAt : null,
+      ...(typeof o.checkedAt === 'number' && Number.isFinite(o.checkedAt) ? { checkedAt: o.checkedAt } : {}),
+      ...(typeof o.serverCheckedAt === 'number' && Number.isFinite(o.serverCheckedAt) ? { serverCheckedAt: o.serverCheckedAt } : {}),
+      ...(typeof o.barsAt === 'number' && Number.isFinite(o.barsAt) ? { barsAt: o.barsAt } : {}),
     });
   }
   return out;
@@ -125,6 +162,26 @@ function storedSymbols(store: AlertStore): string[] {
 /** Alertas sin disparar de todos los símbolos. */
 export function activeAlerts(store: AlertStore): PriceAlert[] {
   return storedSymbols(store).flatMap((s) => loadAlerts(store, s).filter((a) => a.firedAt === null));
+}
+
+/** Apunta la última comprobación de las alertas activas. */
+export const markChecked = (alerts: PriceAlert[], now: number): PriceAlert[] =>
+  alerts.map((a) => (a.firedAt === null ? { ...a, checkedAt: now } : a));
+
+/** Apunta cuándo miró el servidor cada alerta (id local → hora). Devuelve si ha cambiado algo. */
+export function markServerChecked(store: AlertStore, checked: Record<string, number>): boolean {
+  let changed = false;
+  for (const symbol of storedSymbols(store)) {
+    let dirty = false;
+    const next = loadAlerts(store, symbol).map((a) => {
+      const at = checked[a.id];
+      if (at === undefined || a.serverCheckedAt === at) return a;
+      dirty = true;
+      return { ...a, serverCheckedAt: at };
+    });
+    if (dirty) changed = saveAlerts(store, symbol, next) || changed;
+  }
+  return changed;
 }
 
 /** Apunta las alertas que el móvil ha disparado (id → hora). Devuelve si ha cambiado algo. */

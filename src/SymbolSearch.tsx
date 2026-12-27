@@ -1,13 +1,14 @@
+import { tr } from './i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } from './search';
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
 import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
-import { toneClass } from './format';
+import { LOCALE, toneClass } from './format';
 
-const price = new Intl.NumberFormat('es-ES', { maximumSignificantDigits: 6 });
-const pct = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
+const price = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 6 });
+const pct = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 /** Los precios caducan: pasado este tiempo se vuelve a pedir la lista al abrir. */
 const STALE_MS = 60_000;
@@ -106,7 +107,8 @@ export function SymbolSearch({ value, onSelect }: Props) {
         ref={input}
         className="sym"
         role="combobox"
-        aria-label="Símbolo"
+        enterKeyHint="search"
+        aria-label={tr('Símbolo', 'Symbol')}
         aria-expanded={open}
         aria-controls="search-results"
         aria-activedescendant={open && results[active] ? `search-${results[active].symbol}` : undefined}
@@ -149,7 +151,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
         }}
       />
       {open && (
-        <ul id="search-results" className="search-results" role="listbox" aria-label="Resultados">
+        <ul id="search-results" className="search-results" role="listbox" aria-label={tr('Resultados', 'Results')}>
           {results.map((m, i) => (
             <li
               key={m.symbol}
@@ -170,7 +172,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{m.name}</span>
                   <span />
-                  <span className="muted num">{(m.kind ?? 'Acción') + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : '')}</span>
+                  <span className="muted num">{(m.kind === 'Fondo' ? tr('Fondo', 'Fund') : (m.kind ?? tr('Acción', 'Stock'))) + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : '')}</span>
                 </>
               ) : (
                 <>
@@ -180,15 +182,15 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{marketName(m.base)}</span>
                   <span className="num">{price.format(m.price)}</span>
-                  <span className={`num ${toneClass(m.changePct)}`}>{pct.format(m.changePct)} %</span>
+                  <span className={`num ${toneClass(m.changePct)}`}>{pct.format(m.changePct)}{tr(' %', '%')}</span>
                 </>
               )}
             </li>
           ))}
-          {remote.error && remote.query === query && <li className="muted empty">No se ha podido buscar en las acciones.</li>}
+          {remote.error && remote.query === query && <li className="muted empty">{tr('No se ha podido buscar en las acciones.', 'Could not search stocks.')}</li>}
           {results.length === 0 && (
             <li className="muted empty">
-              {failed ? 'No se pudo cargar la lista. Escribe el símbolo y pulsa Intro.' : markets.length === 0 ? 'Cargando…' : 'Sin resultados'}
+              {failed ? tr('No se pudo cargar la lista. Escribe el símbolo y pulsa Intro.', 'Could not load the list. Type the symbol and press Enter.') : markets.length === 0 ? tr('Cargando…', 'Loading…') : tr('Sin resultados', 'No results')}
             </li>
           )}
         </ul>

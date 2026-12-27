@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Precios de acciones en euros: cada vela se divide por el cambio EURUSDT de Binance de su fecha. */
 import { useEffect, useMemo, useState } from 'react';
 import { backfillLimit, candleCloseTime, fetchKlines, MAX_KLINES, mergeCandles, type Interval } from './binance';
@@ -65,7 +66,7 @@ export function useEur(bars: Candle[], interval: Interval, active: boolean) {
           setError(null);
         },
         (e: unknown) => {
-          if (!off) setError(`No se pudo obtener el cambio EUR/USD: ${errMsg(e)}`);
+          if (!off) setError(tr(`No se pudo obtener el cambio EUR/USD: ${errMsg(e)}`, `Could not get the EUR/USD rate: ${errMsg(e)}`));
         },
       );
     void load();

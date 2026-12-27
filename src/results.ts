@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Mezcla en el buscador los pares de Binance y las acciones. */
 import type { Market } from './search';
 import { CA_STOCK_PREFIX, STOCK_PREFIX, type StockMatch } from './stockSymbol';
@@ -35,10 +36,11 @@ const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 function matchesName(name: string, query: string): boolean {
   const q = compact(query);
   const words = name.split(/[^A-Za-z0-9]+/);
-  return q !== '' && words.some((_, i) => compact(words.slice(i).join('')).startsWith(q));
+  // «ETF» es el tipo de producto: a medio escribir colaría SPY al buscar «ET».
+  return q !== '' && words.some((word, i) => (word !== 'ETF' || q.startsWith(word)) && compact(words.slice(i).join('')).startsWith(q));
 }
 
-const UNKNOWN = 'Buscar como acción';
+const UNKNOWN = tr('Buscar como acción', 'Search as a stock');
 
 /** Lo del buscador sustituye a lo local, y la entrada genérica queda al final para que Intro no la elija antes. */
 export function combineStocks(local: readonly StockMatch[], found: readonly StockMatch[]): StockMatch[] {

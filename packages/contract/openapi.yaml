@@ -178,6 +178,7 @@ components:
           properties:
             id: { type: string }
             triggeredAt: { type: integer, format: int64, description: Epoch en milisegundos }
+            checkedAt: { type: integer, format: int64, description: Última comprobación del precio en epoch de milisegundos }
     Error:
       type: object
       required: [code, message]

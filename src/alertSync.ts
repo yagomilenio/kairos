@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { ApiError, createClient, type KairosClient, type Provider } from '../packages/contract/src/client';
 import { timeoutSignal } from './abort';
-import { activeAlerts, markFired, type PriceAlert } from './alerts';
+import { activeAlerts, markFired, markServerChecked, type PriceAlert } from './alerts';
 import { apiUrl } from './apiSource';
 import { stockParts } from './stockSymbol';
 import { alertText, type AlertNotice } from './useAlerts';
@@ -75,6 +75,12 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
       fired.push({ ...a, firedAt: at });
     }
     if (fired.length) markFired(store, times);
+    const checked: Record<string, number> = {};
+    for (const a of active) {
+      const at = remote.get(state.ids[a.id])?.checkedAt;
+      if (at !== undefined) checked[a.id] = at;
+    }
+    markServerChecked(store, checked);
 
     const pending = active.filter((a) => !(a.id in times));
     const ids: Record<string, string> = {};
@@ -117,10 +123,12 @@ export function useServerAlerts() {
     const round = async () => {
       const fired = await syncAlerts(localStorage, url, connect);
       const fresh = fired.filter((a) => !shown.has(a.id));
-      if (stopped || !fresh.length) return;
+      if (stopped) return;
+      // Siempre: hay que releer la hora de la última comprobación.
+      window.dispatchEvent(new Event(ALERTS_FIRED));
+      if (!fresh.length) return;
       for (const a of fresh) shown.add(a.id);
       setNotices((n) => [...n, ...fresh.map((a) => ({ id: a.id, text: alertText(a) }))]);
-      window.dispatchEvent(new Event(ALERTS_FIRED));
       window.dispatchEvent(new Event(ALERTS_SAVED));
     };
     const run = async () => {

@@ -1,12 +1,13 @@
+import { tr } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alphaStale } from './alphavantage';
 import { saveAlertsTracked } from './backup';
 import type { Interval } from './binance';
-import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, newAlert, type PriceAlert } from './alerts';
+import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAlertId, markChecked, newAlert, type PriceAlert } from './alerts';
 import { exact } from './format';
 import type { Candle } from './indicators';
 import { symbolLabel } from './stockSymbol';
-import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission } from './widgetSync';
+import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission, leftToPhone } from './widgetSync';
 
 export interface AlertNotice {
   id: string;
@@ -14,7 +15,7 @@ export interface AlertNotice {
 }
 
 export const alertText = (a: PriceAlert): string =>
-  `${symbolLabel(a.symbol)}: el precio ${a.dir === 'above' ? 'ha subido hasta' : 'ha bajado hasta'} ${exact(a.price)}`;
+  `${symbolLabel(a.symbol)}: ${a.dir === 'above' ? tr('el precio ha subido hasta', 'price rose to') : tr('el precio ha bajado hasta', 'price fell to')} ${exact(a.price)}`;
 
 /**
  * Estado y efectos de las alertas del símbolo activo.
@@ -74,10 +75,17 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
       t.armed = true;
       return;
     }
-    if (!t.armed || stale) return;
+    if (!t.armed || stale || leftToPhone()) return;
     const r = evaluateAlerts(alertsRef.current, symbol, price, Date.now());
-    if (!r.fired.length) return;
-    commit(r.alerts);
+    const next = markChecked(r.alerts, Date.now());
+    if (!r.fired.length) {
+      // Solo la marca de comprobación: sin avisar de un cambio que dispare otra sincronización.
+      alertsRef.current = next;
+      setSt({ symbol, alerts: next });
+      if (next.length) saveAlertsTracked(localStorage, symbol, next);
+      return;
+    }
+    commit(next);
     const shown: AlertNotice[] = r.fired.map((a) => ({ id: a.id, text: alertText(a) }));
     setNotices((n) => [...n, ...shown]);
   }, [symbol, price, stale, commit]);
@@ -85,11 +93,14 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const add = useCallback(
     (level: number): boolean => {
       if (price === null || !canCreateAlert(level, price)) return false;
-      commit([...alertsRef.current, newAlert(symbol, inferDir(level, price), level, Date.now(), makeAlertId())]);
+      const now = Date.now();
+      const created = newAlert(symbol, inferDir(level, price), level, now, makeAlertId());
+      // El nivel se acaba de comparar con el precio actual: cuenta como comprobación.
+      commit([...alertsRef.current, stale ? created : { ...created, checkedAt: now }]);
       askAlertPermission();
       return true;
     },
-    [price, symbol, commit],
+    [price, symbol, stale, commit],
   );
 
   const remove = useCallback((id: string) => commit(alertsRef.current.filter((a) => a.id !== id)), [commit]);

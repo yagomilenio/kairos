@@ -7,15 +7,16 @@ import { Intro, useScrollEffects } from './Intro';
 import { Journey } from './Journey';
 import { Logo } from './Logo';
 import { errMsg } from './errMsg';
+import { tr } from './i18n';
 
 export const CHARTS_HASH = '#/graficas';
 
 const FEATURES = [
-  ['Dibujo', 'Tendencias, niveles, Fibonacci y texto, con deshacer y rehacer.'],
-  ['Alertas', 'El precio alcanza o cruza tu nivel y te avisa, con la pestaña abierta.'],
-  ['Screener', 'Toda tu watchlist en una tabla, con las columnas que elijas.'],
-  ['Exportar', 'Llévate el gráfico en PNG o los datos en CSV.'],
-  ['Acciones', 'EE. UU. con tu clave gratuita de Twelve Data; Toronto, con la de Alpha Vantage.'],
+  [tr('Dibujo', 'Drawing'), tr('Tendencias, niveles, Fibonacci y texto, con deshacer y rehacer.', 'Trend lines, levels, Fibonacci and text, with undo and redo.')],
+  [tr('Alertas', 'Alerts'), tr('El precio alcanza o cruza tu nivel y te avisa, con la pestaña abierta.', 'Price reaches or crosses your level and you get notified, with the tab open.')],
+  ['Screener', tr('Toda tu watchlist en una tabla, con las columnas que elijas.', 'Your whole watchlist in one table, with the columns you choose.')],
+  [tr('Exportar', 'Export'), tr('Llévate el gráfico en PNG o los datos en CSV.', 'Take the chart as PNG or the data as CSV.')],
+  [tr('Acciones', 'Stocks'), tr('EE. UU. con tu clave gratuita de Twelve Data; Toronto, con la de Alpha Vantage.', 'US with your free Twelve Data key; Toronto with your Alpha Vantage key.')],
 ] as const;
 
 export function Home() {
@@ -33,11 +34,11 @@ export function Home() {
     try {
       if (!isSignedIn()) await signIn();
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
-      setSync({ busy: false, msg: 'Sincronizado' });
+      setSync({ busy: false, msg: tr('Sincronizado', 'Synced') });
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
         invalidateToken();
-        setSync({ busy: false, msg: 'La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.' });
+        setSync({ busy: false, msg: tr('La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.', 'Your Google session has expired. Sign in again to continue.') });
         return;
       }
       setSync({ busy: false, msg: errMsg(e) });
@@ -49,17 +50,17 @@ export function Home() {
       <header className="home-top">
         <Logo />
         <a className="cta" href={CHARTS_HASH}>
-          Abrir las gráficas
+          {tr('Abrir las gráficas', 'Open the charts')}
         </a>
       </header>
       <Intro />
       <Journey />
       <main>
         <section className="home-hero">
-          <h1>Lee el mercado y elige tu momento.</h1>
-          <p>Gráficos de velas en el navegador, con dibujo, indicadores, alertas y replay. Sin cuenta obligatoria.</p>
+          <h1>{tr('Lee el mercado y elige tu momento.', 'Read the market and pick your moment.')}</h1>
+          <p>{tr('Gráficos de velas en el navegador, con dibujo, indicadores, alertas y replay. Sin cuenta obligatoria.', 'Candlestick charts in the browser, with drawing, indicators, alerts and replay. No account required.')}</p>
           <a className="cta" href={CHARTS_HASH}>
-            Empezar ahora
+            {tr('Empezar ahora', 'Start now')}
           </a>
         </section>
         <Demo />
@@ -74,20 +75,20 @@ export function Home() {
         {syncAvailable() && (
           <section className="home-setup">
             <div className="home-option">
-              <span role="status">{sync.msg ?? 'Tus dibujos y ajustes, en tu Google Drive.'}</span>
+              <span role="status">{sync.msg ?? tr('Tus dibujos y ajustes, en tu Google Drive.', 'Your drawings and settings, in your Google Drive.')}</span>
               <button className="on" onClick={google} disabled={sync.busy}>
-                {sync.busy ? 'Sincronizando…' : 'Entrar con Google'}
+                {sync.busy ? tr('Sincronizando…', 'Syncing…') : tr('Entrar con Google', 'Sign in with Google')}
               </button>
             </div>
           </section>
         )}
         <section className="home-end">
           <a className="cta" href={CHARTS_HASH}>
-            Abrir las gráficas
+            {tr('Abrir las gráficas', 'Open the charts')}
           </a>
         </section>
       </main>
-      <footer className="muted">Los datos y las alertas son orientativos; no son una recomendación de inversión.</footer>
+      <footer className="muted">{tr('Los datos y las alertas son orientativos; no son una recomendación de inversión.', 'Data and alerts are indicative only, not investment advice.')}</footer>
     </div>
   );
 }

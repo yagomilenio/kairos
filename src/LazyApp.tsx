@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 
 // Las gráficas (y su librería) se descargan solo al entrar en ellas, no con la portada.
@@ -14,9 +15,9 @@ class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert">
-        <p>No se han podido cargar las gráficas.</p>
-        <button onClick={() => location.reload()}>Recargar</button>
+      <div role="alert" className="load-error">
+        <p>{tr('No se han podido cargar las gráficas.', 'Could not load the charts.')}</p>
+        <button onClick={() => location.reload()}>{tr('Recargar', 'Reload')}</button>
       </div>
     );
   }
@@ -25,7 +26,7 @@ class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 export function LazyApp() {
   return (
     <LoadBoundary>
-      <Suspense fallback={<p role="status">Cargando…</p>}>
+      <Suspense fallback={<p role="status">{tr('Cargando…', 'Loading…')}</p>}>
         <App />
       </Suspense>
     </LoadBoundary>

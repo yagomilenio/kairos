@@ -36,6 +36,19 @@ final class AlertRule {
         return fired.containsAll(ids);
     }
 
+    /** Velas de 1 minuto desde «since», como mucho las que da una petición. */
+    static int barsNeeded(long since, long now) {
+        return (int) Math.max(1, Math.min(now / 60_000 - since / 60_000 + 1, 1000));
+    }
+
+    /** ¿Se tocó el nivel en alguna vela abierta después de crear la alerta? Misma regla que en la web. */
+    static boolean touched(String dir, double level, long createdAt, List<Bar> bars) {
+        for (Bar bar : bars) {
+            if (bar.t >= createdAt && reached(dir, level, "above".equals(dir) ? bar.h : bar.l)) return true;
+        }
+        return false;
+    }
+
     /** «dir» es «above» o «below», como la guarda la web al crear la alerta. */
     static boolean reached(String dir, double level, double price) {
         if (!(level > 0) || !(price > 0) || Double.isInfinite(price)) return false;

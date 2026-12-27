@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
@@ -63,7 +64,7 @@ export async function searchStocks(query: string, signal?: AbortSignal): Promise
   const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
   const body = (await res.json()) as { status?: string; message?: string } | null;
-  if (body?.status === 'error') throw new Error(body.message ?? 'Respuesta no válida de Twelve Data');
+  if (body?.status === 'error') throw new Error(body.message ?? tr('Respuesta no válida de Twelve Data', 'Invalid response from Twelve Data'));
   return parseStockSearch(body);
 }
 
@@ -81,9 +82,9 @@ interface Series {
 export function parseSeries(body: unknown): Candle[] {
   const s = (body ?? {}) as Series;
   if (s.status === 'error' || !Array.isArray(s.values)) {
-    if (s.code === 401) throw new PermanentError('Clave de Twelve Data no válida');
+    if (s.code === 401) throw new PermanentError(tr('Clave de Twelve Data no válida', 'Invalid Twelve Data key'));
     const Failure = [400, 403, 404].includes(s.code ?? 0) ? PermanentError : Error;
-    throw new Failure(s.message ?? 'Respuesta no válida de Twelve Data');
+    throw new Failure(s.message ?? tr('Respuesta no válida de Twelve Data', 'Invalid response from Twelve Data'));
   }
   return s.values
     .map((v) => ({
@@ -100,9 +101,9 @@ export function parseSeries(body: unknown): Candle[] {
 
 export function seriesUrl(symbol: string, interval: Interval, key: string, limit = 1000, endTime?: number): string {
   const tdInterval = TD_INTERVALS[interval];
-  if (!tdInterval) throw new Error(`Twelve Data no ofrece velas de ${interval}`);
+  if (!tdInterval) throw new Error(tr(`Twelve Data no ofrece velas de ${interval}`, `Twelve Data has no ${interval} candles`));
   const parts = stockParts(symbol);
-  if (!parts) throw new Error(`Símbolo de acción no válido: ${symbol}`);
+  if (!parts) throw new Error(tr(`Símbolo de acción no válido: ${symbol}`, `Invalid stock symbol: ${symbol}`));
   const p = new URLSearchParams({
     symbol: parts.ticker,
     country: parts.country,
@@ -124,7 +125,7 @@ export async function fetchStockCandles(
   endTime?: number,
   signal?: AbortSignal,
 ): Promise<Candle[]> {
-  if (!key) throw new Error('Falta tu clave de Twelve Data');
+  if (!key) throw new Error(tr('Falta tu clave de Twelve Data', 'Your Twelve Data key is missing'));
   const url = seriesUrl(symbol, interval, key, limit, endTime);
   return withLimit<Candle[]>(
     key,
@@ -137,7 +138,7 @@ export async function fetchStockCandles(
       if (res.status === 429 || body?.code === 429) return { limited: limitKind(body?.message) };
       const candles = parseSeries(body);
       // Sin velas en la primera carga no hay nada que enseñar; al paginar hacia atrás solo significa que no hay más.
-      if (!candles.length && endTime === undefined) throw new PermanentError('Twelve Data no tiene precios de este símbolo');
+      if (!candles.length && endTime === undefined) throw new PermanentError(tr('Twelve Data no tiene precios de este símbolo', 'Twelve Data has no prices for this symbol'));
       return { value: candles };
     },
     signal,

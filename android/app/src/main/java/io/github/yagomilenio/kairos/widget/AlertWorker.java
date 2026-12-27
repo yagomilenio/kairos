@@ -88,6 +88,9 @@ public final class AlertWorker extends Worker {
             boolean stocks = Calc.alertStocksDue(prefs.getLong("alertStocksAt", 0), now, symbols);
             // con la hora de cada respuesta obtenida con la bolsa cerrada
             JSONObject answered = new JSONObject(prefs.getString("alertStocksAnswered", "{}"));
+            // hasta dónde se han mirado las velas de cada alerta; se reescribe sin las borradas
+            JSONObject barsAt = new JSONObject(prefs.getString("alertBarsAt", "{}"));
+            JSONObject nextBarsAt = new JSONObject();
             int start = AlertRule.start(ids, prefs.getString("alertCursor", ""));
             for (int i = 0; i < alerts.length(); i++) {
                 JSONObject alert = alerts.getJSONObject((start + i) % alerts.length());
@@ -104,13 +107,31 @@ public final class AlertWorker extends Worker {
                         if (api.closePending) complete = false;
                         else if (!open) answered.put(id, now);
                     }
-                    if (!AlertRule.reached(alert.getString("dir"), alert.getDouble("price"), price)) continue;
+                    String dir = alert.getString("dir");
+                    double level = alert.getDouble("price");
+                    boolean hit = AlertRule.reached(dir, level, price);
+                    long createdAt = alert.optLong("createdAt");
+                    // sin fecha de creación no se sabe qué velas cuentan
+                    if (!Config.isStock(symbol) && createdAt > 0) {
+                        long since = Math.max(createdAt, Math.max(alert.optLong("barsAt"), barsAt.optLong(id)));
+                        nextBarsAt.put(id, since);
+                        long at = System.currentTimeMillis();
+                        try {
+                            List<Bar> bars = api.minutes(symbol, AlertRule.barsNeeded(since, at));
+                            hit |= AlertRule.touched(dir, level, createdAt, bars);
+                            nextBarsAt.put(id, at);
+                        } catch (ApiException | IOException | JSONException e) {
+                            // la marca no avanza: la ronda siguiente cubre el hueco
+                        }
+                    }
+                    if (!hit) continue;
                 } catch (ApiException | IOException | JSONException e) {
                     if (Config.isStock(symbol) && AlertRule.retrySoon(e)) complete = false;
                     continue;
                 }
                 fire(c, id, symbol, alert.getString("text"));
             }
+            prefs.edit().putString("alertBarsAt", nextBarsAt.toString()).apply();
             // si la clave ha cambiado durante la ronda, lo respondido ya no vale
             if (prefs.getInt("alertKeyChanges", 0) != keyChanges) stocks = false;
             if (stocks && complete) prefs.edit().putLong("alertStocksAt", now).remove("alertStocksAnswered").apply();
@@ -148,7 +169,7 @@ public final class AlertWorker extends Worker {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                    new NotificationChannel(CHANNEL, "Alertas de precio", NotificationManager.IMPORTANCE_HIGH));
+                    new NotificationChannel(CHANNEL, L.tr("Alertas de precio", "Price alerts"), NotificationManager.IMPORTANCE_HIGH));
             // con el canal silenciado no se vería: la alerta sigue pendiente
             if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         }

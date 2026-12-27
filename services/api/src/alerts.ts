@@ -5,6 +5,9 @@ import { ServiceError, type Adapter } from './providers/common';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+/** Máximo de velas por consulta: unas 16 horas sin mirar. */
+const MAX_BARS = 1000;
 
 /** Topes conservadores: registrar un dispositivo no requiere cuenta. */
 export const DEFAULT_LIMITS = { devices: 100, perDevice: 20, total: 200 };
@@ -87,31 +90,50 @@ export function createAlertStore({ file, now = Date.now, limits, perDay = {} }: 
     return alerts;
   };
 
+  /**
+   * Velas de 1 minuto desde la comprobación más antigua pendiente: un toque entre dos consultas no se ve
+   * en el último precio. Solo Binance: en los demás gastarían cupo diario. `null` si fallan.
+   */
+  const barsFor = async (provider: string, symbol: string, adapter: Adapter, alerts: StoredAlert[]) => {
+    if (provider !== 'binance') return [];
+    const since = Math.min(...alerts.map((a) => a.checkedAt ?? a.createdAt));
+    const limit = Math.min(Math.floor(now() / MINUTE_MS) - Math.floor(since / MINUTE_MS) + 1, MAX_BARS);
+    try {
+      return await adapter.candles({ symbol, interval: '1m', limit });
+    } catch {
+      return null;
+    }
+  };
+
   /** Una consulta por símbolo, lo vigilen las alertas que lo vigilen. Un fallo del proveedor las deja activas. */
   const evaluate = async (alerts: StoredAlert[], adapters: ReadonlyMap<string, Adapter>) => {
     const active = alerts.filter((a) => a.triggeredAt === undefined);
     const quotes = new Map(active.map((a) => [`${a.provider} ${a.symbol}`, a]));
-    let fired = false;
+    let changed = false;
     await Promise.allSettled(
       [...quotes.values()].map(async ({ provider, symbol }) => {
         const adapter = adapters.get(provider);
         const entry = adapter && quoteFor(provider, symbol, adapter);
         if (!entry) return;
         const quote = await entry.quote;
-        for (const a of active) {
-          if (a.provider !== provider || a.symbol !== symbol || a.triggeredAt !== undefined) continue;
+        const watching = active.filter((a) => a.provider === provider && a.symbol === symbol);
+        const bars = await barsFor(provider, symbol, adapter, watching);
+        for (const a of watching) {
+          if (a.triggeredAt !== undefined) continue;
           // Una respuesta guardada de antes de crear la alerta no vale para ella.
           if (entry.at < a.createdAt) continue;
           // Un cierre de días anteriores a la alerta no la dispara.
           if (quote.time < a.createdAt - DAY_MS) continue;
-          if (a.direction === 'above' ? quote.price >= a.price : quote.price <= a.price) {
-            a.triggeredAt = now();
-            fired = true;
-          }
+          // Una vela abierta antes de crear la alerta lleva precios que no cuentan.
+          const since = (bars ?? []).filter((b) => b.time >= a.createdAt);
+          const price = a.direction === 'above' ? Math.max(quote.price, ...since.map((b) => b.high)) : Math.min(quote.price, ...since.map((b) => b.low));
+          if (a.direction === 'above' ? price >= a.price : price <= a.price) a.triggeredAt = now();
+          if (bars) a.checkedAt = entry.at;
+          changed ||= bars !== null || a.triggeredAt !== undefined;
         }
       }),
     );
-    if (fired) save();
+    if (changed) save();
   };
 
   return {

@@ -166,6 +166,11 @@ export interface components {
              * @description Epoch en milisegundos
              */
             triggeredAt?: number;
+            /**
+             * Format: int64
+             * @description Última comprobación del precio en epoch de milisegundos
+             */
+            checkedAt?: number;
         };
         Error: {
             /** @enum {string} */

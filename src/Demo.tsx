@@ -1,13 +1,14 @@
 /** Vídeo de la app en uso, con un titular y capítulos sincronizados con lo que se ve. */
+import { tr } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 
 // [segundo del vídeo en que empieza, capítulo, titular]
 const CHAPTERS = [
-  [0, 'Velas', 'Del minuto al mes, en un clic.'],
-  [5, 'Multigráfica', 'Varias temporalidades a la vez.'],
-  [12, 'Mercados', 'Salta de un símbolo a otro.'],
-  [15.9, 'Indicadores', 'Añade contexto sin salir de la gráfica.'],
-  [23.5, 'Replay', 'Ensaya barra a barra.'],
+  [0, tr('Velas', 'Candles'), tr('Del minuto al mes, en un clic.', 'From one minute to one month, in one click.')],
+  [5, tr('Multigráfica', 'Multi-chart'), tr('Varias temporalidades a la vez.', 'Several timeframes at once.')],
+  [12, tr('Mercados', 'Markets'), tr('Salta de un símbolo a otro.', 'Jump from one symbol to another.')],
+  [15.9, tr('Indicadores', 'Indicators'), tr('Añade contexto sin salir de la gráfica.', 'Add context without leaving the chart.')],
+  [23.5, 'Replay', tr('Ensaya barra a barra.', 'Practice bar by bar.')],
 ] as const;
 
 export function Demo() {
@@ -47,7 +48,7 @@ export function Demo() {
           poster="demo.jpg"
           width={1280}
           height={800}
-          aria-label="Demostración de las gráficas de Kairos"
+          aria-label={tr('Demostración de las gráficas de Kairos', 'Demo of Kairos charts')}
           preload="metadata"
           controls={still}
           muted
