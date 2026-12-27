@@ -21,7 +21,7 @@ export function LimitNotice() {
     return () => clearInterval(id);
   }, [limit]);
 
-  if (!limit || limit.kind !== 'day' || !limitVisible(limit, stockKey(), now)) {
+  if (!limit || limit.kind === 'minute' || !limitVisible(limit, stockKey(), now)) {
     const used = usedToday(localStorage, now);
     if (used < WARN_AT) return null;
     return (

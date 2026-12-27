@@ -16,8 +16,8 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
   const hint = alertHint(text, level, api.price);
   const mobile = useRef<HTMLDialogElement>(null);
 
-  const submit = () => {
-    if (api.add(level)) setText('');
+  const submit = async () => {
+    if (await api.add(level)) setText('');
   };
 
   return (
@@ -56,11 +56,11 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
         {api.alerts.map((a) => (
           <li key={a.id} className={a.firedAt !== null ? 'fired' : ''}>
             <span>
-              {a.dir === 'above' ? '▲' : '▼'} {exact(a.price)}
+              {a.dir === 'above' ? '▲' : '▼'} {a.line ? tr('Línea dibujada', 'Drawn line') : exact(a.price)}
               {a.firedAt !== null && tr(' · disparada', ' · triggered')}
               {a.firedAt === null && <small className="alert-checked">{checkedText(a)}</small>}
             </span>
-            <button className="x" aria-label={`${tr('Borrar alerta', 'Delete alert')} ${exact(a.price)}`} onClick={(e) => {
+            <button className="x" aria-label={a.line ? tr('Borrar aviso de línea', 'Delete line alert') : `${tr('Borrar alerta', 'Delete alert')} ${exact(a.price)}`} onClick={(e) => {
               focusAfterRemove(e.currentTarget, 'input, .alerts-mobile');
               api.remove(a.id);
             }}>

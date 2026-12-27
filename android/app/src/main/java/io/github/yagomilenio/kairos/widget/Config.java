@@ -20,6 +20,10 @@ final class Config {
     /** Minigráfica de la lista: none, line o candle */
     String mini = "line";
     boolean sma, ema, bollinger, volume, rsi;
+    /** Líneas y marcas dibujadas en la app. */
+    boolean drawings;
+    /** No se guarda: se rellena al pintar. */
+    org.json.JSONArray marks;
     /** light, dark o system */
     String theme = "light";
     /** Minutos entre actualizaciones; 0 = solo a mano. */
@@ -53,6 +57,7 @@ final class Config {
                     .put("bollinger", bollinger)
                     .put("volume", volume)
                     .put("rsi", rsi)
+                    .put("drawings", drawings)
                     .put("theme", theme)
                     .put("refreshMin", refreshMin)
                     .toString();
@@ -75,6 +80,7 @@ final class Config {
         c.bollinger = o.optBoolean("bollinger");
         c.volume = o.optBoolean("volume");
         c.rsi = o.optBoolean("rsi");
+        c.drawings = o.optBoolean("drawings");
         c.theme = o.optString("theme", c.theme);
         c.refreshMin = o.optInt("refreshMin", c.refreshMin);
         return c;

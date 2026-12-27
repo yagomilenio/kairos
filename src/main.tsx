@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { setReserve } from './rateLimit';
+import { widgetBridge } from './widgetBridge';
 import './storageFallback';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,3 +27,5 @@ void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE]).then((
     </StrictMode>,
   );
 });
+
+if (Capacitor.getPlatform() === 'android') setReserve((used) => widgetBridge.reserve({ used }).then((r) => r.calls));

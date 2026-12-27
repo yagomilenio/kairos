@@ -1,9 +1,32 @@
-import type { KV } from './drawings';
+import type { Anchor, DrawingKind, KV } from './drawings';
 import type { Candle } from './indicators';
+import { isStockSymbol } from './stockSymbol';
 
 /** Alertas de precio: lógica pura y persistencia por símbolo. Sin backend: en la web solo evalúan con la pestaña abierta; en Android también AlertWorker. */
 
 export type AlertDir = 'above' | 'below';
+
+export const LINE_KINDS: readonly DrawingKind[] = ['trend', 'ray', 'extended', 'arrow', 'hline'];
+
+/** Línea dibujada cuyo cruce avisa; su nivel cambia con el tiempo. */
+export interface LineRef {
+  drawing: string;
+  kind: DrawingKind;
+  points: Anchor[];
+}
+
+/** Precio de la línea en «now», o null si el trazo no llega hasta ahí. «pos» traduce un instante al eje X. */
+export function lineLevel(line: LineRef, pos: (t: number) => number, now: number): number | null {
+  const [a, b] = line.points;
+  if (line.kind === 'hline') return a.p;
+  const x0 = pos(a.t);
+  const dx = pos(b.t) - x0;
+  if (dx === 0) return null;
+  const k = (pos(now) - x0) / dx;
+  if (line.kind !== 'extended' && k < 0) return null;
+  if ((line.kind === 'trend' || line.kind === 'arrow') && k > 1) return null;
+  return a.p + k * (b.p - a.p);
+}
 
 export interface PriceAlert {
   id: string;
@@ -19,6 +42,7 @@ export interface PriceAlert {
   barsAt?: number;
   /** Última comprobación hecha por el backend opcional. */
   serverCheckedAt?: number;
+  line?: LineRef;
 }
 
 export const alertsKey = (symbol: string): string => `kairos:alerts:${symbol.toUpperCase()}`;
@@ -44,10 +68,18 @@ export function evaluateAlerts(
   symbol: string,
   price: number,
   now: number,
+  pos?: (t: number) => number,
 ): EvalResult {
+  // sin las velas solo el mercado continuo permite situar una línea inclinada
+  const axis = pos ?? (isStockSymbol(symbol) ? null : (t: number) => t);
+  const level = (a: PriceAlert): number | null => {
+    if (!a.line) return a.price;
+    if (a.line.kind === 'hline') return a.line.points[0].p;
+    return axis && lineLevel(a.line, axis, now);
+  };
   const fired: PriceAlert[] = [];
   const next = alerts.map((a) => {
-    if (a.firedAt !== null || a.symbol !== symbol || !reached(a.dir, a.price, price)) return a;
+    if (a.firedAt !== null || a.symbol !== symbol || !reached(a.dir, level(a) ?? 0, price)) return a;
     const done = { ...a, firedAt: now };
     fired.push(done);
     return done;
@@ -61,7 +93,7 @@ const MAX_BARS = 1000;
 
 /** Velas de 1 minuto que hay que pedir para no dejar huecos en las alertas activas. */
 export function barsNeeded(alerts: PriceAlert[], now: number): number {
-  const since = Math.min(...alerts.filter((a) => a.firedAt === null).map((a) => a.barsAt ?? a.createdAt));
+  const since = Math.min(...alerts.filter((a) => a.firedAt === null && !a.line).map((a) => a.barsAt ?? a.createdAt));
   if (!Number.isFinite(since)) return 0;
   return Math.max(1, Math.min(Math.floor(now / MINUTE_MS) - Math.floor(since / MINUTE_MS) + 1, MAX_BARS));
 }
@@ -73,7 +105,8 @@ export function barsNeeded(alerts: PriceAlert[], now: number): number {
 export function evaluateBars(alerts: PriceAlert[], symbol: string, bars: Candle[], now: number): EvalResult {
   const fired: PriceAlert[] = [];
   const next = alerts.map((a) => {
-    if (a.firedAt !== null || a.symbol !== symbol) return a;
+    // el nivel de una línea cambia con el tiempo: no se compara con máximos y mínimos
+    if (a.firedAt !== null || a.symbol !== symbol || a.line) return a;
     const hit = bars.some((b) => b.time >= a.createdAt && reached(a.dir, a.price, a.dir === 'above' ? b.high : b.low));
     const done = { ...a, checkedAt: now, barsAt: now, firedAt: hit ? now : null };
     if (hit) fired.push(done);
@@ -102,6 +135,18 @@ export function makeAlertId(): string {
 
 /* ---------- persistencia por símbolo ---------- */
 
+function isLine(x: unknown): x is LineRef {
+  const l = x as LineRef;
+  return (
+    !!l &&
+    typeof l.drawing === 'string' &&
+    LINE_KINDS.includes(l.kind) &&
+    Array.isArray(l.points) &&
+    l.points.length === (l.kind === 'hline' ? 1 : 2) &&
+    l.points.every((p) => Number.isFinite(p?.t) && Number.isFinite(p?.p))
+  );
+}
+
 function sanitize(raw: unknown, symbol: string): PriceAlert[] {
   if (!Array.isArray(raw)) return [];
   const out: PriceAlert[] = [];
@@ -121,6 +166,7 @@ function sanitize(raw: unknown, symbol: string): PriceAlert[] {
       ...(typeof o.checkedAt === 'number' && Number.isFinite(o.checkedAt) ? { checkedAt: o.checkedAt } : {}),
       ...(typeof o.serverCheckedAt === 'number' && Number.isFinite(o.serverCheckedAt) ? { serverCheckedAt: o.serverCheckedAt } : {}),
       ...(typeof o.barsAt === 'number' && Number.isFinite(o.barsAt) ? { barsAt: o.barsAt } : {}),
+      ...(isLine(o.line) ? { line: o.line } : {}),
     });
   }
   return out;
@@ -159,9 +205,14 @@ function storedSymbols(store: AlertStore): string[] {
   return out;
 }
 
+/** Un segmento ya terminado no puede avisar: no debe gastar consultas. */
+function ended(line: LineRef | undefined, now: number): boolean {
+  return !!line && (line.kind === 'trend' || line.kind === 'arrow') && Math.max(...line.points.map((p) => p.t)) < now;
+}
+
 /** Alertas sin disparar de todos los símbolos. */
 export function activeAlerts(store: AlertStore): PriceAlert[] {
-  return storedSymbols(store).flatMap((s) => loadAlerts(store, s).filter((a) => a.firedAt === null));
+  return storedSymbols(store).flatMap((s) => loadAlerts(store, s).filter((a) => a.firedAt === null && !ended(a.line, Date.now())));
 }
 
 /** Apunta la última comprobación de las alertas activas. */

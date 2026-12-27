@@ -100,11 +100,11 @@ public class CalcTest {
 
     @Test
     public void cuentaLasConsultasDeUnRefrescoRapido() {
-        assertEquals(1170, Calc.quickStockCalls(3, 1));
-        assertEquals(780, Calc.quickStockCalls(4, 2));
-        assertEquals(0, Calc.quickStockCalls(4, 15));
-        assertEquals(0, Calc.quickStockCalls(4, 0));
-        assertEquals(0, Calc.quickStockCalls(0, 1));
+        assertEquals(60, Calc.dailyStockCalls(1, 15, true, Calc.Period.TODAY));
+        assertEquals(424, Calc.dailyStockCalls(1, 1, true, Calc.Period.TODAY));
+        assertEquals(796, Calc.dailyStockCalls(4, 2, false, Calc.Period.TODAY));
+        assertEquals(17, Calc.dailyStockCalls(1, 30, true, Calc.Period.CHART));
+        assertEquals(0, Calc.dailyStockCalls(3, 0, true, Calc.Period.TODAY));
     }
 
     @Test

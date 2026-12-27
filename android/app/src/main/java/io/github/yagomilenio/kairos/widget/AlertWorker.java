@@ -100,6 +100,9 @@ public final class AlertWorker extends Worker {
                 boolean open = Config.isStock(symbol) && Calc.marketOpen(symbol, now);
                 if (Config.isStock(symbol) && AlertRule.answered(answered.optLong(id), now, open)) continue;
                 try {
+                    double level = level(alert, symbol, now);
+                    // el trazo no llega hasta ahora: no se gasta una consulta
+                    if (Double.isNaN(level)) continue;
                     double price = api.price(symbol);
                     // solo las acciones gastan cupo: la ronda siguiente sigue a partir de esta
                     if (Config.isStock(symbol)) {
@@ -108,11 +111,10 @@ public final class AlertWorker extends Worker {
                         else if (!open) answered.put(id, now);
                     }
                     String dir = alert.getString("dir");
-                    double level = alert.getDouble("price");
                     boolean hit = AlertRule.reached(dir, level, price);
                     long createdAt = alert.optLong("createdAt");
                     // sin fecha de creación no se sabe qué velas cuentan
-                    if (!Config.isStock(symbol) && createdAt > 0) {
+                    if (!alert.has("line") && !Config.isStock(symbol) && createdAt > 0) {
                         long since = Math.max(createdAt, Math.max(alert.optLong("barsAt"), barsAt.optLong(id)));
                         nextBarsAt.put(id, since);
                         long at = System.currentTimeMillis();
@@ -148,6 +150,19 @@ public final class AlertWorker extends Worker {
         for (JSONObject alert : AlertSyncDevice.run(c)) {
             fire(c, alert.getString("id"), alert.getString("symbol"), alert.getString("text"));
         }
+    }
+
+    /** Nivel fijo, o el de la línea dibujada en este momento. */
+    private static double level(JSONObject alert, String symbol, long now) throws JSONException {
+        JSONObject line = alert.optJSONObject("line");
+        if (line == null) return alert.getDouble("price");
+        JSONArray points = line.getJSONArray("points");
+        JSONObject a = points.getJSONObject(0);
+        JSONObject b = points.getJSONObject(points.length() - 1);
+        long from = a.getLong("t");
+        return AlertRule.lineLevel(line.getString("kind"), 0, a.getDouble("p"),
+                Calc.tradingPosition(symbol, from, b.getLong("t")), b.getDouble("p"),
+                Calc.tradingPosition(symbol, from, now));
     }
 
     /** Sin alertas pendientes no hay por qué despertar; «sync» vuelve a programar la tarea. */

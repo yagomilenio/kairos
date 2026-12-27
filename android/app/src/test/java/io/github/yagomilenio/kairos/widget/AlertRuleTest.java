@@ -13,6 +13,14 @@ import org.junit.Test;
 
 public class AlertRuleTest {
     @Test
+    public void elNivelDeUnaLineaSigueLaPendiente() {
+        assertEquals(150, AlertRule.lineLevel("trend", 0, 100, 10, 200, 5), 1e-9);
+        assertEquals(300, AlertRule.lineLevel("ray", 0, 100, 10, 200, 20), 1e-9);
+        assertTrue(Double.isNaN(AlertRule.lineLevel("trend", 0, 100, 10, 200, 20)));
+        assertFalse(AlertRule.reached("below", Double.NaN, 1));
+    }
+
+    @Test
     public void avisaAlAlcanzarElNivel() {
         assertTrue(AlertRule.reached("above", 100, 100));
         assertTrue(AlertRule.reached("above", 100, 101));

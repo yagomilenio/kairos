@@ -2,6 +2,7 @@ package io.github.yagomilenio.kairos.widget;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -10,6 +11,9 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Pinta un widget entero en una imagen; las medidas van en dp. */
 final class Draw {
@@ -268,6 +272,64 @@ final class Draw {
         if (cfg.bollinger) {
             for (double[] band : Calc.bollinger(closes, 20, 2)) {
                 stroke(curve(band, from, step, max, scale, r), 0xff8b5cf6, 1);
+            }
+        }
+        canvas.restore();
+        if (cfg.marks != null) marks(a.bars, from, step, max, scale, r, bottom);
+    }
+
+    private void marks(List<Bar> bars, int from, float step, double max, double scale, RectF r, float bottom) {
+        long[] times = new long[bars.size()];
+        for (int i = 0; i < times.length; i++) times[i] = bars.get(i).t;
+        long iv = Marks.intervalMs(cfg.interval);
+        canvas.save();
+        canvas.clipRect(r.left, r.top, r.right, bottom);
+        for (int k = 0; k < cfg.marks.length(); k++) {
+            try {
+                JSONObject d = cfg.marks.getJSONObject(k);
+                String kind = d.getString("kind");
+                JSONArray points = d.getJSONArray("points");
+                float[] x = new float[points.length()], at = new float[points.length()];
+                for (int i = 0; i < x.length; i++) {
+                    JSONObject point = points.getJSONObject(i);
+                    x[i] = r.left + (float) (Marks.index(times, iv, point.getLong("t")) - from + 0.5) * step;
+                    at[i] = y(point.getDouble("p"), max, scale, r);
+                }
+                int color = ACCENT;
+                try {
+                    color = Color.parseColor(d.getJSONObject("style").getString("color"));
+                } catch (IllegalArgumentException e) {
+                    // formato de color que Android no entiende
+                }
+                Path path = new Path();
+                if (kind.equals("hline")) {
+                    path.moveTo(r.left, at[0]);
+                    path.lineTo(r.right, at[0]);
+                } else if (kind.equals("vline")) {
+                    path.moveTo(x[0], r.top);
+                    path.lineTo(x[0], bottom);
+                } else if (kind.equals("text")) {
+                    write(d.optString("text"), x[0], at[0], 10, color, Paint.Align.LEFT, false);
+                } else if (kind.equals("rect")) {
+                    path.addRect(Math.min(x[0], x[1]), Math.min(at[0], at[1]), Math.max(x[0], x[1]),
+                            Math.max(at[0], at[1]), Path.Direction.CW);
+                } else if (kind.equals("fib")) {
+                    for (double level : new double[] {0, 0.236, 0.382, 0.5, 0.618, 0.786, 1}) {
+                        float h = at[0] + (float) (level * (at[1] - at[0]));
+                        path.moveTo(Math.min(x[0], x[1]), h);
+                        path.lineTo(r.right, h);
+                    }
+                } else {
+                    // tendencia, flecha y medida son el segmento; rayo y extendida lo prolongan
+                    float dx = x[1] - x[0], dy = at[1] - at[0];
+                    float back = kind.equals("extended") ? 1000 : 0;
+                    float ahead = kind.equals("extended") || kind.equals("ray") ? 1000 : 1;
+                    path.moveTo(x[0] - dx * back, at[0] - dy * back);
+                    path.lineTo(x[0] + dx * ahead, at[0] + dy * ahead);
+                }
+                stroke(path, color, 1.2f);
+            } catch (JSONException e) {
+                // un dibujo que no se entiende no impide pintar los demás
             }
         }
         canvas.restore();
