@@ -56,7 +56,7 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
   let state = loadState(store, url);
   if (!state) {
     // Sin alertas activas no se registra nada en el servidor.
-    if (!activeAlerts(store).length) return [];
+    if (!activeAlerts(store).some((a) => !a.line)) return [];
     state = { url, token: (await connect().registerDevice()).token, ids: {} };
     // Si no se puede guardar el token, falla aquí en vez de crear alertas sin dueño.
     store.setItem(SYNC_KEY, JSON.stringify(state));
@@ -65,7 +65,8 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
   const save = () => store.setItem(SYNC_KEY, JSON.stringify(state));
   try {
     const remote = new Map((await client.listAlerts()).map((a) => [a.id, a]));
-    const active = activeAlerts(store);
+    // las de línea no van al servidor: solo admite un nivel fijo
+    const active = activeAlerts(store).filter((a) => !a.line);
     const fired: PriceAlert[] = [];
     const times: Record<string, number> = {};
     for (const a of active) {

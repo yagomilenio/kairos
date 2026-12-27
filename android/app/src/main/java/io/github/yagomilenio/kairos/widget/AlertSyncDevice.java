@@ -31,7 +31,8 @@ final class AlertSyncDevice {
             List<JSONObject> active = new ArrayList<>();
             for (int i = 0; i < all.length(); i++) {
                 JSONObject alert = all.getJSONObject(i);
-                if (!done.has(alert.getString("id"))) active.add(alert);
+                // las de línea no van al servidor: solo admite un nivel fijo
+                if (!done.has(alert.getString("id")) && !alert.has("line")) active.add(alert);
             }
             return AlertSync.round(api, active, state(c), AlertSyncDevice::send);
         } catch (IOException | JSONException e) {

@@ -25,6 +25,7 @@ import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
 import { onSaveFailedChange, onSnapshotApplied, saveDrawingsTracked, saveFailed, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
+import { LINE_KINDS } from './alerts';
 import { drawingsKey, History, loadDrawings, type Drawing } from './drawings';
 import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, signOut } from './google-auth';
 import {
@@ -207,6 +208,7 @@ export function App() {
     history.remember(drawings, key);
     setDrawings(next);
     saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
+    alertsApi.relink(next);
   };
 
   const onCreate = (d: Drawing) => {
@@ -226,11 +228,15 @@ export function App() {
     }
   };
 
+  const selectedLine = drawings.find((d) => d.id === selected && LINE_KINDS.includes(d.kind));
+  const lineArmed = alertsApi.alerts.some((a) => a.line?.drawing === selected && a.firedAt === null);
+
   const undo = () => {
     const prev = history.undo(drawings);
     if (prev) {
       setDrawings(prev);
       saveDrawingsTracked(localStorage, settings.symbol, prev, Date.now());
+      alertsApi.relink(prev);
     }
   };
 
@@ -239,6 +245,7 @@ export function App() {
     if (next) {
       setDrawings(next);
       saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
+      alertsApi.relink(next);
     }
   };
 
@@ -477,6 +484,15 @@ export function App() {
           <button onClick={redo} disabled={eur || !history.canRedo()}>
             {tr('Rehacer', 'Redo')}
           </button>
+          <button
+            className={lineArmed ? 'on' : ''}
+            aria-pressed={lineArmed}
+            disabled={eur || !selectedLine}
+            title={tr('Avisar cuando el precio cruce la línea seleccionada', 'Alert when the price crosses the selected line')}
+            onClick={() => selectedLine && void alertsApi.toggleLine(selectedLine)}
+          >
+            {tr('Avisar', 'Alert')}
+          </button>
           <button onClick={deleteSelected} disabled={!selected}>
             {tr('Borrar', 'Delete')}
           </button>
@@ -495,7 +511,7 @@ export function App() {
                 error && (
                   <div className="error" role="alert">
                     {error}
-                    {stockParts(settings.symbol)?.country === 'Canada' && /\bplan\b/i.test(error) && (
+                    {stockParts(settings.symbol)?.country === 'Canada' && !usesAlpha(settings.symbol) && /\bplan\b|not found|no tiene precios/i.test(error) && (
                       <div>
                         <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
                       </div>

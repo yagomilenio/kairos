@@ -95,6 +95,8 @@ public class Widgets extends AppWidgetProvider {
         boolean dark = cfg.theme.equals("dark");
         float density = c.getResources().getDisplayMetrics().density;
         Store.Snapshot data = Store.snapshot(c, id);
+        String marks = Store.prefs(c).getString("drawings", "{}");
+        if (data != null) Marks.attach(cfg, marks);
         Bitmap bitmap = Draw.render(kind, cfg, data, w, h, density, dark);
 
         RemoteViews views = new RemoteViews(c.getPackageName(), system ? R.layout.widget_system : R.layout.widget);

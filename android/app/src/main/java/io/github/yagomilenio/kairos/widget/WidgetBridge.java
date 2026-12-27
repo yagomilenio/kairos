@@ -54,6 +54,12 @@ public class WidgetBridge extends Plugin {
                 .apply();
         L.init(getContext());
         if (moved) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
+        String drawings = call.getString("drawings", "{}");
+        if (!drawings.equals(Store.prefs(getContext()).getString("drawings", "{}"))) {
+            Store.prefs(getContext()).edit().putString("drawings", drawings).apply();
+            // solo repinta: no gasta consultas
+            for (int id : Widgets.allIds(getContext())) Widgets.render(getContext(), id);
+        }
         try {
             call.resolve(new JSObject().put("fired", AlertWorker.sync(getContext(), call.getString("alerts", "[]"))));
         } catch (JSONException e) {
@@ -70,6 +76,24 @@ public class WidgetBridge extends Plugin {
                 // queda la evaluación local
             }
         }).start();
+    }
+
+    /** Recibe lo gastado hoy por la app y devuelve lo reservado para widgets y alertas. */
+    @PluginMethod
+    public void reserve(PluginCall call) {
+        Reserve.saveAppUsed(getContext(), call.getInt("used", 0));
+        call.resolve(new JSObject().put("calls", Reserve.total(getContext())));
+    }
+
+    @PluginMethod
+    public void fitsAlert(PluginCall call) {
+        String symbol = call.getString("symbol");
+        if (symbol == null) {
+            call.reject(L.tr("Falta el símbolo", "Missing symbol"));
+            return;
+        }
+        Reserve.saveAppUsed(getContext(), call.getInt("used", 0));
+        call.resolve(new JSObject().put("fits", Reserve.fitsAlert(getContext(), symbol)));
     }
 
     @PluginMethod

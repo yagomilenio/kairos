@@ -49,6 +49,16 @@ final class AlertRule {
         return false;
     }
 
+    /** Igual que lineLevel en la web; x0, x1 y x son posiciones en el eje del tiempo. NaN si el trazo no llega. */
+    static double lineLevel(String kind, double x0, double p0, double x1, double p1, double x) {
+        if ("hline".equals(kind)) return p0;
+        if (x1 == x0) return Double.NaN;
+        double k = (x - x0) / (x1 - x0);
+        if (!"extended".equals(kind) && k < 0) return Double.NaN;
+        if (("trend".equals(kind) || "arrow".equals(kind)) && k > 1) return Double.NaN;
+        return p0 + k * (p1 - p0);
+    }
+
     /** «dir» es «above» o «below», como la guarda la web al crear la alerta. */
     static boolean reached(String dir, double level, double price) {
         if (!(level > 0) || !(price > 0) || Double.isInfinite(price)) return false;

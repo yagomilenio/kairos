@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { activeAlerts, markFired } from './alerts';
 import { apiUrl } from './apiSource';
+import { drawingsKey, loadDrawings } from './drawings';
 import { LANG_KEY } from './i18n';
 import { deliverSymbol } from './openSymbol';
 import { loadSettings } from './settings';
@@ -20,11 +21,23 @@ export function askAlertPermission(): void {
   if (Capacitor.getPlatform() === 'android') void bridge.askNotifications();
 }
 
+/** Dibujos guardados, por símbolo. */
+function allDrawings(): string {
+  const prefix = drawingsKey('');
+  const out: Record<string, unknown> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix)) out[key.slice(prefix.length)] = loadDrawings(localStorage, key.slice(prefix.length));
+  }
+  return JSON.stringify(out);
+}
+
 async function sync(): Promise<void> {
   const { fired } = await bridge.sync({
     api: apiUrl(),
     // vacío: Android sigue el idioma del sistema
     lang: localStorage.getItem(LANG_KEY) ?? '',
+    drawings: allDrawings(),
     symbols: loadSettings(localStorage).watchlist.join(','),
     alerts: JSON.stringify(activeAlerts(localStorage).map((a) => ({ ...a, text: alertText(a) }))),
   });

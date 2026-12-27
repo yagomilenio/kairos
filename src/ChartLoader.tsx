@@ -26,7 +26,7 @@ export function ChartLoader({ empty, isStock }: Props) {
 
   const active = isStock && limit && limitVisible(limit, stockKey(), now) ? limit.kind : null;
   // Con el límite diario no hay nada en curso: de eso avisa LimitNotice.
-  const loading = empty && active !== 'day';
+  const loading = empty && active !== 'day' && active !== 'widgets';
 
   useEffect(() => {
     if (!loading) return;

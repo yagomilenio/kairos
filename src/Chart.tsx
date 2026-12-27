@@ -768,7 +768,7 @@ export function Chart(props: Props) {
   useEffect(() => {
     const candle = candleRef.current;
     if (!candle) return;
-    const lines: IPriceLine[] = (props.alerts ?? []).map((a) => {
+    const lines: IPriceLine[] = (props.alerts ?? []).filter((a) => !a.line).map((a) => {
       const fired = a.firedAt !== null;
       return candle.createPriceLine({
         price: a.price,

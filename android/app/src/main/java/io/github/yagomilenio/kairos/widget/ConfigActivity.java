@@ -82,6 +82,7 @@ public final class ConfigActivity extends Activity {
             indicators = new CheckBox[] {check("SMA 20", cfg.sma), check("EMA 50", cfg.ema),
                     check("Bollinger", cfg.bollinger), check(L.tr("Volumen", "Volume"), cfg.volume), check("RSI 14", cfg.rsi)};
         }
+        CheckBox lines = kind == Kind.CHART ? check(L.tr("Líneas y marcas de la app", "Lines and marks from the app"), cfg.drawings) : null;
         String[] themes = {"light", "dark", "system"};
         Spinner theme = spinner(L.tr("Tema", "Theme"), new String[] {L.tr("Claro", "Light"), L.tr("Oscuro", "Dark"), L.tr("El del sistema", "System")},
                 Arrays.asList(themes).indexOf(cfg.theme));
@@ -149,17 +150,23 @@ public final class ConfigActivity extends Activity {
                 next.volume = fIndicators[3].isChecked();
                 next.rsi = fIndicators[4].isChecked();
             }
+            if (lines != null) next.drawings = lines.isChecked();
             next.theme = themes[theme.getSelectedItemPosition()];
             next.refreshMin = every;
-            int stocks = 0;
-            for (String s : list) {
-                if (Config.isStock(s)) stocks++;
+            // no se guarda lo que dejaría a los widgets sin cupo; bajar el consumo siempre se puede
+            Config previous = Store.config(this, id);
+            int calls = Reserve.widget(this, kind, next);
+            int total = calls + Reserve.alerts(this) + Reserve.appUsed(this);
+            for (int other : Widgets.allIds(this)) {
+                Kind otherKind = Widgets.kindOf(this, other);
+                Config config = Store.config(this, other);
+                if (other != id && otherKind != null && config != null) total += Reserve.widget(this, otherKind, config);
             }
-            int calls = Calc.quickStockCalls(stocks, every);
-            // 800 al día es el cupo gratuito; no impide guardar, porque la clave puede ser de pago
-            if (calls > 800) {
-                Toast.makeText(this, L.tr("Unas ", "About ") + calls + L.tr(" consultas por sesión: el plan gratuito de Twelve Data da 800 al día", " requests per session: the free Twelve Data plan gives 800 a day"),
-                        Toast.LENGTH_LONG).show();
+            if (total > Calc.DAILY_QUOTA && calls > (previous == null ? 0 : Reserve.widget(this, kind, previous))) {
+                toast(L.tr("No se puede: serían unas ", "Not possible: that would be about ") + total
+                        + L.tr(" consultas al día y el cupo es de ", " requests a day and the quota is ") + Calc.DAILY_QUOTA
+                        + L.tr(". Actualiza con menos frecuencia o quita acciones", ". Refresh less often or remove stocks"));
+                return;
             }
             Store.delete(this, id);
             Store.saveConfig(this, id, next);
