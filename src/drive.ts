@@ -1,6 +1,6 @@
 import { tr } from './i18n';
 import { timeoutSignal } from './abort';
-import { applySnapshot, mergeWithRemote, parseSnapshot, type Snapshot } from './backup';
+import { applySnapshot, mergeWithRemote, parseSnapshot, saveFailed, saveSyncBase, type Snapshot } from './backup';
 import type { KV } from './drawings';
 
 /**
@@ -144,10 +144,12 @@ export async function syncWithDrive(
     if (target === null) throw new InvalidBackupError();
   }
   // Los símbolos remotos entran en la foto local: así un dibujo sin marca no se pierde.
-  const merged = mergeWithRemote(store, now, copies);
+  const merged = mergeWithRemote(store, now, copies, target);
   // Antes de subir: si la subida falla o se edita mientras tanto, la interfaz ya parte de la fusión.
   applySnapshot(store, merged);
-  await client.write(target, merged);
+  const written = await client.write(target, merged);
+  // Con algo sin guardar en local, la próxima vez parecería una baja hecha aquí.
+  if (!saveFailed()) saveSyncBase(store, written, merged.settings);
   // Solo tras subir la fusión. Si un borrado falla, la siguiente sincronización lo reintenta.
   await Promise.all(duplicates.map((id) => client.remove(id).catch(() => undefined)));
   return merged;
