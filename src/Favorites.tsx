@@ -101,7 +101,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
               <button onClick={() => onSelect(s)}>
                 <strong>{stock ? s.slice(STOCK_PREFIX.length) : s}</strong>
                 <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
-                <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)} %` : ''}</span>
+                <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)}${tr(' %', '%')}` : ''}</span>
               </button>
             </li>
           );

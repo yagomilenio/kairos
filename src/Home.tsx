@@ -38,7 +38,7 @@ export function Home() {
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
         invalidateToken();
-        setSync({ busy: false, msg: tr('La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.', 'Your Google session has expired. Press again to sign back in.') });
+        setSync({ busy: false, msg: tr('La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.', 'Your Google session has expired. Sign in again to continue.') });
         return;
       }
       setSync({ busy: false, msg: errMsg(e) });

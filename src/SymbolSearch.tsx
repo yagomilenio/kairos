@@ -182,7 +182,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                   </span>
                   <span className="muted name">{marketName(m.base)}</span>
                   <span className="num">{price.format(m.price)}</span>
-                  <span className={`num ${toneClass(m.changePct)}`}>{pct.format(m.changePct)} %</span>
+                  <span className={`num ${toneClass(m.changePct)}`}>{pct.format(m.changePct)}{tr(' %', '%')}</span>
                 </>
               )}
             </li>

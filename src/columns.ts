@@ -125,8 +125,8 @@ const perfColumns: ColumnDef[] = (Object.keys(PERF_PERIODS) as PerfKey[]).map((k
   key: k,
   label: tr(`Rend. ${PERF_LABEL[k]}`, `${PERF_LABEL[k]} perf.`),
   title: tr(
-    `Variación del último cierre diario frente al de hace ${PERF_PERIODS[k]} días (incluye la vela de hoy, aún abierta)`,
-    `Change of the last daily close versus ${PERF_PERIODS[k]} days ago (includes today's candle, still open)`,
+    `Variación del último cierre diario frente al de hace ${PERF_PERIODS[k]} ${PERF_PERIODS[k] === 1 ? 'día' : 'días'} (incluye la vela de hoy, aún abierta)`,
+    `Change of the last daily close versus ${PERF_PERIODS[k]} ${PERF_PERIODS[k] === 1 ? 'day' : 'days'} ago (includes today's candle, still open)`,
   ),
   category: 'performance' as const,
   needs: ['daily'] as const,

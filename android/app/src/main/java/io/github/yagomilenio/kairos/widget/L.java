@@ -15,6 +15,12 @@ public final class L {
         ready = true;
     }
 
+    /** Solo para pruebas en la JVM: fija el idioma; null vuelve a «sin inicializar». */
+    static void force(String lang) {
+        chosen = lang == null ? "" : lang;
+        ready = lang != null;
+    }
+
     public static String tr(String es, String en) {
         // sin inicializar (pruebas en la JVM) queda el español
         if (!ready) return es;

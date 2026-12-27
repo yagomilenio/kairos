@@ -59,8 +59,8 @@ final class Api {
         }
     }
 
-    private static String day(long time, TimeZone zone) {
-        SimpleDateFormat format = new SimpleDateFormat("dd/MM", Locale.ROOT);
+    static String day(long time, TimeZone zone) {
+        SimpleDateFormat format = new SimpleDateFormat(L.tr("dd/MM", "d MMM"), Locale.ENGLISH);
         format.setTimeZone(zone);
         return format.format(new Date(time));
     }

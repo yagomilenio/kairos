@@ -21,12 +21,12 @@ export function Legal() {
           which are stored separately and left out. A key saved with an earlier version may still be included until the app
           manages to move it.
         </p>
-        <p>To work, the app connects directly to these third parties, which receive your IP address and what is listed:</p>
+        <p>To work, the app connects directly to these third parties, which receive your IP address and the data listed below:</p>
         <ul>
           <li>Binance and CoinGecko: the crypto data you look up.</li>
           <li>Twelve Data and Alpha Vantage: the symbols you look up and your key, only if you save it.</li>
           <li>EODHD (Android app only): the Toronto symbols you look up and your key, only if you save it.</li>
-          <li>TradingView: the Spain screener, embedded from its website, with its own cookies and terms.</li>
+          <li>TradingView: the Spanish stock screener, embedded from its website, with its own cookies and terms.</li>
           <li>GitHub: the Android app checks for a new version and downloads the update from there.</li>
           <li>
             Google: only if sync is set up. Settings and drawings are saved in a private app folder in your
