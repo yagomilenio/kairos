@@ -81,6 +81,11 @@ final class Api {
     /** El último «price» salió de la caché y falta el cierre: hay que volver a pedirlo. */
     boolean closePending;
 
+    /** Velas de 1 minuto de una cripto, para los toques entre dos comprobaciones. */
+    List<Bar> minutes(String symbol, int limit) throws IOException, JSONException, ApiException {
+        return Parse.klines(get(klines(symbol, "1m", limit, null)));
+    }
+
     /** Último precio, para las alertas. */
     double price(String symbol) throws IOException, JSONException, ApiException {
         closePending = false;

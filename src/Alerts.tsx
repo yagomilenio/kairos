@@ -5,12 +5,15 @@ import type { AlertsApi } from './useAlerts';
 import { focusAfterRemove } from './focusAfterRemove';
 import { canCreateAlert } from './alerts';
 import { tr } from './i18n';
+import { alertHint } from './alertHint';
+import { checkedText } from './alertChecked';
 
 export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnly?: boolean }) {
   const [text, setText] = useState('');
   const inputId = useId();
   const level = parseNumber(text);
   const valid = canCreateAlert(level, api.price);
+  const hint = alertHint(text, level, api.price);
   const mobile = useRef<HTMLDialogElement>(null);
 
   const submit = () => {
@@ -20,14 +23,6 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
   return (
     <section className="alerts" aria-label={tr('Alertas de precio', 'Price alerts')}>
       <h2>{tr('Alertas', 'Alerts')}</h2>
-      {api.notices.map((n) => (
-        <div key={n.id} className="alert-notice" role="alert">
-          <span>{n.text}</span>
-          <button className="x" aria-label={tr('Cerrar aviso', 'Dismiss notice')} onClick={() => api.dismiss(n.id)}>
-            ×
-          </button>
-        </div>
-      ))}
       {readOnly ? (
         <p>{tr('Precios en USD. Para crear alertas, cambia a USD.', 'Prices in USD. Switch to USD to create alerts.')}</p>
       ) : (
@@ -39,7 +34,8 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
           value={text}
           inputMode="decimal"
           placeholder={api.price === null ? tr('Esperando precio…', 'Waiting for price…') : `${tr('Ahora', 'Now')} ${axisPrice(api.price)}`}
-          aria-invalid={text.trim() !== '' && !(Number.isFinite(level) && level > 0)}
+          aria-invalid={hint?.error === true}
+          aria-describedby={hint ? `${inputId}-hint` : undefined}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && valid) submit();
@@ -49,6 +45,11 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
           {tr('Crear', 'Create')}
         </button>
       </div>
+      {hint && (
+        <p id={`${inputId}-hint`} className={hint.error ? 'alert-hint invalid' : 'alert-hint'}>
+          {hint.text}
+        </p>
+      )}
       </>
       )}
       <ul className="alert-list">
@@ -57,6 +58,7 @@ export function AlertsPanel({ api, readOnly = false }: { api: AlertsApi; readOnl
             <span>
               {a.dir === 'above' ? '▲' : '▼'} {exact(a.price)}
               {a.firedAt !== null && tr(' · disparada', ' · triggered')}
+              {a.firedAt === null && <small className="alert-checked">{checkedText(a)}</small>}
             </span>
             <button className="x" aria-label={`${tr('Borrar alerta', 'Delete alert')} ${exact(a.price)}`} onClick={(e) => {
               focusAfterRemove(e.currentTarget, 'input, .alerts-mobile');

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, useSyncExternalStore }
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './chartTypes';
 import { AlertsPanel } from './Alerts';
+import { AlertNotices } from './AlertNotices';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
 import { useServerAlerts } from './alertSync';
@@ -578,20 +579,18 @@ export function App() {
               </li>
             ))}
           </ul>
-          <AlertsPanel
-            api={{
-              ...alertsApi,
-              notices: [...alertsApi.notices, ...watched.notices, ...synced.notices],
-              dismiss: (id) => {
-                alertsApi.dismiss(id);
-                watched.dismiss(id);
-                synced.dismiss(id);
-              },
-            }}
-            readOnly={eur}
-          />
+          <AlertsPanel api={alertsApi} readOnly={eur} />
         </aside>
       </main>
+
+      <AlertNotices
+        notices={[...alertsApi.notices, ...watched.notices, ...synced.notices]}
+        dismiss={(id) => {
+          alertsApi.dismiss(id);
+          watched.dismiss(id);
+          synced.dismiss(id);
+        }}
+      />
 
       {home && !showScreener && (
         <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />

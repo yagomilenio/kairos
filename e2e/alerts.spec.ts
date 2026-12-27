@@ -151,3 +151,44 @@ for (const [name, ageHours, fired] of [
     await expect(page.getByText('el precio ha subido hasta 200')).toHaveCount(fired);
   });
 }
+
+test('en móvil, el aviso de una alerta disparada se ve sin desplazarse y se cierra', async ({ page, mock }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const alert = { id: 'a1', symbol: 'BTCUSDT', dir: 'above', price: 200, createdAt: Date.now(), firedAt: null };
+    localStorage.setItem('kairos:alerts:BTCUSDT', JSON.stringify([alert]));
+  });
+  await ready(page, mock);
+  const notice = page.getByRole('alert').filter({ hasText: 'el precio ha subido hasta 200' });
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await notice.getByRole('button', { name: 'Cerrar aviso' }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test('antes de crear muestra dirección y distancia, y explica por qué no se puede', async ({ page, mock }) => {
+  await ready(page, mock);
+  const input = page.getByLabel('Precio de la alerta');
+  const create = page.getByRole('button', { name: 'Crear' });
+  const hint = page.locator('.alert-hint');
+
+  for (const [text, reason] of [
+    ['$60000', 'Quita el símbolo de moneda.'],
+    ['60 000', 'Escribe el número sin espacios.'],
+    ['60k', 'Escribe la cifra completa, sin k ni M.'],
+  ]) {
+    await input.fill(text);
+    await expect(hint).toHaveText(reason);
+    await expect(create).toBeDisabled();
+  }
+
+  await input.fill('90000');
+  await expect(hint).toHaveText(/^Avisará si sube hasta 90\.000 \(\+\d+,\d+\s?%\)$/);
+  // En español la coma es decimal: 60,000 es 60.
+  await input.fill('60,000');
+  await expect(hint).toHaveText(/^Avisará si baja hasta 60 \(.+%\)$/);
+
+  await input.fill('90000');
+  await create.click();
+  await expect(page.locator('.alert-checked')).toContainText(/\d{1,2}:\d{2}/);
+});

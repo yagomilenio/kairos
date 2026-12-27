@@ -105,8 +105,12 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .alert-form input[aria-invalid='true'] { border-color: var(--down); }
 .alert-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .alert-list li { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+.alert-checked { display: block; font-size: 11px; color: var(--muted); }
 .alert-list li.fired { color: #5b6573; }
-.alert-notice { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; padding: 6px 8px; background: #fff; border: 1px solid var(--up); }
+.alert-notices { position: fixed; z-index: 100; top: calc(8px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; max-width: 420px; max-height: 50vh; overflow-y: auto; margin: 0 auto; }
+.alert-notice { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; padding: 6px 8px; background: #fff; border: 1px solid var(--up); box-shadow: 0 2px 8px rgb(0 0 0 / 25%); }
+.alert-hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.alert-hint.invalid { color: var(--down); }
 
 .attribution { margin-left: auto; font-size: 11px; }
 .attribution a { color: inherit; }
