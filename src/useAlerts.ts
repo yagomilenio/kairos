@@ -7,7 +7,7 @@ import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, loadAlerts, makeAl
 import { exact } from './format';
 import type { Candle } from './indicators';
 import { symbolLabel } from './stockSymbol';
-import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission } from './widgetSync';
+import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission, leftToPhone } from './widgetSync';
 
 export interface AlertNotice {
   id: string;
@@ -75,7 +75,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
       t.armed = true;
       return;
     }
-    if (!t.armed || stale) return;
+    if (!t.armed || stale || leftToPhone()) return;
     const r = evaluateAlerts(alertsRef.current, symbol, price, Date.now());
     const next = markChecked(r.alerts, Date.now());
     if (!r.fired.length) {

@@ -12,7 +12,7 @@ import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
 import { alertText, type AlertNotice } from './useAlerts';
-import { ALERTS_FIRED, ALERTS_SAVED } from './widgetSync';
+import { ALERTS_FIRED, ALERTS_SAVED, leftToPhone } from './widgetSync';
 
 const POLL_MS = 30_000;
 /** Menor que la espera entre rondas: con la caché de 5 min una ronda podía repetir el precio anterior. */
@@ -26,6 +26,7 @@ const unsavedNotices = new Set<string>();
 /** Evalúa las alertas guardadas con precios nuevos. */
 export function checkWatched(store: KV, prices: Record<string, number>, now: number): AlertNotice[] {
   const out: AlertNotice[] = [];
+  if (leftToPhone()) return out;
   for (const [symbol, price] of Object.entries(prices)) {
     const r = evaluateAlerts(loadAlerts(store, symbol), symbol, price, now);
     out.push(...keep(store, symbol, { alerts: markChecked(r.alerts, now), fired: r.fired }));
@@ -55,7 +56,7 @@ export async function checkBars(store: KV, symbols: string[], signal: AbortSigna
     const at = Date.now();
     try {
       const bars = await fetchKlines(symbol, '1m', limit, undefined, signal);
-      if (signal.aborted) break;
+      if (signal.aborted || leftToPhone()) break;
       // Se relee: las alertas pueden haber cambiado durante la petición.
       out.push(...keep(store, symbol, evaluateBars(loadAlerts(store, symbol), symbol, bars, at)));
     } catch {

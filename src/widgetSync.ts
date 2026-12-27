@@ -13,6 +13,9 @@ export const ALERTS_SAVED = 'kairos:alerts-saved';
 /** El móvil ha disparado alertas y hay que releerlas. */
 export const ALERTS_FIRED = 'kairos:alerts-fired';
 
+/** Android en segundo plano: evalúa el worker. Si disparase la web, no habría notificación. */
+export const leftToPhone = (): boolean => Capacitor.getPlatform() === 'android' && document.visibilityState === 'hidden';
+
 export function askAlertPermission(): void {
   if (Capacitor.getPlatform() === 'android') void bridge.askNotifications();
 }
