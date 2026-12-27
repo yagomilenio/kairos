@@ -1,6 +1,7 @@
 package io.github.yagomilenio.kairos.widget;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.os.Bundle;
@@ -163,9 +164,10 @@ public final class ConfigActivity extends Activity {
                 if (other != id && otherKind != null && config != null) total += Reserve.widget(this, otherKind, config);
             }
             if (total > Calc.DAILY_QUOTA && calls > (previous == null ? 0 : Reserve.widget(this, kind, previous))) {
-                toast(L.tr("No se puede: serían unas ", "Not possible: that would be about ") + total
+                new AlertDialog.Builder(this).setMessage(L.tr("No se puede: serían unas ", "Not possible: that would be about ") + total
                         + L.tr(" consultas al día y el cupo es de ", " requests a day and the quota is ") + Calc.DAILY_QUOTA
-                        + L.tr(". Actualiza con menos frecuencia o quita acciones", ". Refresh less often or remove stocks"));
+                        + L.tr(". Actualiza con menos frecuencia o quita acciones", ". Refresh less often or remove stocks"))
+                        .setPositiveButton(android.R.string.ok, null).show();
                 return;
             }
             Store.delete(this, id);
