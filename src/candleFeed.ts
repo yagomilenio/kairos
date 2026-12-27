@@ -39,6 +39,7 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
   const ac = new AbortController();
   let last: number | undefined;
   let loadingOlder = false;
+  let olderFailed = false;
   const track = (rows: Candle[]) => {
     for (const c of rows) if (last === undefined || c.time > last) last = c.time;
   };
@@ -95,8 +96,10 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
       if (rows.length > 0) handlers.onError(null);
       // La paginación puede traer velas anteriores al corte: no son nuevas.
       update(from === undefined ? rows : rows.filter((c) => c.time >= from));
-    } catch {
+    } catch (e) {
       if (ac.signal.aborted || run !== latestRun) return;
+      // El límite de consultas pasa solo: se reintenta sin mostrarlo.
+      if (!(e instanceof RateLimitError) && !isTransient(e)) return handlers.onError(feedError(e));
       retry = setTimeout(fillGap, Math.min(GAP_RETRY_MS * 2 ** failures++, GAP_RETRY_MAX_MS));
     }
   };
@@ -123,9 +126,17 @@ export function openCandleFeed(symbol: string, interval: Interval, handlers: Fee
       loadingOlder = true;
       fetchOlderCandles(symbol, interval, before)
         .then((rows) => {
-          if (!ac.signal.aborted && rows.length > 0) handlers.onHistory(rows);
+          if (ac.signal.aborted) return;
+          if (rows.length > 0) handlers.onHistory(rows);
+          // Solo se borra el aviso propio, no el de otra carga.
+          if (olderFailed) handlers.onError(null);
+          olderFailed = false;
         })
-        .catch(() => {})
+        .catch((e: unknown) => {
+          if (ac.signal.aborted || e instanceof RateLimitError) return;
+          olderFailed = true;
+          handlers.onError(feedError(e));
+        })
         .finally(() => {
           loadingOlder = false;
         });
