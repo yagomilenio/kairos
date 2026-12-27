@@ -1,3 +1,4 @@
+import { ApiError } from '../packages/contract/src/client';
 import { tr } from './i18n';
 import { TransientError } from './alphavantage';
 import { backfillLimit, minIntervalMs, type Interval } from './binance';
@@ -21,6 +22,7 @@ const feedError = (e: unknown): string => {
 
 /** Red, espera agotada, error del servidor o 429 de Binance: merece otro intento. Una clave o un símbolo mal, no. */
 const isTransient = (e: unknown): boolean =>
+  (e instanceof ApiError && (e.status === 429 || e.status >= 500)) ||
   e instanceof TypeError || e instanceof TransientError || (e instanceof Error && (e.name === 'TimeoutError' || /^(Binance (429|5\d\d)|(Twelve Data|Alpha Vantage) 5\d\d)/.test(e.message)));
 
 export interface FeedHandlers {

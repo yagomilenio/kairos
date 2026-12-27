@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../packages/contract/src/client';
 import { TransientError } from './alphavantage';
 import type { StreamOptions } from './binance';
 import { GAP_RETRY_MS, NO_DATA, openCandleFeed } from './candleFeed';
@@ -70,6 +71,18 @@ describe('openCandleFeed', () => {
     expect(h.onError).toHaveBeenLastCalledWith('fallo');
     stream.onStatus?.('polling' as never);
     expect(h.onError).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reintenta pronto la carga inicial si el backend responde 503', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchCandles).mockRejectedValueOnce(new ApiError(503, 'upstream_error', 'HTTP 503'));
+      openCandleFeed('AAPL', '1d', handlers());
+      await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
+      expect(fetchCandles).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('avisa si no llega ninguna vela', async () => {
