@@ -20,7 +20,7 @@ export function AlertSheet({ api, symbol, onClose }: { api: AlertsApi; symbol: s
   const titleId = useId();
   const level = parseNumber(text);
   // El precio precargado no es una alerta: hay que cambiarlo.
-  const untouched = text === initial;
+  const untouched = text === initial || text === '';
   const valid = !untouched && canCreateAlert(level, api.price);
   const hint = untouched ? null : alertHint(text, level, api.price);
 
@@ -54,7 +54,10 @@ export function AlertSheet({ api, symbol, onClose }: { api: AlertsApi; symbol: s
         value={text}
         inputMode="decimal"
         aria-invalid={hint?.error === true}
-        onFocus={(e) => e.target.select()}
+        placeholder={initial}
+        onFocus={() => {
+          if (untouched) setText('');
+        }}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') void submit();

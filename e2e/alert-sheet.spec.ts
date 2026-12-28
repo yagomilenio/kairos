@@ -11,6 +11,12 @@ test('en móvil, la hoja de alerta parte del precio actual y crea la alerta con 
   await expect(sheet.getByLabel('Precio de la alerta')).not.toHaveValue('');
   await expect(create).toBeDisabled();
 
+  const input = sheet.getByLabel('Precio de la alerta');
+  await input.focus();
+  await expect(input).toHaveValue('');
+  await expect(input).toHaveAttribute('placeholder', /\d/);
+  await expect(create).toBeDisabled();
+
   await sheet.getByRole('button', { name: '+5 %' }).click();
   await expect(sheet.getByText(/Avisará si sube/)).toBeVisible();
   await create.click();
