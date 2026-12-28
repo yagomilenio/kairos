@@ -57,3 +57,37 @@ test('arrastrar mueve la cruz sin fijar y cada toque fija un punto', async ({ pa
   expect(b.t).toBeGreaterThan(a.t);
   expect(b.p).toBeLessThan(a.p);
 });
+
+test('un dibujo tocado se mueve arrastrando lejos de él y se suelta al tocar fuera', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Línea H' }).click();
+  const box = await canvasBox(page);
+  const far = { x: box.x + 90, y: box.y + box.height * 0.75 };
+  await page.touchscreen.tap(far.x, far.y);
+  await expect.poll(async () => (await points(page)).length).toBe(1);
+  const price = async () => (await points(page))[0][0].p;
+  const created = await price();
+
+  // recién creado todavía no se ha tocado: deslizar lejos no lo mueve
+  await drag(page, far, 0, -60);
+  expect(await price()).toBe(created);
+
+  // ese deslizamiento desplaza la página: hay que volver a medir
+  await canvasBox(page);
+  const pane = await page.locator('.chart .pane:first-child .tv-lightweight-charts tr').first().boundingBox();
+  if (!pane) throw new Error('zona de velas sin caja');
+  await page.touchscreen.tap(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  const hint = page.getByText('Arrastra para mover el punto');
+  await expect(hint).toBeVisible();
+  await drag(page, far, 0, -60);
+  await expect.poll(price).toBeGreaterThan(created);
+
+  await page.touchscreen.tap(far.x, far.y);
+  await expect(hint).toBeHidden();
+});
+
+test('al elegir una herramienta la pantalla sube hasta el gráfico', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Línea H' }).click();
+  await expect(page.locator('.chart .pane:first-child .pane-plot > div > canvas')).toBeInViewport({ ratio: 0.9 });
+});
