@@ -141,7 +141,11 @@ final class Draw {
     private void ratio(String name, List<Valuation.Point> points, boolean peg, int color, RectF box) {
         double[] values = new double[points.size()];
         for (int i = 0; i < values.length; i++) values[i] = peg ? points.get(i).peg : points.get(i).pe;
-        double[] sorted = java.util.Arrays.stream(values).filter(v -> !Double.isNaN(v)).sorted().toArray();
+        int count = 0;
+        double[] sorted = new double[values.length];
+        for (double v : values) if (!Double.isNaN(v)) sorted[count++] = v;
+        sorted = java.util.Arrays.copyOf(sorted, count);
+        java.util.Arrays.sort(sorted);
         double last = values[values.length - 1];
         String label = name + " " + (Double.isNaN(last) ? "—" : String.format(Locale.getDefault(), "%.2f", last));
         write(label, box.left, box.top + 10, 11, text, Paint.Align.LEFT, true);
