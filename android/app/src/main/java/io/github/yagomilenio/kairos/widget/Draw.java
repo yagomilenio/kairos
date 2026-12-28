@@ -33,7 +33,8 @@ final class Draw {
         line = dark ? 0xff262626 : 0xffe5e7eb;
     }
 
-    static Bitmap render(Kind kind, Config cfg, Store.Snapshot data, float w, float h, float density, boolean dark) {
+    static Bitmap render(Kind kind, Config cfg, Store.Snapshot data, Fundamentals.Result values,
+            float w, float h, float density, boolean dark) {
         Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(w * density)),
                 Math.max(1, Math.round(h * density)), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -41,6 +42,10 @@ final class Draw {
         Draw d = new Draw(canvas, cfg, dark);
         d.paint.setColor(dark ? 0xff000000 : 0xffffffff);
         canvas.drawRoundRect(new RectF(0, 0, w, h), 16, 16, d.paint);
+        if (kind == Kind.VALUATION) {
+            d.valuation(cfg.symbols.get(0), values, w, h);
+            return bitmap;
+        }
         if (data == null || data.assets.isEmpty()) {
             d.write(L.tr("Cargando…", "Loading…"), w / 2, h / 2 + 4, 13, d.muted, Paint.Align.CENTER, false);
             return bitmap;
@@ -116,6 +121,51 @@ final class Draw {
         write(Config.label(a.symbol), x, y, 12, text, Paint.Align.LEFT, true);
         boolean failed = !a.error.isEmpty();
         write(failed ? a.error : extra, right, y, 10, failed ? DOWN : muted, Paint.Align.RIGHT, false);
+    }
+
+    private void valuation(String symbol, Fundamentals.Result r, float w, float h) {
+        write(Config.label(symbol), PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
+        if (!r.error.isEmpty()) write(r.error, w - PAD - 24, PAD + 10, 10, DOWN, Paint.Align.RIGHT, false);
+        if (r.points.isEmpty()) {
+            write(r.error.isEmpty() ? L.tr("Cargando…", "Loading…") : L.tr("Sin datos", "No data"), w / 2, h / 2 + 8, 13,
+                    muted, Paint.Align.CENTER, false);
+            return;
+        }
+        // los últimos diez años
+        List<Valuation.Point> points = r.points.subList(Math.max(0, r.points.size() - 120), r.points.size());
+        float top = PAD + 16, half = (h - PAD - top) / 2;
+        ratio("PER", points, false, ACCENT, new RectF(PAD, top, w - PAD, top + half - 3));
+        ratio("PEG", points, true, UP, new RectF(PAD, top + half + 3, w - PAD, h - PAD));
+    }
+
+    private void ratio(String name, List<Valuation.Point> points, boolean peg, int color, RectF box) {
+        double[] values = new double[points.size()];
+        for (int i = 0; i < values.length; i++) values[i] = peg ? points.get(i).peg : points.get(i).pe;
+        double[] sorted = java.util.Arrays.stream(values).filter(v -> !Double.isNaN(v)).sorted().toArray();
+        double last = values[values.length - 1];
+        String label = name + " " + (Double.isNaN(last) ? "—" : String.format(Locale.getDefault(), "%.2f", last));
+        write(label, box.left, box.top + 10, 11, text, Paint.Align.LEFT, true);
+        if (sorted.length < 2) return;
+        // un beneficio casi nulo dispara la razón: se recorta para que no aplaste el resto
+        double min = sorted[0], max = Math.min(sorted[sorted.length - 1], sorted[sorted.length / 2] * 3);
+        float top = box.top + 13, step = box.width() / (values.length - 1);
+        Path path = new Path();
+        boolean drawing = false;
+        for (int i = 0; i < values.length; i++) {
+            if (Double.isNaN(values[i])) {
+                drawing = false;
+                continue;
+            }
+            double part = max > min ? (Math.min(values[i], max) - min) / (max - min) : 0.5;
+            float x = box.left + i * step, y = box.bottom - (float) part * (box.bottom - top);
+            if (drawing) path.lineTo(x, y);
+            else path.moveTo(x, y);
+            drawing = true;
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.4f);
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
     }
 
     private void price(Asset a, float w, float h) {
