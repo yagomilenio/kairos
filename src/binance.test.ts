@@ -118,6 +118,29 @@ describe('openKlineStream', () => {
     expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 
+  it('consulta por REST si el WebSocket nunca llega a abrirse', async () => {
+    const request = vi.fn(async () => Response.json([[1, '1', '1', '1', '1', '1']]));
+    vi.stubGlobal('fetch', request);
+    const onEvent = vi.fn();
+    const onStatus = vi.fn();
+    const h = openKlineStream('BTCUSDT', '1h', { onEvent, onStatus });
+    socket(0).onclose?.();
+    vi.advanceTimersByTime(1000);
+    socket(1).onclose?.();
+    vi.advanceTimersByTime(2000);
+    socket(2).onclose?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onStatus).toHaveBeenLastCalledWith('polling');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(request).toHaveBeenCalledTimes(2);
+    h.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(FakeWS.instances).toHaveLength(3);
+  });
+
   it('no reconecta ni avisa tras close() a propósito', () => {
     const onReconnect = vi.fn();
     const h = openKlineStream('BTCUSDT', '1h', { onEvent: vi.fn(), onReconnect });

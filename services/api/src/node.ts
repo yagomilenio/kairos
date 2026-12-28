@@ -1,51 +1,20 @@
-import { createServer, type IncomingMessage } from 'node:http';
-import { createApp } from './app';
-import { corsOrigins, createHandler, positiveInt, type Env } from './http';
-import { createLimiter } from './limit';
-import { createRelay } from './relay';
-import { createServices } from './setup';
+import { createServer } from 'node:http';
+import { createApiHandler } from './handler';
+import type { Env } from './http';
 import { createStreamTunnel } from './stream';
 
-/**
- * Servidor HTTP sin arrancar. `clientHeader` es la cabecera donde la plataforma pone la IP del cliente;
- * solo sirve si la plataforma sobrescribe la que mande el cliente.
- */
-export function createApiServer(env: Env, { clientHeader }: { clientHeader?: string } = {}) {
-  const { keys, fetches, adapters } = createServices(env);
-  const relay = createRelay({
-    binance: { fetch: fetches.binance },
-    coingecko: { fetch: fetches.coingecko, key: keys.coingecko },
-    twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
-    eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
-    alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
-  });
-  const app = createApp(adapters, relay);
-  const hasKeys = Object.values(keys).some(Boolean);
-  if (hasKeys) console.warn('Hay claves de proveedor: la API no pide token y cualquiera que llegue a ella gasta su cupo.');
-
-  const allow = createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 120));
-  const proxyHops = clientHeader ? 1 : positiveInt(env, 'TRUSTED_PROXY_HOPS', 0);
-  const handle = createHandler({
-    app,
-    allow,
-    origins: corsOrigins(env, hasKeys),
-    proxyHops,
-  });
-
-  const forwarded = (req: IncomingMessage) => {
-    if (clientHeader) req.headers['x-forwarded-for'] = req.headers[clientHeader];
-    const value = req.headers['x-forwarded-for'];
-    return Array.isArray(value) ? value.join(',') : value;
-  };
+/** Servidor HTTP sin arrancar. */
+export function createApiServer(env: Env) {
+  const { handle, allow, proxyHops } = createApiHandler(env);
 
   const server = createServer((req, res) => {
-    const forwardedFor = forwarded(req);
+    const forwardedFor = req.headers['x-forwarded-for'];
     handle({
       method: req.method ?? 'GET',
       path: req.url ?? '/',
       remoteAddress: req.socket.remoteAddress ?? '',
       origin: req.headers.origin,
-      forwardedFor,
+      forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
     })
       .then(async (response) => {
         res.writeHead(response.status, Object.fromEntries(response.headers));
@@ -56,11 +25,7 @@ export function createApiServer(env: Env, { clientHeader }: { clientHeader?: str
       });
   });
 
-  const tunnel = createStreamTunnel({ allow, proxyHops });
-  server.on('upgrade', (req, socket, head) => {
-    forwarded(req);
-    tunnel(req, socket, head);
-  });
+  server.on('upgrade', createStreamTunnel({ allow, proxyHops }));
 
   return { server };
 }
