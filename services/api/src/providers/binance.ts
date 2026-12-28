@@ -2,6 +2,8 @@ import { BINANCE_REST, klinesUrl, parseKline, type RawKline } from '../../../../
 import { getJson, ServiceError, type Adapter, type AdapterOptions } from './common';
 import { withYearly } from './yearly';
 
+// BINANCE_REST es la ruta del relé para la app: el servidor tiene que llamar a Binance directamente.
+const BASE = 'https://data-api.binance.vision';
 const SYMBOL_RE = /^[A-Z0-9]{5,20}$/;
 const SYMBOLS_TTL_MS = 3_600_000;
 
@@ -50,7 +52,7 @@ export function createBinance(options: AdapterOptions = {}): Adapter {
 
     async search(query) {
       if (!symbols || now() - symbols.at > SYMBOLS_TTL_MS) {
-        const body = (await get(`${BINANCE_REST}/api/v3/exchangeInfo`)) as { symbols?: ExchangeSymbol[] } | null;
+        const body = (await get(`${BASE}/api/v3/exchangeInfo`)) as { symbols?: ExchangeSymbol[] } | null;
         if (!body?.symbols) throw new ServiceError('upstream_error', 'Binance devolvió una respuesta no válida');
         symbols = { at: now(), rows: body.symbols };
       }
@@ -69,7 +71,7 @@ export function createBinance(options: AdapterOptions = {}): Adapter {
 
     async quote(symbol) {
       const p = new URLSearchParams({ symbol: validate(symbol) });
-      const body = (await get(`${BINANCE_REST}/api/v3/ticker/24hr?${p}`)) as Record<string, unknown> | null;
+      const body = (await get(`${BASE}/api/v3/ticker/24hr?${p}`)) as Record<string, unknown> | null;
       const price = Number(body?.lastPrice);
       const time = Number(body?.closeTime);
       if (!body?.lastPrice || !Number.isFinite(price) || !Number.isFinite(time)) {
@@ -80,7 +82,7 @@ export function createBinance(options: AdapterOptions = {}): Adapter {
     },
 
     async candles({ symbol, interval, limit, before }) {
-      const url = klinesUrl(validate(symbol), interval, limit, before === undefined ? undefined : before - 1);
+      const url = klinesUrl(validate(symbol), interval, limit, before === undefined ? undefined : before - 1).replace(BINANCE_REST, BASE);
       const rows = await get(url);
       if (!Array.isArray(rows)) throw new ServiceError('upstream_error', 'Binance devolvió una respuesta no válida');
       if (rows.length === 0 && before === undefined) throw new ServiceError('no_data', 'Binance no tiene precios para este símbolo');
