@@ -27,6 +27,12 @@ describe('relé', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it.each(['EARNINGS', 'SPLITS'])('deja pasar %s de Alpha Vantage con la clave del usuario', async (fn) => {
+    const { fetch, call } = setup('secreta');
+    await call(`alphavantage/query?function=${fn}&symbol=IBM&apikey=propia`);
+    expect(fetch.mock.calls[0][0]).toBe(`https://www.alphavantage.co/query?function=${fn}&symbol=IBM&apikey=propia`);
+  });
+
   it('deja pasar el último precio de Binance', async () => {
     const { fetch, call } = setup(undefined);
     await call('binance/api/v3/ticker/price?symbol=BTCUSDT');

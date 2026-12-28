@@ -32,6 +32,8 @@ final class Reserve {
     }
 
     static int widget(Context context, Kind kind, Config config) {
+        // va con Alpha Vantage, no con Twelve Data
+        if (kind == Kind.VALUATION) return 0;
         boolean history = config.period == Calc.Period.CHART || config.period == Calc.Period.D7
                 || config.period == Calc.Period.D30;
         int stocks = 0;
