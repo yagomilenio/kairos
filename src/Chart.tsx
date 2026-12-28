@@ -148,6 +148,7 @@ function mainData(type: ChartType, bars: Candle[]): unknown[] {
 export function Chart(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
 
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -158,6 +159,9 @@ export function Chart(props: Props) {
   const firstRef = useRef<number | null>(null);
   const pendingRef = useRef<Anchor | null>(null);
   const hoverRef = useRef<Anchor | null>(null);
+  /** Con el dedo no se dibuja donde se toca: se arrastra esta cruz y un toque fija el punto en ella. */
+  const aimRef = useRef<Pt | null>(null);
+  const gestureRef = useRef<{ id: number; from: Pt; aim: Pt; moved: boolean } | null>(null);
   const redrawRef = useRef<() => void>(() => {});
   const dragRef = useRef<DragState | null>(null);
   const lastDragEnd = useRef(0);
@@ -205,6 +209,47 @@ export function Chart(props: Props) {
   const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector, touchRef.current ? TOUCH_HIT_TOLERANCE_PX : HIT_TOLERANCE_PX);
 
   /* ---------- dibujo en el canvas ---------- */
+
+  const plotSize = () => {
+    const cv = canvasRef.current;
+    const chart = chartRef.current;
+    if (!cv || !chart) return { w: 0, h: 0 };
+    return { w: cv.clientWidth - chart.priceScale('right').width(), h: chart.panes()[0]?.getHeight() ?? cv.clientHeight };
+  };
+
+  const centre = (): Pt => {
+    const { w, h } = plotSize();
+    return { x: w / 2, y: h / 2 };
+  };
+
+  const drawAim = (ctx: CanvasRenderingContext2D, aim: Pt, w: number, h: number) => {
+    const a = fromPx(aim);
+    // donde caerá el punto de verdad: el tiempo se ajusta a la vela
+    const q = (a && toPx(a)) ?? aim;
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(q.x, q.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, q.y);
+    ctx.lineTo(w, q.y);
+    ctx.moveTo(q.x, 0);
+    ctx.lineTo(q.x, h);
+    ctx.stroke();
+    if (a) {
+      const axis = chartRef.current?.priceScale('right').width() ?? 0;
+      ctx.fillStyle = INK;
+      ctx.fillRect(w, q.y - 9, axis, 18);
+      ctx.fillStyle = PAPER;
+      ctx.font = '11px sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(axisPrice(a.p), w + 4, q.y);
+    }
+    ctx.restore();
+  };
 
   const drawOne = (ctx: CanvasRenderingContext2D, d: Drawing, selected: boolean, w: number, h: number) => {
     const pts = d.points.map(toPx);
@@ -336,8 +381,7 @@ export function Chart(props: Props) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const plotW = w - chart.priceScale('right').width();
-    const plotH = chart.panes()[0]?.getHeight() ?? h;
+    const { w: plotW, h: plotH } = plotSize();
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, plotW, plotH);
@@ -357,6 +401,7 @@ export function Chart(props: Props) {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+    if (aimRef.current && tool !== 'cursor') drawAim(ctx, aimRef.current, plotW, plotH);
   };
   redrawRef.current = draw;
 
@@ -365,8 +410,13 @@ export function Chart(props: Props) {
       const chart = chartRef.current;
       const overlay = canvasRef.current;
       if (!chart || !overlay) return null;
+      const aim = aimRef.current;
+      aimRef.current = null; // la cruz no sale en la imagen
       draw(); // asegura que el canvas de dibujos está al día
-      return mergeLayers([chart.takeScreenshot(), overlay]);
+      const image = mergeLayers([chart.takeScreenshot(), overlay]);
+      aimRef.current = aim;
+      draw();
+      return image;
     };
   }
 
@@ -799,6 +849,8 @@ export function Chart(props: Props) {
   useEffect(() => {
     pendingRef.current = null;
     hoverRef.current = null;
+    gestureRef.current = null;
+    aimRef.current = props.tool !== 'cursor' && coarse ? centre() : null;
     redrawRef.current();
   }, [props.tool]);
 
@@ -809,12 +861,9 @@ export function Chart(props: Props) {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
+  const place = (a: Anchor) => {
     const tool = propsRef.current.tool;
     if (tool === 'cursor') return;
-    const a = fromPx(pointOf(e));
-    if (!a) return;
     if (POINTS_NEEDED[tool] === 1) {
       const d = newDrawing(tool, [a]);
       if (tool === 'text') {
@@ -834,10 +883,45 @@ export function Chart(props: Props) {
     redrawRef.current();
   };
 
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 || propsRef.current.tool === 'cursor') return;
+    if (e.pointerType === 'touch') {
+      if (gestureRef.current) return;
+      const aim = aimRef.current ?? centre();
+      aimRef.current = aim;
+      gestureRef.current = { id: e.pointerId, from: pointOf(e), aim, moved: false };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      redrawRef.current();
+      return;
+    }
+    aimRef.current = null;
+    const a = fromPx(pointOf(e));
+    if (a) place(a);
+  };
+
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!pendingRef.current) return;
-    hoverRef.current = fromPx(pointOf(e));
+    let pt = pointOf(e);
+    if (e.pointerType === 'touch') {
+      const g = gestureRef.current;
+      if (!g || e.pointerId !== g.id) return;
+      const dx = pt.x - g.from.x;
+      const dy = pt.y - g.from.y;
+      if (!g.moved && Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD_PX) return;
+      g.moved = true;
+      const { w, h } = plotSize();
+      pt = { x: Math.min(w, Math.max(0, g.aim.x + dx)), y: Math.min(h, Math.max(0, g.aim.y + dy)) };
+      aimRef.current = pt;
+    }
+    if (pendingRef.current) hoverRef.current = fromPx(pt);
     redrawRef.current();
+  };
+
+  const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const g = gestureRef.current;
+    if (!g || e.pointerId !== g.id) return;
+    gestureRef.current = null;
+    const a = !g.moved && aimRef.current ? fromPx(aimRef.current) : null;
+    if (a) place(a);
   };
 
   return (
@@ -853,10 +937,20 @@ export function Chart(props: Props) {
           height: '100%',
           pointerEvents: props.tool === 'cursor' ? 'none' : 'auto',
           cursor: 'crosshair',
+          touchAction: 'none',
         }}
         onPointerDown={onDown}
         onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => {
+          gestureRef.current = null;
+        }}
       />
+      {coarse && props.tool !== 'cursor' && (
+        <p className="aim-hint" role="status">
+          {tr('Arrastra para mover la cruz y toca para fijar el punto', 'Drag to move the crosshair, tap to set the point')}
+        </p>
+      )}
     </div>
   );
 }
