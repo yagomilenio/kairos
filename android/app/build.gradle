@@ -1,0 +1,99 @@
+apply plugin: 'com.android.application'
+
+// Versión: la de VERSION_NAME y VERSION_CODE (la release) o, en local, la de la última etiqueta v*.
+def envName = System.getenv("VERSION_NAME")
+def envCode = System.getenv("VERSION_CODE")
+if (!envName != !envCode) throw new GradleException("Define VERSION_NAME y VERSION_CODE juntas, o ninguna")
+
+def tagVersion = ""
+if (!envName) {
+    try {
+        def tag = providers.exec {
+            commandLine 'git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim()
+        if (tag ==~ /v(0|[1-9]\d{0,3})\.(0|[1-9]\d?)(\.(0|[1-9]\d?))?/) tagVersion = tag.substring(1)
+    } catch (Exception e) {
+        logger.warn("No se pudo leer la etiqueta de git: ${e.message}")
+    }
+}
+def tagParts = tagVersion ? tagVersion.tokenize('.')*.toInteger() : []
+def appVersionName = envName ?: (tagVersion ?: "0.0-dev")
+def appVersionCode = envCode ? envCode.toInteger() : (tagParts ? tagParts[0] * 10000 + tagParts[1] * 100 + (tagParts[2] ?: 0) : 1)
+
+// Sin versión conocida solo se permite compilar en debug.
+if (!envName && !tagVersion) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.project == project && it.name ==~ /(assemble|bundle|package)Release.*/ }) {
+            throw new GradleException("Sin versión: define VERSION_NAME y VERSION_CODE o trae las etiquetas (git fetch --tags)")
+        }
+    }
+}
+
+android {
+    namespace "io.github.yagomilenio.kairos"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.yagomilenio.kairos"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName appVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // La firma sale de KEYSTORE_PATH (en GitHub Actions, de un secreto), nunca del repo.
+    // Sin ella el APK release queda sin firmar y Android no lo instala.
+    signingConfigs {
+        release {
+            if (System.getenv("KEYSTORE_PATH")) {
+                storeFile file(System.getenv("KEYSTORE_PATH"))
+                storePassword System.getenv("KEYSTORE_PASSWORD") ? System.getenv("KEYSTORE_PASSWORD") : "android"
+                keyAlias System.getenv("KEY_ALIAS") ? System.getenv("KEY_ALIAS") : "androiddebugkey"
+                keyPassword System.getenv("KEY_PASSWORD") ? System.getenv("KEY_PASSWORD") : "android"
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("KEYSTORE_PATH")) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20261213"
+    implementation "androidx.work:work-runtime:2.9.1"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

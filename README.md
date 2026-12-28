@@ -1,29 +1,104 @@
 # Kairos
 
-Gráficos de velas en el navegador, con herramientas de dibujo, indicadores, watchlist y replay. Web estática, sin backend.
+**Gráficos de velas de cripto y acciones en tu navegador. Sin cuenta, sin servidor obligatorio y con el código abierto.**
+
+Dibuja sobre el gráfico, combina indicadores, ponte alertas y ensaya barra a barra con el replay.
+
+![Gráfico de BTCUSDT en Kairos con Bandas de Bollinger, volumen y RSI](docs/screenshot.png)
+
+## La portada, de arriba abajo
+
+![Recorrido animado por la portada de Kairos](docs/scroll.webp)
+
+## Arranca en un minuto
+
+Necesitas Node.js (el CI usa la versión 24). Para cripto no hace falta ninguna clave.
+
+```bash
+git clone https://github.com/yagomilenio/kairos.git
+cd kairos
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173.
+
+## Qué puedes hacer
+
+- **Ver el mercado en directo.** Cripto spot de Binance, de 1 minuto a 1 año, con velas, Heikin Ashi, barras, línea, área o baseline.
+- **Comparar temporalidades.** Hasta cuatro gráficas del mismo símbolo a la vez.
+- **Dibujar.** Tendencias, rayos, líneas, flechas, rectángulos, Fibonacci, medición y texto, con deshacer y rehacer.
+- **Usar 13 indicadores.** SMA, EMA, Bollinger, volumen, RSI, MACD, KDJ, ATR, estocástico, CCI, Williams %R, momentum y ADX.
+- **Practicar con replay.** Avanza barra a barra, de 0.5x a 10x.
+- **Filtrar con el screener.** Tu watchlist en una tabla con las columnas que elijas.
+- **Recibir alertas de precio.** En la web, con la pestaña abierta; en la app de Android, también con notificaciones estando cerrada.
+- **Llevarte los datos.** Gráfico en PNG, velas en CSV y copia opcional en tu Google Drive.
+
+## Acciones de EE. UU. y España
+
+La gráfica de EE. UU. usa una clave gratuita propia, que se guarda solo en el navegador:
+
+- **Gráfica de acciones de EE. UU.:** [Twelve Data](https://twelvedata.com/pricing).
+- **Screener de España:** widget de TradingView, sin clave.
+
+Los fondos de inversión (por ejemplo `FFHBX`) salen en el buscador como «Fondo». Su cotización **no está comprobada** con una clave real: Twelve Data los lista en el plan Basic, pero si no devuelve precios la app lo avisa y no muestra ningún valor.
+
+Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de Twelve Data: requieren el plan Grow o superior y sus datos son de fin de día. Como alternativa gratuita, la app acepta una clave de [Alpha Vantage](https://www.alphavantage.co/support/#api-key), con estos límites:
+
+- Solo velas diarias, semanales, mensuales y anuales, sin intradía.
+- 25 peticiones al día.
+- En Android, las alertas con la app cerrada y los widgets solo la usan como respaldo de EODHD: sin clave de EODHD no la usan.
+
+La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app, el widget y las alertas comparten la caché de la serie diaria de Alpha Vantage; las series semanal y mensual de las gráficas se descargan aparte.
+
+## Tus datos se quedan contigo
+
+Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.
+
+## Por dentro
+
+- TypeScript, React y Vite.
+- [Lightweight Charts](https://github.com/tradingview/lightweight-charts), con una capa canvas propia para los dibujos.
+- Tests de lógica con Vitest y de navegador con Playwright, ejecutados en CI.
 
 Inspirado en OpenBar (margbug01/OpenBar).
 
-## Stack
+## Fuentes de datos y condiciones
 
-- TypeScript + Vite + React (el gráfico se monta como un componente con refs y el resto de la UI es estado simple).
-- [Lightweight Charts](https://github.com/tradingview/lightweight-charts) para velas e indicadores, con una capa canvas propia encima para los dibujos.
-- Vitest para la lógica pura.
+La licencia de este repositorio cubre el código, **no los datos ni los servicios de terceros**. Quien use o aloje la app debe revisar y cumplir las condiciones de cada uno:
 
-## Funciones (fase 1)
+- Binance: velas y ticker de cripto.
+- CoinGecko: datos de mercado del screener.
+- Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
+- Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
+- EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
+- TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
+- Google: inicio de sesión y Drive, solo si se configura la sincronización.
 
-- Cripto spot desde las APIs públicas de Binance (`data-api.binance.vision`): históricos por REST con paginación hacia atrás y kline por WebSocket con reconexión.
-- Indicadores: SMA, EMA, Bollinger, volumen, RSI (Wilder), MACD, KDJ.
-- Dibujos anclados a (tiempo, precio): tendencia, rayo, línea horizontal y vertical, rectángulo, Fibonacci, texto. Deshacer/rehacer con instantáneas.
-- Watchlist, ajustes y dibujos persistidos en `localStorage`.
-- Alertas de precio por símbolo (cruce por encima o por debajo de un nivel), con línea en el gráfico y aviso del navegador. Ver "Alertas de precio" más abajo.
-- Replay de barras con velocidades 0.5/1/2/5/10.
-- Copia de seguridad opcional en Google Drive (ver más abajo).
+Los datos, ratings y alertas son orientativos y no son una recomendación de inversión.
+
+Qué datos salen del dispositivo y con qué condiciones: [PRIVACY.md](PRIVACY.md).
+
+## App Android y actualizaciones
+
+La app es la misma web empaquetada con Capacitor (`android/`). Al abrirse comprueba la
+última release de GitHub y, si hay una versión nueva, avisa, descarga el APK y abre el
+instalador de Android (la confirmación final siempre la da el usuario).
+
+Para publicar una versión se crea una etiqueta `v1.2` (o se lanza a mano el workflow
+«Release APK»): compila el APK firmado y lo sube a GitHub Releases. La firma sale de
+los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+y `ANDROID_KEY_PASSWORD`. Tiene que ser la misma clave con la que se firmó el APK ya
+instalado —la debug de `~/.android/debug.keystore`— o Android obligará a desinstalar
+antes de actualizar. El `versionCode` se deriva de la versión (1.2 → 10200).
+
+## SEO
+
+Al compilar con `VITE_SITE_URL` (la URL pública, con HTTPS) se añaden la URL canónica, la imagen para compartir y `sitemap.xml`. Sin ella solo se genera un `robots.txt` que permite indexar.
 
 ## Scripts
 
 ```
-npm install
 npm run dev      # servidor de desarrollo
 npm test         # tests (Vitest)
 npm run build    # tsc + build estático en dist/
@@ -33,7 +108,7 @@ npm run e2e      # tests de navegador (Playwright)
 
 ## Sincronización con Google Drive (opcional)
 
-Sin configurar nada, la app funciona igual y el botón "Sincronizar Drive" no aparece. Para activarlo:
+Sin configurar nada, la app funciona igual: en «Ajustes», el apartado «Cuenta de Google» indica que la sincronización no está disponible y no ofrece el acceso. Para activarlo:
 
 1. En Google Cloud, crea un ID de cliente OAuth de tipo "Aplicación web" y habilita la API de Google Drive.
 2. Añade en "Orígenes de JavaScript autorizados" cada origen desde el que se sirva la app (por ejemplo `http://localhost:5173` y tu dominio de despliegue).
@@ -56,13 +131,18 @@ Cómo funciona:
 
 ## Alertas de precio
 
-**Solo funcionan con la pestaña abierta.** No hay backend que vigile el precio: si cierras la pestaña o el navegador, las alertas no se evalúan y no avisan. La interfaz lo indica en el propio panel.
+**En la web solo avisan con la pestaña abierta**, también con el backend opcional, que no envía avisos push. La app de Android, además, comprueba las alertas en segundo plano y envía una notificación:
+
+- Como mucho una vez cada 15 minutos, y Android puede retrasarlo para ahorrar batería. Si el precio cruza el nivel y vuelve entre dos lecturas, no hay aviso.
+- Hace falta conceder el permiso de notificaciones y tener conexión.
+- Las de acciones de EE. UU. necesitan tu clave de Twelve Data, gastan su cuota y solo se miran con la bolsa abierta.
+- Las de Toronto necesitan tu clave de EODHD; con su cupo de 20 consultas al día y el retraso de los datos, el aviso puede llegar tarde o no llegar.
 
 - Se crean desde el panel "Alertas" (barra derecha) escribiendo un nivel. La dirección se deduce: por encima del último precio, la alerta salta al subir hasta el nivel; por debajo, al bajar.
 - Se evalúan con el precio en vivo (cierre de la última vela recibida), no con el replay.
 - Cada alerta se dispara una sola vez y queda marcada como disparada; su línea pasa a punteada gris.
-- La primera lectura de precio tras abrir la página, cambiar de símbolo o de intervalo no dispara nada: solo cuenta un cruce entre dos lecturas consecutivas. Llegar exactamente al nivel cuenta como cruce; partir exactamente del nivel, no.
-- El aviso nativo (`Notification`) pide permiso solo al crear una alerta, nunca al cargar la página. Si el permiso se deniega, o el navegador no lo admite, el aviso sale dentro de la página.
+- Avisan cuando el precio alcanza o cruza el nivel, igual en la web y en Android. Si al abrir la página el nivel ya está superado, avisan con la primera lectura.
+- En la web el aviso sale solo dentro de la página; no se usan las notificaciones del navegador.
 - Persistencia en `localStorage` con clave `kairos:alerts:<SIMBOLO>`. No entran en la copia de seguridad de Drive.
 - Como el precio llega por WebSocket, un movimiento rápido entre dos mensajes puede saltarse un nivel sin ser leído; la comparación es entre lecturas, no entre máximos y mínimos de la vela.
 
@@ -75,16 +155,17 @@ Cómo funciona:
 - `src/backup.ts`: snapshot, marcas de tiempo, fusión y validación (lógica pura).
 - `src/drive.ts`: cliente de Drive (`appDataFolder`) y `syncWithDrive`.
 - `src/google-auth.ts`: autorización con Google Identity Services.
-- `src/alerts.ts`: alertas de precio (cruce, evaluación y persistencia; lógica pura).
+- `src/alerts.ts`: alertas de precio (regla de disparo, evaluación y persistencia; lógica pura).
 - `src/useAlerts.ts`, `src/Alerts.tsx`: estado, avisos y panel de alertas.
 - `src/Chart.tsx`, `src/App.tsx`: interfaz.
 
 ## Limitaciones conocidas
 
-- Solo spot de Binance; sin datos de renta variable ni analizador de acciones (ver Hoja de ruta).
+- Cripto: solo spot de Binance.
+- Acciones: sujetas a los límites de los planes de Twelve Data.
 - Los dibujos se pueden mover y reformar arrastrándolos, pero no se puede cambiar su color, grosor ni texto tras crearlos.
 - Sin trading, sin Pine.
-- Alertas: solo con la pestaña abierta, solo de precio, y fuera de la copia de Drive (ver "Alertas de precio").
+- Alertas: solo de precio y fuera de la copia de Drive; con la app cerrada solo avisa Android, sin tiempo real (ver "Alertas de precio").
 - Sincronización:
   - No hay bloqueo entre leer y escribir en Drive: dos dispositivos sincronizando a la vez pueden pisarse.
   - Gana la marca más alta según el reloj de cada dispositivo; un reloj muy adelantado ganaría siempre.
@@ -92,68 +173,10 @@ Cómo funciona:
   - Los ajustes (símbolo, intervalo, indicadores y watchlist) comparten una sola marca: si dos dispositivos los cambian por separado, gana uno entero y se pierde el cambio del otro. Sincronizar también puede cambiar el símbolo o el intervalo que estás viendo.
   - El flujo real de login con Google no está cubierto por los tests automáticos (solo el cliente contra un Drive simulado).
 
-## Hoja de ruta
+## Licencia
 
-Funciones previstas. Nada de lo descrito aquí existe todavía en el código.
+[MIT](LICENSE).
 
-### Analizador de acciones (tabla con columnas configurables)
+## Backend opcional
 
-Pantalla de tabla para explorar un universo de acciones, con vistas por pestañas y columnas elegibles. La referencia es una captura de un analizador de acciones del mercado español (228 resultados), aportada el 2026-12-19 y no incluida en el repositorio. "Lo que muestra la referencia" describe solo lo visible en esa captura; "Propuesta" es diseño nuestro y no sale en ella.
-
-#### Lo que muestra la referencia
-
-**Cabecera y vistas**
-
-- Selector de módulo ("Analizador de acciones"), título de la vista activa con desplegable ("Todas las acciones"), deshacer/rehacer y botón de ajustes.
-- Chips de vistas predefinidas, en este orden: Todas las acciones, Más capitalizadas, Mayores ingresos netos, Máxima liquidez, "Cerca de nuevos máximos e inf…", "Acciones tecnológicas de creci…", "Acciones con gran eficiencia de…", "Acciones de baja capitalización…", "Reducción de la deuda y creci…", Príncipes de los dividendos y un desplegable "Más". Cinco nombres salen cortados en la captura y los criterios de cada vista no se ven: hay que definirlos.
-
-**Barra de filtros**
-
-- Botón "IA" (qué hace no se ve; fuera de alcance, no se implementa), selector de mercado (España), selector de lista de seguimiento, "Añadir filtro" y menú "…".
-
-**Pestañas de columnas**
-
-- Resumen (activa), Rendimiento, Datos técnicos, Horario ampliado, Previsiones, Valoración, Dividendos, Rentabilidad, Cuenta de resultados, Balance de situación, Flujo de efectivo, Por acción. Cada una presenta un conjunto distinto de columnas.
-- A la izquierda, un selector de disposición ("Tabla"). A la derecha, intervalo de refresco ("1m") con botón de refresco y desplegable, y botón de pantalla completa.
-
-**Tabla, pestaña Resumen**
-
-- Cabecera con buscador de símbolo y contador de resultados (228). Orden activo por capitalización, descendente.
-- Columnas: Símbolo (logo, ticker en etiqueta, nombre y una "D" naranja junto al nombre), Precio, Cbo %, Vol., Vol. rel., Cap. de mercado, P/E (la captura la rotula "P/B"), BPA dil. TTM, Crecimiento BPA dil. TTM YoY, Rendimiento del dividendo % TTM, Sector y Calificación de los analistas.
-- Formato: coma decimal, divisa en pequeño tras el importe, sufijos K/M/B en volumen y capitalización, verde/rojo en las variaciones, "—" cuando no hay dato, y la calificación con icono y texto (Compra, Neutral).
-- Decidido: la columna "P/B" de la captura se documenta como P/E (precio/beneficio), porque sus valores (28,01 en la primera fila) encajan con eso. La "D" naranja indica datos con retraso (según el autor de la captura). Por confirmar: las primeras filas tapan la columna de calificación con el panel abierto, así que no se ve si allí también hay valor.
-
-**Panel "Columnas"** (botón "+" al final de la cabecera)
-
-Buscador y ocho categorías con un número a la derecha, que se interpreta como las columnas disponibles en cada una (no comprobado). Suman 259; no se sabe si una columna puede estar en varias categorías. La captura no muestra cómo se elige una columna dentro de una categoría.
-
-| Categoría | Columnas |
-| --- | --- |
-| Información del valor | 26 |
-| Datos de mercado | 37 |
-| Datos técnicos | 39 |
-| Información financiera | 47 |
-| Valoración | 24 |
-| Crecimiento | 9 |
-| Márgenes | 69 |
-| Dividendos | 8 |
-
-#### Propuesta (no sale en la referencia)
-
-- Registro declarativo de columnas (id, categoría, etiqueta, tipo, formato, extractor, ordenable). La lógica pura va en `src/screener.ts`: ordenación, filtros, formato es-ES, selección de columnas y persistencia, con tests en Vitest.
-- Componente `src/Screener.tsx` con tabla virtualizada, porque el universo puede superar el millar de filas.
-- Columnas visibles y orden por pestaña, orden de la tabla y vista activa en `localStorage` (claves `kairos:screener:...`). Decidir si entran en la copia de Drive.
-- Ordenar por cualquier columna, buscar por símbolo, filtros por columna y vistas guardadas por el usuario además de las predefinidas.
-- Abrir un valor de la tabla en el gráfico y añadirlo a la watchlist.
-- Tests e2e con datos simulados, como el resto.
-
-#### Datos y decisiones abiertas
-
-- Decidido: cada usuario aporta su propia clave gratuita de un proveedor de renta variable (Finnhub, Twelve Data u otro), guardada en `localStorage`. Así la web sigue siendo estática y la clave no sale del navegador del usuario. Falta elegir proveedor y comprobar su CORS, límites y condiciones de uso.
-- No hay fuente de datos de renta variable: Binance solo ofrece cripto. Hace falta un proveedor para precio, volumen, capitalización, fundamentales, previsiones y calificaciones de analistas.
-- La app es una web estática sin backend. Un proveedor solo sirve tal cual si admite llamadas desde el navegador (CORS) y su clave no es secreta; si no, haría falta un proxy y se rompería esa restricción.
-- Los datos fundamentales y las calificaciones suelen ser de pago o tener límites y condiciones de uso. Revisarlo antes de elegir proveedor.
-- ¿Una sola fuente para todo o varias? La referencia marca con una "D" los datos con retraso: decidir si la app admite datos diferidos y cómo los señala.
-- ¿Otros mercados además de España, y varios a la vez?
-- Decidido: el botón "IA" de la referencia queda fuera de alcance, porque esta app no tiene backend ni servicio de IA.
-- ¿Frecuencia de refresco por defecto y coste en peticiones?
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario (BYOK). La API no pide token; limita las peticiones [por IP](services/api/README.md#acceso-y-límites). Alojar el backend no da derecho a redistribuir datos: mira las [claves y licencias](services/api/README.md#claves-de-proveedor-y-licencias). Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. La web también copia sus alertas activas al servidor (`/v1/alerts`) y recoge los disparos; la evaluación local sigue funcionando si la API falla.

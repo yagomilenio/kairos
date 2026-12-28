@@ -1,5 +1,5 @@
 import type { CoinMarket } from './coingecko';
-import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, type Series } from './indicators';
+import { adx, atr, cci, momentum, stochastic, williamsR, type Candle, lastOf } from './indicators';
 import {
   avgVolume,
   beta,
@@ -13,6 +13,8 @@ import {
 } from './marketStats';
 import { dropOpenCandle, levelOf, type RatingLevel, type ScreenerMetrics } from './screener';
 import { rangePosition24h, spreadPct, type Ticker24h } from './ticker';
+import { fixed, signedPct, significant, toneClass } from './format';
+import { tr } from './i18n';
 
 /**
  * Registro de columnas del screener. Cada columna declara de qué fuente sale su dato,
@@ -48,6 +50,8 @@ export interface RowContext {
   ticker?: Ticker24h | null;
   /** Velas diarias ascendentes; la última puede estar abierta. */
   daily?: Candle[] | null;
+  /** Cuándo se pidieron las velas diarias; decide cuál estaba ya cerrada. Por defecto, now. */
+  dailyAt?: number;
   /** Velas diarias de BTCUSDT, referencia de la beta. */
   btcDaily?: Candle[] | null;
   /** null = CoinGecko no conoce el símbolo. */
@@ -75,16 +79,15 @@ export interface ColumnDef {
 }
 
 export const CATEGORY_LABEL: Record<Category, string> = {
-  price: 'Precio y 24 h',
-  technical: 'Técnicos',
-  performance: 'Rendimiento',
-  risk: 'Riesgo',
-  volume: 'Volumen',
-  market: 'Mercado',
+  price: tr('Precio y 24 h', 'Price and 24h'),
+  technical: tr('Técnicos', 'Technicals'),
+  performance: tr('Rendimiento', 'Performance'),
+  risk: tr('Riesgo', 'Risk'),
+  volume: tr('Volumen', 'Volume'),
+  market: tr('Mercado', 'Market'),
 };
 
 const finite = (v: number | null | undefined): number | null => (v !== null && v !== undefined && Number.isFinite(v) ? v : null);
-const lastOf = (s: Series): number | null => finite(s.length > 0 ? s[s.length - 1] : null);
 const closed = (ctx: RowContext): Candle[] => ctx.candles ?? [];
 
 /** Precio vivo si hay ticker; si no, el cierre de la última vela diaria. */
@@ -95,25 +98,36 @@ function livePrice(ctx: RowContext): number | null {
   return d && d.length > 0 ? finite(d[d.length - 1].close) : null;
 }
 
+/** Pares cotizados en dólares o en una stablecoin de dólar. */
+const USD_PAIR = /(USDT|USDC|FDUSD|BUSD|TUSD|USDP|DAI)$/;
+
+/** Precio vivo comparable con las cifras en USD de CoinGecko; null en pares como ETHBTC o BTCEUR. */
+function usdPrice(ctx: RowContext): number | null {
+  return ctx.ticker && USD_PAIR.test(ctx.ticker.symbol) ? livePrice(ctx) : null;
+}
+
 const TREND_VALUE = { up: 1, flat: 0, down: -1 } as const;
 
 const PERF_LABEL: Record<PerfKey, string> = {
   perf1d: '1D',
   perf5d: '5D',
-  perf1w: '1S',
+  perf1w: tr('1S', '1W'),
   perf1m: '1M',
   perf3m: '3M',
   perf6m: '6M',
-  perf1y: '1A',
-  perf3y: '3A',
-  perf5y: '5A',
-  perf10y: '10A',
+  perf1y: tr('1A', '1Y'),
+  perf3y: tr('3A', '3Y'),
+  perf5y: tr('5A', '5Y'),
+  perf10y: tr('10A', '10Y'),
 };
 
 const perfColumns: ColumnDef[] = (Object.keys(PERF_PERIODS) as PerfKey[]).map((k) => ({
   key: k,
-  label: `Rend. ${PERF_LABEL[k]}`,
-  title: `Variación del último cierre diario frente al de hace ${PERF_PERIODS[k]} días (incluye la vela de hoy, aún abierta)`,
+  label: tr(`Rend. ${PERF_LABEL[k]}`, `${PERF_LABEL[k]} perf.`),
+  title: tr(
+    `Variación del último cierre diario frente al de hace ${PERF_PERIODS[k]} ${PERF_PERIODS[k] === 1 ? 'día' : 'días'} (incluye la vela de hoy, aún abierta)`,
+    `Change of the last daily close versus ${PERF_PERIODS[k]} ${PERF_PERIODS[k] === 1 ? 'day' : 'days'} ago (includes today's candle, still open)`,
+  ),
   category: 'performance' as const,
   needs: ['daily'] as const,
   dailyDays: PERF_PERIODS[k] + 1,
@@ -122,12 +136,15 @@ const perfColumns: ColumnDef[] = (Object.keys(PERF_PERIODS) as PerfKey[]).map((k
   compute: (ctx: RowContext) => (ctx.daily ? performance(ctx.daily, PERF_PERIODS[k]) : null),
 }));
 
+/** Nombre visible: la columna de cierre dice de qué intervalo es. */
+export const columnLabel = (c: ColumnDef, interval: string): string => (c.key === 'price' ? `${c.label} ${interval}` : c.label);
+
 export const COLUMNS: readonly ColumnDef[] = [
   /* ---- precio y 24 h ---- */
   {
     key: 'price',
-    label: 'Precio',
-    title: 'Cierre de la última vela cerrada del intervalo',
+    label: tr('Cierre', 'Close'),
+    title: tr('Cierre de la última vela cerrada del intervalo', 'Close of the last closed candle of the interval'),
     category: 'price',
     needs: ['interval'],
     format: 'price',
@@ -135,8 +152,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'last',
-    label: 'Último',
-    title: 'Último precio negociado (ticker 24 h)',
+    label: tr('Último', 'Last'),
+    title: tr('Último precio negociado (ticker 24 h)', 'Last traded price (24h ticker)'),
     category: 'price',
     needs: ['ticker'],
     format: 'price',
@@ -144,8 +161,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'change24h',
-    label: 'Cambio 24h',
-    title: 'Variación porcentual en las últimas 24 horas',
+    label: tr('Cambio 24h', '24h change'),
+    title: tr('Variación porcentual en las últimas 24 horas', 'Percentage change over the last 24 hours'),
     category: 'price',
     needs: ['ticker'],
     format: 'pct',
@@ -154,8 +171,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'high24h',
-    label: 'Máx. 24h',
-    title: 'Máximo de las últimas 24 horas',
+    label: tr('Máx. 24h', '24h high'),
+    title: tr('Máximo de las últimas 24 horas', 'Highest price of the last 24 hours'),
     category: 'price',
     needs: ['ticker'],
     format: 'price',
@@ -163,8 +180,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'low24h',
-    label: 'Mín. 24h',
-    title: 'Mínimo de las últimas 24 horas',
+    label: tr('Mín. 24h', '24h low'),
+    title: tr('Mínimo de las últimas 24 horas', 'Lowest price of the last 24 hours'),
     category: 'price',
     needs: ['ticker'],
     format: 'price',
@@ -172,8 +189,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'range24h',
-    label: 'Rango 24h',
-    title: 'Posición del precio en el rango de 24 h: 0 % mínimo, 100 % máximo',
+    label: tr('Rango 24h', '24h range'),
+    title: tr('Posición del precio en el rango de 24 h: 0 % mínimo, 100 % máximo', 'Price position within the 24h range: 0% low, 100% high'),
     category: 'price',
     needs: ['ticker'],
     format: 'pctPlain',
@@ -182,7 +199,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'spread',
     label: 'Spread',
-    title: 'Diferencia ask - bid en % del punto medio',
+    title: tr('Diferencia ask - bid en % del punto medio', 'Ask - bid difference as % of the midpoint'),
     category: 'price',
     needs: ['ticker'],
     format: 'pct3',
@@ -194,7 +211,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'rsi',
     label: 'RSI 14',
-    title: 'RSI de Wilder, 14 periodos',
+    title: tr('RSI de Wilder, 14 periodos', 'Wilder\'s RSI, 14 periods'),
     category: 'technical',
     needs: ['interval'],
     format: 'd1',
@@ -203,7 +220,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'macdHist',
     label: 'MACD hist.',
-    title: 'Histograma MACD (12, 26, 9)',
+    title: tr('Histograma MACD (12, 26, 9)', 'MACD histogram (12, 26, 9)'),
     category: 'technical',
     needs: ['interval'],
     format: 'sig3',
@@ -212,8 +229,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'trend',
-    label: 'Tendencia',
-    title: 'EMA 20 frente a EMA 50',
+    label: tr('Tendencia', 'Trend'),
+    title: tr('EMA 20 frente a EMA 50', 'EMA 20 versus EMA 50'),
     category: 'technical',
     needs: ['interval'],
     format: 'trend',
@@ -223,7 +240,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'rvol',
     label: 'RVOL',
-    title: 'Volumen de la última vela cerrada / media de las 20 anteriores',
+    title: tr('Volumen de la última vela cerrada / media de las 20 anteriores', 'Volume of the last closed candle / average of the previous 20'),
     category: 'technical',
     needs: ['interval'],
     format: 'multiple',
@@ -232,7 +249,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'percentB',
     label: '%B',
-    title: '%B de Bollinger (20, 2, desviación poblacional)',
+    title: tr('%B de Bollinger (20, 2, desviación poblacional)', 'Bollinger %B (20, 2, population deviation)'),
     category: 'technical',
     needs: ['interval'],
     format: 'd2',
@@ -241,7 +258,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'rating',
     label: 'Rating',
-    title: 'Heurística: suma de señales técnicas. No es una recomendación.',
+    title: tr('Heurística: suma de señales técnicas. No es una recomendación.', 'Heuristic: sum of technical signals. Not a recommendation.'),
     category: 'technical',
     needs: ['interval'],
     format: 'rating',
@@ -251,7 +268,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'atrPct',
     label: 'ATR 14 %',
-    title: 'ATR de Wilder (14) como % del último cierre',
+    title: tr('ATR de Wilder (14) como % del último cierre', 'Wilder\'s ATR (14) as % of the last close'),
     category: 'technical',
     needs: ['interval'],
     format: 'pctPlain',
@@ -264,8 +281,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'stochK',
-    label: 'Estoc. %K',
-    title: 'Estocástico lento (14, 3, 3), línea %K',
+    label: tr('Estoc. %K', 'Stoch. %K'),
+    title: tr('Estocástico lento (14, 3, 3), línea %K', 'Slow stochastic (14, 3, 3), %K line'),
     category: 'technical',
     needs: ['interval'],
     format: 'd1',
@@ -274,7 +291,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'cci',
     label: 'CCI 20',
-    title: 'Commodity Channel Index de Lambert, 20 periodos',
+    title: tr('Commodity Channel Index de Lambert, 20 periodos', 'Lambert\'s Commodity Channel Index, 20 periods'),
     category: 'technical',
     needs: ['interval'],
     format: 'd1',
@@ -284,7 +301,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'willR',
     label: 'Williams %R',
-    title: 'Williams %R (14), de -100 a 0',
+    title: tr('Williams %R (14), de -100 a 0', 'Williams %R (14), from -100 to 0'),
     category: 'technical',
     needs: ['interval'],
     format: 'd1',
@@ -293,7 +310,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'mom',
     label: 'Momentum 10',
-    title: 'Cierre actual menos el de hace 10 velas (en unidades de precio)',
+    title: tr('Cierre actual menos el de hace 10 velas (en unidades de precio)', 'Current close minus the close 10 candles ago (in price units)'),
     category: 'technical',
     needs: ['interval'],
     format: 'sig3',
@@ -303,7 +320,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'adx',
     label: 'ADX 14',
-    title: 'ADX de Wilder (14): fuerza de la tendencia, sin dirección',
+    title: tr('ADX de Wilder (14): fuerza de la tendencia, sin dirección', 'Wilder\'s ADX (14): trend strength, without direction'),
     category: 'technical',
     needs: ['interval'],
     format: 'd1',
@@ -314,8 +331,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   ...perfColumns,
   {
     key: 'ytd',
-    label: 'Rend. YTD',
-    title: 'Último cierre diario frente al último cierre del año anterior (UTC)',
+    label: tr('Rend. YTD', 'YTD perf.'),
+    title: tr('Último cierre diario frente al último cierre del año anterior (UTC)', 'Last daily close versus the previous year\'s last close (UTC)'),
     category: 'performance',
     needs: ['daily'],
     dailyDays: 400,
@@ -327,8 +344,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   /* ---- riesgo (velas diarias) ---- */
   {
     key: 'vol30',
-    label: 'Volat. 30d',
-    title: 'Desviación típica muestral de los rendimientos log diarios (30), anualizada con raíz de 365',
+    label: tr('Volat. 30d', '30d volat.'),
+    title: tr('Desviación típica muestral de los rendimientos log diarios (30), anualizada con raíz de 365', 'Sample standard deviation of daily log returns (30), annualised with the square root of 365'),
     category: 'risk',
     needs: ['daily'],
     dailyDays: 31,
@@ -338,18 +355,19 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'beta90',
     label: 'Beta 90d',
-    title: 'Beta frente a BTCUSDT sobre 90 rendimientos log diarios',
+    title: tr('Beta frente a BTCUSDT sobre 90 rendimientos log diarios', 'Beta versus BTCUSDT over 90 daily log returns'),
     category: 'risk',
     needs: ['daily'],
-    dailyDays: 91,
+    // Una de margen: BTC y el activo pueden descargarse a distinto lado de la medianoche UTC.
+    dailyDays: 92,
     needsBtc: true,
     format: 'd2',
     compute: (c) => (c.daily && c.btcDaily ? beta(c.daily, c.btcDaily, 90) : null),
   },
   {
     key: 'distHigh1y',
-    label: 'Dist. máx. 1A',
-    title: 'Precio frente al máximo (high) de los últimos 365 días',
+    label: tr('Dist. máx. 1A', 'From 1Y high'),
+    title: tr('Precio frente al máximo (high) de los últimos 365 días', 'Price versus the high of the last 365 days'),
     category: 'risk',
     needs: ['daily'],
     dailyDays: 365,
@@ -363,8 +381,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'distLow1y',
-    label: 'Dist. mín. 1A',
-    title: 'Precio frente al mínimo (low) de los últimos 365 días',
+    label: tr('Dist. mín. 1A', 'From 1Y low'),
+    title: tr('Precio frente al mínimo (low) de los últimos 365 días', 'Price versus the low of the last 365 days'),
     category: 'risk',
     needs: ['daily'],
     dailyDays: 365,
@@ -381,7 +399,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'quoteVol24h',
     label: 'Vol. 24h',
-    title: 'Importe negociado en 24 h, en el activo de cotización',
+    title: tr('Importe negociado en 24 h, en el activo de cotización', 'Amount traded in 24h, in the quote asset'),
     category: 'volume',
     needs: ['ticker'],
     format: 'compact',
@@ -389,8 +407,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'trades24h',
-    label: 'Operaciones 24h',
-    title: 'Número de operaciones en 24 h',
+    label: tr('Operaciones 24h', '24h trades'),
+    title: tr('Número de operaciones en 24 h', 'Number of trades in 24h'),
     category: 'volume',
     needs: ['ticker'],
     format: 'compact',
@@ -398,20 +416,20 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'avgVol30',
-    label: 'Vol. medio 30d',
-    title: 'Volumen diario medio de 30 velas cerradas, en unidades del activo base',
+    label: tr('Vol. medio 30d', '30d avg. vol.'),
+    title: tr('Volumen diario medio de 30 velas cerradas, en unidades del activo base', 'Average daily volume of 30 closed candles, in base asset units'),
     category: 'volume',
     needs: ['daily'],
     dailyDays: 32,
     format: 'compact',
-    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, DAY_MS, c.now), 30) : null),
+    compute: (c) => (c.daily ? avgVolume(dropOpenCandle(c.daily, '1d', c.dailyAt ?? c.now), 30) : null),
   },
 
   /* ---- mercado (CoinGecko) ---- */
   {
     key: 'marketCap',
-    label: 'Cap. mercado',
-    title: 'Capitalización de mercado en USD (CoinGecko)',
+    label: tr('Cap. mercado', 'Market cap'),
+    title: tr('Capitalización de mercado en USD (CoinGecko)', 'Market capitalisation in USD (CoinGecko)'),
     category: 'market',
     needs: ['markets'],
     format: 'compact',
@@ -420,7 +438,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'rank',
     label: 'Ranking',
-    title: 'Posición por capitalización (CoinGecko). Por ticker puede no ser la moneda listada en Binance.',
+    title: tr('Posición por capitalización (CoinGecko). Por ticker puede no ser la moneda listada en Binance.', 'Rank by market cap (CoinGecko). Matched by ticker, it may not be the coin listed on Binance.'),
     category: 'market',
     needs: ['markets'],
     format: 'int',
@@ -430,7 +448,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'fdv',
     label: 'FDV',
-    title: 'Valoración totalmente diluida en USD (CoinGecko)',
+    title: tr('Valoración totalmente diluida en USD (CoinGecko)', 'Fully diluted valuation in USD (CoinGecko)'),
     category: 'market',
     needs: ['markets'],
     format: 'compact',
@@ -438,8 +456,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'circSupply',
-    label: 'Suministro circ.',
-    title: 'Suministro circulante (CoinGecko)',
+    label: tr('Suministro circ.', 'Circ. supply'),
+    title: tr('Suministro circulante (CoinGecko)', 'Circulating supply (CoinGecko)'),
     category: 'market',
     needs: ['markets'],
     format: 'compact',
@@ -447,8 +465,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'maxSupply',
-    label: 'Suministro máx.',
-    title: 'Suministro máximo (CoinGecko); vacío si no tiene tope',
+    label: tr('Suministro máx.', 'Max. supply'),
+    title: tr('Suministro máximo (CoinGecko); vacío si no tiene tope', 'Maximum supply (CoinGecko); empty if uncapped'),
     category: 'market',
     needs: ['markets'],
     format: 'compact',
@@ -456,8 +474,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   },
   {
     key: 'circOfMax',
-    label: '% circulante',
-    title: 'Suministro circulante / suministro máximo',
+    label: tr('% circulante', '% circulating'),
+    title: tr('Suministro circulante / suministro máximo', 'Circulating supply / maximum supply'),
     category: 'market',
     needs: ['markets'],
     format: 'pctPlain',
@@ -471,13 +489,13 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'distAth',
     label: 'Dist. ATH',
-    title: 'Precio frente al máximo histórico de CoinGecko',
+    title: tr('Precio frente al máximo histórico de CoinGecko', 'Price versus CoinGecko\'s all-time high'),
     category: 'market',
     needs: ['markets', 'ticker'],
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const ath = c.market?.ath ?? null;
       return px !== null && ath !== null ? distancePct(px, ath) : null;
     },
@@ -485,13 +503,13 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     key: 'distAtl',
     label: 'Dist. ATL',
-    title: 'Precio frente al mínimo histórico de CoinGecko',
+    title: tr('Precio frente al mínimo histórico de CoinGecko', 'Price versus CoinGecko\'s all-time low'),
     category: 'market',
     needs: ['markets', 'ticker'],
     format: 'pct',
     signed: true,
     compute: (c) => {
-      const px = livePrice(c);
+      const px = usdPrice(c);
       const atl = c.market?.atl ?? null;
       return px !== null && atl !== null ? distancePct(px, atl) : null;
     },
@@ -504,6 +522,23 @@ export const COLUMN_BY_KEY: Readonly<Record<string, ColumnDef>> = Object.fromEnt
 export const DEFAULT_COLUMN_KEYS: readonly string[] = ['price', 'rsi', 'macdHist', 'trend', 'rvol', 'percentB', 'rating'];
 
 export const isColumnKey = (k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(COLUMN_BY_KEY, k);
+
+/** Mueve una columna un puesto (-1 antes, 1 después). Fuera de rango, deja el orden igual. */
+export function moveColumn(keys: readonly string[], key: string, delta: -1 | 1): string[] {
+  const next = [...keys];
+  const from = next.indexOf(key);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= next.length) return next;
+  [next[from], next[to]] = [next[to]!, next[from]!];
+  return next;
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Búsqueda en etiqueta y descripción, sin distinguir mayúsculas ni acentos. */
+export function matchesColumn(col: ColumnDef, query: string): boolean {
+  return fold(`${col.label} ${col.title ?? ''}`).includes(fold(query.trim()));
+}
 
 export interface Requirements {
   interval: boolean;
@@ -547,49 +582,49 @@ export function computeRow(keys: readonly string[], ctx: RowContext): Record<str
 
 /* ---------- formato ---------- */
 
-export const TREND_LABEL: Record<'up' | 'down' | 'flat', string> = { up: 'Alcista', down: 'Bajista', flat: 'Plana' };
+export const TREND_LABEL: Record<'up' | 'down' | 'flat', string> = { up: tr('Alcista', 'Bullish'), down: tr('Bajista', 'Bearish'), flat: tr('Plana', 'Flat') };
 export const RATING_LABEL: Record<RatingLevel, string> = {
-  strong_bull: 'Muy alcista',
-  bull: 'Alcista',
+  strong_bull: tr('Muy alcista', 'Very bullish'),
+  bull: tr('Alcista', 'Bullish'),
   neutral: 'Neutral',
-  bear: 'Bajista',
-  strong_bear: 'Muy bajista',
+  bear: tr('Bajista', 'Bearish'),
+  strong_bear: tr('Muy bajista', 'Very bearish'),
 };
 
 export const DASH = '—';
 
 function compact(v: number): string {
   const a = Math.abs(v);
-  if (a >= 1e12) return `${(v / 1e12).toFixed(2)}T`;
-  if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
-  if (a >= 1e3) return `${(v / 1e3).toFixed(2)}K`;
-  return v.toFixed(a >= 100 ? 0 : 2);
+  if (a >= 1e12) return `${fixed(v / 1e12, 2)}T`;
+  if (a >= 1e9) return `${fixed(v / 1e9, 2)}B`;
+  if (a >= 1e6) return `${fixed(v / 1e6, 2)}M`;
+  if (a >= 1e3) return `${fixed(v / 1e3, 2)}K`;
+  return fixed(v, a >= 100 ? 0 : 2);
 }
 
 export function formatValue(kind: FormatKind, v: number | null): string {
   if (v === null) return DASH;
   switch (kind) {
     case 'price':
-      return v >= 1000 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
+      return v >= 10 ? fixed(v, 2) : v >= 1 ? fixed(v, 4) : significant(v, 4);
     case 'pct':
-      return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+      return signedPct(v);
     case 'pctPlain':
-      return `${v.toFixed(2)}%`;
+      return `${fixed(v, 2)}%`;
     case 'pct3':
-      return `${v.toFixed(3)}%`;
+      return `${fixed(v, 3)}%`;
     case 'compact':
       return compact(v);
     case 'multiple':
-      return `${v.toFixed(2)}x`;
+      return `${fixed(v, 2)}x`;
     case 'int':
       return String(Math.round(v));
     case 'd1':
-      return v.toFixed(1);
+      return fixed(v, 1);
     case 'd2':
-      return v.toFixed(2);
+      return fixed(v, 2);
     case 'sig3':
-      return v.toPrecision(3);
+      return significant(v, 3);
     case 'trend':
       return v > 0 ? TREND_LABEL.up : v < 0 ? TREND_LABEL.down : TREND_LABEL.flat;
     case 'rating':
@@ -600,6 +635,7 @@ export function formatValue(kind: FormatKind, v: number | null): string {
 /** Clase CSS de color según el signo; las columnas sin `signed` no se colorean. */
 export function signClass(col: ColumnDef, v: number | null): string {
   if (!col.signed || v === null || v === 0) return '';
+  if (col.format === 'pct' || col.format === 'pct3') return toneClass(v, col.format === 'pct3' ? 3 : 2);
   return v > 0 ? 'pos' : 'neg';
 }
 

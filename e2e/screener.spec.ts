@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-import { BINANCE_REST } from '../src/binance';
-import { COINGECKO_REST } from '../src/coingecko';
 import { expect, mockBinance, test } from './fixtures';
 
 const CORS = { 'access-control-allow-origin': '*' };
+const COINGECKO_REST = '**/relay/coingecko';
 
 /** Volumen en cotizacion por simbolo; los valores caen en tramos distintos de formatValue('compact'). */
 const QUOTE_VOLUME: Record<string, string> = {
@@ -24,7 +23,7 @@ const COINS: Record<string, { id: string; name: string; cap: number; rank: numbe
 /** Mock de /ticker/24hr: el parametro `symbols` es un array JSON, como en tickersUrl. */
 async function mockTicker(page: Page): Promise<URL[]> {
   const requests: URL[] = [];
-  await page.route(`${BINANCE_REST}/api/v3/ticker/24hr*`, async (route) => {
+  await page.route('**/relay/binance/api/v3/ticker/24hr*', async (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const symbols = JSON.parse(url.searchParams.get('symbols') ?? '[]') as string[];
@@ -71,9 +70,9 @@ async function mockCoinGecko(page: Page): Promise<URL[]> {
 }
 
 async function openScreener(page: Page) {
-  await page.goto('/');
+  await page.goto('/#/graficas');
   await page.getByRole('button', { name: 'Screener', exact: true }).click();
-  const screener = page.getByRole('region', { name: 'Screener' });
+  const screener = page.getByRole('main', { name: 'Screener' });
   await expect(screener).toBeVisible();
   return screener;
 }
@@ -100,11 +99,11 @@ test('las columnas de ticker y de mercado cargan sus fuentes y se formatean', as
 
   await enableColumns(screener, ['Vol. 24h', 'Cap. mercado', 'Ranking']);
 
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.23B');
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.20T');
-  await expect(rowOf(screener, 'ETHUSDT')).toContainText('45.60M');
-  await expect(rowOf(screener, 'ETHUSDT')).toContainText('360.00B');
-  await expect(rowOf(screener, 'SOLUSDT')).toContainText('987.00K');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,23B');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,20T');
+  await expect(rowOf(screener, 'ETHUSDT')).toContainText('45,60M');
+  await expect(rowOf(screener, 'ETHUSDT')).toContainText('360,00B');
+  await expect(rowOf(screener, 'SOLUSDT')).toContainText('987,00K');
 
   // Ticker y CoinGecko se piden en lote: una peticion por fuente con los 4 simbolos de la watchlist.
   expect(tickerReqs.length).toBeGreaterThan(0);
@@ -118,7 +117,7 @@ test('las columnas de ticker y de mercado cargan sus fuentes y se formatean', as
   expect((geckoReqs[0].searchParams.get('symbols') ?? '').split(',').sort()).toEqual(['bnb', 'btc', 'eth', 'sol']);
 
   // Ordenar por Ranking: el primer clic es ascendente (firstDir 'asc'), asi que BTC (1) va primero.
-  await screener.getByRole('button', { name: 'Ranking' }).click();
+  await screener.getByRole('button', { name: 'Ranking', exact: true }).click();
   await expect(screener.getByRole('columnheader', { name: /Ranking/ })).toHaveAttribute('aria-sort', 'ascending');
   await expect(screener.locator('tbody tr').first()).toContainText('BTCUSDT');
   await expect(screener.locator('tbody tr').last()).toContainText('SOLUSDT');
@@ -136,7 +135,7 @@ test('si CoinGecko responde 429 se avisa y el resto de la tabla sigue funcionand
 
   await expect(screener).toContainText('CoinGecko: CoinGecko 429');
   // La fuente que si funciona se pinta; la que fallo queda en blanco (raya), sin romper la fila.
-  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1.23B');
+  await expect(rowOf(screener, 'BTCUSDT')).toContainText('1,23B');
   await expect(rowOf(screener, 'BTCUSDT')).toContainText('\u2014');
   await expect(screener.getByText('Cargando')).toHaveCount(0);
 });
@@ -146,11 +145,15 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await mockTicker(page);
   await mockCoinGecko(page);
 
-  const screener = await openScreener(page);
+  // La herramienta se elige en gráficas: con el screener abierto, la barra queda oculta.
+  await page.goto('/#/graficas');
   const tools = page.locator('aside.tools');
   await tools.getByRole('button', { name: 'Rectángulo', exact: true }).click();
   await expect(tools.locator('button.on')).toHaveText('Rectángulo');
 
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  const screener = page.getByRole('main', { name: 'Screener' });
+  await expect(screener).toBeVisible();
   const picker = screener.locator('details.col-picker');
   await screener.getByText('Columnas', { exact: true }).click();
   await expect(picker).toHaveJSProperty('open', true);
@@ -158,11 +161,24 @@ test('Escape cierra el selector de columnas sin cambiar la herramienta de dibujo
   await page.keyboard.press('Escape');
   await expect(picker).toHaveJSProperty('open', false);
   // El Escape lo consume el selector: no llega al manejador global de App.
+  await screener.getByRole('button', { name: '← Gráficas' }).click();
   await expect(tools.locator('button.on')).toHaveText('Rectángulo');
 
   // Con el selector cerrado, Escape vuelve a funcionar como antes.
   await page.keyboard.press('Escape');
   await expect(tools.locator('button.on')).toHaveText('Cursor');
+});
+
+test('cambiar de pestaña con el teclado cierra el selector de columnas', async ({ page }) => {
+  await mockBinance(page);
+  const screener = await openScreener(page);
+  const picker = screener.locator('details.col-picker');
+  await screener.getByText('Columnas', { exact: true }).click();
+  await expect(picker).toHaveJSProperty('open', true);
+
+  await screener.getByRole('tab', { name: 'Cripto' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(picker).toHaveJSProperty('open', false);
 });
 
 test('un clic fuera cierra el selector de columnas y uno dentro no', async ({ page }) => {
@@ -178,6 +194,6 @@ test('un clic fuera cierra el selector de columnas y uno dentro no', async ({ pa
   await screener.getByLabel('Vol. 24h', { exact: true }).check();
   await expect(picker).toHaveJSProperty('open', true);
 
-  await screener.getByText('Screener', { exact: true }).click();
+  await screener.getByText(/El rating y la tendencia/).click();
   await expect(picker).toHaveJSProperty('open', false);
 });

@@ -1,8 +1,8 @@
-import { test as base, expect, type Page } from '@playwright/test';
-import { BINANCE_REST, BINANCE_WS, INTERVAL_MS, type Interval } from '../src/binance';
+import { test as base, expect, type Page, type Route } from '@playwright/test';
+import { INTERVAL_MS, type Interval } from '../src/binance';
 
-const REST = BINANCE_REST;
-const WS = `${BINANCE_WS}/**`;
+const REST = '**/relay/binance';
+const WS = '**/stream/**';
 
 // Instante fijo para que los datos sean deterministas entre ejecuciones.
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -15,7 +15,7 @@ function row(openTime: number, iv: number, i: number): unknown[] {
   const high = Math.max(open, close) + 120;
   const low = Math.min(open, close) - 120;
   const vol = 50 + ((i * 37) % 90);
-  return [openTime, String(open), String(high), String(low), String(close), String(vol), openTime + iv - 1, '0', 0, '0', '0', '0'];
+  return [openTime, open.toFixed(2), high.toFixed(2), low.toFixed(2), close.toFixed(2), String(vol), openTime + iv - 1, '0', 0, '0', '0', '0'];
 }
 
 /** Devuelve `limit` velas que terminan en `endTime` (inclusive) o en la última cerrada. */
@@ -29,6 +29,12 @@ export function klines(interval: string, limit: number, endTime?: number): unkno
     out.push(row(t, iv, Math.round(t / iv)));
   }
   return out;
+}
+
+export const candles = [1, 2, 3].map((d) => ({ time: Date.UTC(2025, 11, d), open: 100, high: 110, low: 90, close: 105, volume: 1000 }));
+
+export function apiReply(route: Route, json: unknown, status = 200) {
+  return route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, json });
 }
 
 export interface Mock {
@@ -51,16 +57,51 @@ export async function mockBinance(page: Page): Promise<Mock> {
       body: JSON.stringify(klines(interval, limit, end ? Number(end) : undefined)),
     });
   });
+  // Lista de mercados del buscador.
+  await page.route(`${REST}/api/v3/ticker/24hr*`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(
+        ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((symbol, i) => ({ symbol, openPrice: '100', lastPrice: '101', quoteVolume: String(1000 - i) })),
+      ),
+    }),
+  );
+  // Búsqueda de acciones, que sigue pasando por el relay.
+  await page.route('**/relay/twelvedata/**', (route) => {
+    const url = new URL(route.request().url());
+    const body = {
+          data:
+            url.searchParams.get('symbol') === 'AAPL'
+              ? [{ symbol: 'AAPL', instrument_name: 'Apple Inc', exchange: 'NASDAQ', country: 'United States' }]
+              : url.searchParams.get('symbol') === 'FFH'
+                ? [
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' },
+                    { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Ltd.', exchange: 'NEO', country: 'Canada' },
+                  ]
+                : [],
+    };
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: body });
+  });
+  // API propia: tres velas diarias fijas.
+  await page.route('**/v1/candles*', (route) => apiReply(route, candles));
+  await page.route('**/v1/quote*', (route) => apiReply(route, { price: 105, changePercent: 1, time: candles[2]!.time }));
   // El WebSocket se acepta y se deja en silencio: no hay tráfico real.
   await page.routeWebSocket(WS, () => {});
   return mock;
 }
 
+// auto: ningún test debe depender de la red real (Binance/Twelve Data); sin esto,
+// los que no pedían el mock fallaban donde Binance no responde.
 export const test = base.extend<{ mock: Mock }>({
-  mock: async ({ page }, use) => {
-    const mock = await mockBinance(page);
-    await use(mock);
-  },
+  mock: [
+    async ({ page }, use) => {
+      const mock = await mockBinance(page);
+      await use(mock);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

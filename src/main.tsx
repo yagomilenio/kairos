@@ -1,13 +1,31 @@
+import { Capacitor } from '@capacitor/core';
+import { setReserve } from './rateLimit';
+import { widgetBridge } from './widgetBridge';
+import './storageFallback';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import { ALPHA_KEY_STORAGE } from './alphavantage';
+import { EODHD_KEY_STORAGE } from './eodhd';
 import { purgeStoredCache } from './coingecko';
+import { lang } from './i18n';
+import { initKeys } from './keys';
+import { initNativeBack } from './native-back';
+import { applyPageMeta } from './pageMeta';
+import { Root } from './Root';
 import './styles.css';
+import { TWELVE_KEY_STORAGE } from './twelvedata';
+import { initWidgetSync } from './widgetSync';
 
 purgeStoredCache(localStorage);
+initNativeBack();
+applyPageMeta(lang);
+void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE]).then(() => {
+  initWidgetSync();
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  );
+});
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+if (Capacitor.getPlatform() === 'android') setReserve((used) => widgetBridge.reserve({ used }).then((r) => r.calls));

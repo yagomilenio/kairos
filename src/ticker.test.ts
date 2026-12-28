@@ -91,6 +91,20 @@ describe('fetchTickers', () => {
     await expect(fetchTickers(['BTCUSDT', 'ETHUSDT'])).rejects.toThrow(/400/);
   });
 
+  it('una petición que no responde se corta a los 20 s', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      }));
+      const result = expect(fetchTickers(['BTCUSDT'])).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('un error distinto de 400 se propaga', async () => {
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 429, text: async () => 'rate limit', json: async () => ({}) }));
     await expect(fetchTickers(['BTCUSDT'])).rejects.toThrow(/429/);

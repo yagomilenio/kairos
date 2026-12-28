@@ -293,3 +293,9 @@ export function adx(candles: Candle[], period = 14): AdxResult {
   }
   return { adx: adxS, plusDi, minusDi };
 }
+
+/** Último valor de una serie, o null si no hay o no es un número finito. */
+export const lastOf = (s: Series): number | null => {
+  const v = s.length > 0 ? s[s.length - 1] : null;
+  return v !== null && v !== undefined && Number.isFinite(v) ? v : null;
+};

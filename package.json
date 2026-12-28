@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "api:build": "vite build --ssr services/api/src/server.ts --outDir services/api/dist",
+    "api:start": "node services/api/dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.e2e.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
+    "contract:generate": "vite build --ssr services/api/src/openapi.gen.ts --outDir services/api/dist/openapi && node services/api/dist/openapi/openapi.gen.js && npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript packages/contract/openapi.json -o packages/contract/src/schema.ts",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "verify": "npm run typecheck && vitest run && vite build"
@@ -18,18 +21,28 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
     "lightweight-charts": "^5.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "license": "MIT",
+  "overrides": {
+    "tar": "8.1.7"
   }
 }

@@ -61,21 +61,6 @@ describe('settings', () => {
     expect(sanitize({ chartType: 3 }).chartType).toBe(DEFAULT_SETTINGS.chartType);
   });
 
-  it('compareSymbol: por defecto null, normaliza uno válido y descarta lo inválido', () => {
-    expect(DEFAULT_SETTINGS.compareSymbol).toBeNull();
-    expect(sanitize({ compareSymbol: ' ethusdt ' }).compareSymbol).toBe('ETHUSDT');
-    expect(sanitize({ compareSymbol: 'no valido' }).compareSymbol).toBeNull();
-    expect(sanitize({ compareSymbol: 7 }).compareSymbol).toBeNull();
-    expect(sanitize({}).compareSymbol).toBeNull();
-  });
-
-  it('compareSymbol se guarda y se recupera', () => {
-    const s = mem();
-    const v = { ...DEFAULT_SETTINGS, compareSymbol: 'SOLUSDT' };
-    saveSettings(s, v);
-    expect(loadSettings(s).compareSymbol).toBe('SOLUSDT');
-  });
-
   it('JSON corrupto cae a los valores por defecto', () => {
     const s = mem();
     s.setItem('kairos:settings', '{no');

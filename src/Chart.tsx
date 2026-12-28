@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useEffect, useRef } from 'react';
 import {
   AreaSeries,
@@ -9,6 +10,7 @@ import {
   LineSeries,
   LineStyle,
   createChart,
+  createTextWatermark,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -16,15 +18,15 @@ import {
   type SeriesType,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, type ChartType } from './chartTypes';
-import { bollinger, ema, kdj, macd, rsi, sma, type Candle, type Series } from './indicators';
+import { baselinePrice, displayBars, INITIAL_VISIBLE_BARS, priceScaleMargins, subPaneLabels, type ChartType } from './chartTypes';
+import { adx, atr, bollinger, cci, ema, kdj, macd, momentum, rsi, sma, stochastic, williamsR, type Candle, type Series } from './indicators';
 import type { PriceAlert } from './alerts';
 import { mergeLayers } from './export';
-import type { ComparePoint } from './compare';
 import {
   fibPrices,
   indexToTime,
   newDrawing,
+  measureLabel,
   POINTS_NEEDED,
   timeToIndex,
   type Anchor,
@@ -32,7 +34,20 @@ import {
   type DrawingKind,
   type Pt,
 } from './drawings';
-import { hitAnchor, hitTest, moveAnchor, translateDrawing, type Projector } from './drawing-edit';
+import { axisPrice, fixed, LOCALE } from './format';
+import {
+  ANCHOR_TOLERANCE_PX,
+  HIT_TOLERANCE_PX,
+  TOUCH_ANCHOR_TOLERANCE_PX,
+  TOUCH_HIT_TOLERANCE_PX,
+  TOUCH_DRAG_THRESHOLD_PX,
+  selectionAt,
+  hitAnchor,
+  hitTest,
+  moveAnchor,
+  translateDrawing,
+  type Projector,
+} from './drawing-edit';
 import type { IndicatorToggles } from './settings';
 
 export type Tool = 'cursor' | DrawingKind;
@@ -46,6 +61,8 @@ interface Props {
   alerts?: PriceAlert[];
   selectedId: string | null;
   tool: Tool;
+  /** Los dibujos se ven, pero no se pueden arrastrar. */
+  readOnly?: boolean;
   onCreate: (d: Drawing) => void;
   onSelect: (id: string | null) => void;
   /** Un dibujo ya existente ha cambiado de forma o de sitio (una llamada por arrastre). */
@@ -53,8 +70,6 @@ interface Props {
   onNeedOlder: () => void;
   /** Si se pasa, Chart deja aquí una función que devuelve el gráfico con sus dibujos como un canvas (null si aún no está listo). */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
-  /** Línea de un segundo símbolo ya reescalada al precio del principal; undefined = sin comparar. */
-  compare?: ComparePoint[];
 }
 
 const toSec = (ms: number) => (ms / 1000) as UTCTimestamp;
@@ -73,11 +88,19 @@ interface DragState {
   start: Anchor;
   startPt: Pt;
   moved: boolean;
+  /** Dedo o puntero que arrastra; los demás se ignoran. */
+  pointerId: number;
 }
+
+/** El deslizamiento vertical con el dedo se deja a la página; el resto de gestos, al gráfico. */
+const TOUCH_SCROLL = { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false };
 
 const UP = '#26a69a';
 const DOWN = '#ef5350';
-const LINE = '#42a5f5';
+/** Tinta del tema claro: línea y área en negro; velas, barras y volumen van en verde/rojo. */
+const INK = '#111111';
+const PAPER = '#ffffff';
+const LINE = INK;
 
 /** Crea la serie principal que corresponde al tipo de gráfico. */
 function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
@@ -89,8 +112,8 @@ function addMainSeries(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
     case 'area':
       return chart.addSeries(AreaSeries, {
         lineColor: LINE,
-        topColor: 'rgba(66, 165, 245, 0.4)',
-        bottomColor: 'rgba(66, 165, 245, 0)',
+        topColor: 'rgba(17, 17, 17, 0.14)',
+        bottomColor: 'rgba(17, 17, 17, 0)',
       });
     case 'baseline':
       return chart.addSeries(BaselineSeries, {
@@ -130,7 +153,6 @@ export function Chart(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
-  const compareRef = useRef<ISeriesApi<'Line'> | null>(null);
   const applyRef = useRef<((bars: Candle[]) => void) | null>(null);
   const timesRef = useRef<number[]>([]);
   const firstRef = useRef<number | null>(null);
@@ -178,7 +200,9 @@ export function Chart(props: Props) {
     },
   };
 
-  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector);
+  // Tipo del último puntero que ha pulsado: el clic del gráfico no lo trae.
+  const touchRef = useRef(false);
+  const hit = (pt: Pt): string | null => hitTest(propsRef.current.drawings, pt, projector, touchRef.current ? TOUCH_HIT_TOLERANCE_PX : HIT_TOLERANCE_PX);
 
   /* ---------- dibujo en el canvas ---------- */
 
@@ -196,6 +220,42 @@ export function Chart(props: Props) {
         ctx.lineTo(P[1].x, P[1].y);
         ctx.stroke();
         break;
+      case 'arrow': {
+        const ang = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x);
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[1].x, P[1].y);
+        for (const side of [-1, 1]) {
+          ctx.moveTo(P[1].x, P[1].y);
+          ctx.lineTo(P[1].x - 10 * Math.cos(ang + side * 0.45), P[1].y - 10 * Math.sin(ang + side * 0.45));
+        }
+        ctx.stroke();
+        break;
+      }
+      case 'extended': {
+        const dx = P[1].x - P[0].x;
+        const dy = P[1].y - P[0].y;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) break;
+        // debe cubrir el lienzo aunque los anclajes queden fuera de la vista
+        const k = (w + h + Math.abs(P[0].x) + Math.abs(P[0].y)) / len;
+        ctx.moveTo(P[0].x - dx * k, P[0].y - dy * k);
+        ctx.lineTo(P[0].x + dx * k, P[0].y + dy * k);
+        ctx.stroke();
+        break;
+      }
+      case 'measure': {
+        const x = Math.min(P[0].x, P[1].x);
+        const y = Math.min(P[0].y, P[1].y);
+        ctx.globalAlpha = 0.12;
+        ctx.fillRect(x, y, Math.abs(P[1].x - P[0].x), Math.abs(P[1].y - P[0].y));
+        ctx.globalAlpha = 1;
+        ctx.moveTo(P[0].x, P[0].y);
+        ctx.lineTo(P[1].x, P[1].y);
+        ctx.stroke();
+        ctx.font = '11px sans-serif';
+        ctx.fillText(measureLabel(d.points[0], d.points[1]), x + 4, y - 4);
+        break;
+      }
       case 'ray': {
         const dx = P[1].x - P[0].x;
         const dy = P[1].y - P[0].y;
@@ -239,17 +299,17 @@ export function Chart(props: Props) {
           ctx.moveTo(x0, y);
           ctx.lineTo(x1, y);
           ctx.stroke();
-          ctx.fillText(`${(level * 100).toFixed(1)}%  ${price.toFixed(2)}`, x0 + 4, y - 3);
+          ctx.fillText(`${fixed(level * 100, 1)}%  ${fixed(price, 2)}`, x0 + 4, y - 3);
         }
         break;
       }
       case 'text':
         ctx.font = '13px sans-serif';
-        ctx.fillText(d.text ?? 'Texto', P[0].x, P[0].y);
+        ctx.fillText(d.text ?? tr('Texto', 'Text'), P[0].x, P[0].y);
         break;
     }
     if (selected) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = PAPER;
       for (const q of P) {
         ctx.beginPath();
         ctx.arc(q.x, q.y, 4, 0, Math.PI * 2);
@@ -317,10 +377,14 @@ export function Chart(props: Props) {
     if (!host) return;
     const chart = createChart(host, {
       autoSize: true,
+      handleScroll: TOUCH_SCROLL,
       // Sin el logo: el aviso NOTICE y el enlace a tradingview.com van en el pie (App.tsx). No quitar uno sin el otro.
-      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: '#0f0f0f' }, textColor: '#8c8c8c' },
-      grid: { vertLines: { color: '#1f1f1f' }, horzLines: { color: '#1f1f1f' } },
-      timeScale: { timeVisible: true, rightOffset: 5 },
+      layout: { attributionLogo: false, background: { type: ColorType.Solid, color: PAPER }, textColor: '#6b6b6b' },
+      grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } },
+      timeScale: { timeVisible: true, rightOffset: 5, borderColor: '#e6e6e6' },
+      // Sin fijar el idioma, las fechas del eje salen en el del navegador («Dec») y los precios con punto.
+      localization: { locale: LOCALE, priceFormatter: axisPrice, percentageFormatter: (v: number) => `${fixed(v, 2)}%` },
+      rightPriceScale: { borderColor: '#e6e6e6' },
     });
     chartRef.current = chart;
 
@@ -332,7 +396,8 @@ export function Chart(props: Props) {
     const onClick = (param: { point?: { x: number; y: number } }) => {
       if (propsRef.current.tool !== 'cursor') return;
       if (performance.now() - lastDragEnd.current < 300) return; // el clic que cierra un arrastre no cambia la selección
-      propsRef.current.onSelect(param.point ? hit({ x: param.point.x, y: param.point.y }) : null);
+      const { drawings, selectedId, onSelect } = propsRef.current;
+      onSelect(param.point ? selectionAt(drawings, selectedId ?? null, { x: param.point.x, y: param.point.y }, projector, touchRef.current) : null);
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
     chart.subscribeCrosshairMove(redraw);
@@ -372,13 +437,39 @@ export function Chart(props: Props) {
     };
   }, [props.chartType]);
 
+  /* ---------- escala de precios con el dedo ---------- */
+
+  // La librería también aplica vertTouchDrag al eje de precios: se activa solo mientras se toca el eje.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const vertDrag = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: { ...TOUCH_SCROLL, vertTouchDrag: on } });
+    const onStart = (e: TouchEvent) => {
+      const chart = chartRef.current;
+      if (!chart || e.touches.length !== 1) return;
+      const x = e.touches[0].clientX - host.getBoundingClientRect().left;
+      if (x >= host.clientWidth - chart.priceScale('right').width()) vertDrag(true);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) vertDrag(false);
+    };
+    host.addEventListener('touchstart', onStart, { capture: true, passive: true });
+    host.addEventListener('touchend', onEnd);
+    host.addEventListener('touchcancel', onEnd);
+    return () => {
+      host.removeEventListener('touchstart', onStart, { capture: true });
+      host.removeEventListener('touchend', onEnd);
+      host.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
+
   /* ---------- mover dibujos y arrastrar anclajes (solo con la herramienta cursor) ---------- */
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
-    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on, handleScale: on });
+    const setNavigation = (on: boolean) => chartRef.current?.applyOptions({ handleScroll: on ? TOUCH_SCROLL : false, handleScale: on });
 
     const local = (e: PointerEvent): Pt => {
       const r = host.getBoundingClientRect();
@@ -410,9 +501,9 @@ export function Chart(props: Props) {
 
     function onMove(e: PointerEvent) {
       const drag = dragRef.current;
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.pointerId) return;
       const pt = local(e);
-      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < DRAG_THRESHOLD_PX) return;
+      if (!drag.moved && Math.hypot(pt.x - drag.startPt.x, pt.y - drag.startPt.y) < (touchRef.current ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX)) return;
       const a = fromPx(pt);
       if (!a) return;
       drag.moved = true;
@@ -424,17 +515,18 @@ export function Chart(props: Props) {
       redrawRef.current();
     }
 
-    function onUp() {
-      finish(true);
+    function onUp(e: PointerEvent) {
+      if (e.pointerId === dragRef.current?.pointerId) finish(true);
     }
 
-    function onCancel() {
-      finish(false);
+    function onCancel(e: PointerEvent) {
+      if (e.pointerId === dragRef.current?.pointerId) finish(false);
     }
 
     const onDown = (e: PointerEvent) => {
+      touchRef.current = e.pointerType === 'touch';
       const p = propsRef.current;
-      if (e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
+      if (p.readOnly || e.button !== 0 || p.tool !== 'cursor' || dragRef.current) return;
       const pt = local(e);
       if (!inPlot(pt)) return;
 
@@ -442,7 +534,7 @@ export function Chart(props: Props) {
       let anchor: number | null = null;
       const sel = p.drawings.find((d) => d.id === p.selectedId);
       if (sel) {
-        anchor = hitAnchor(sel, pt, projector);
+        anchor = hitAnchor(sel, pt, projector, touchRef.current ? TOUCH_ANCHOR_TOLERANCE_PX : ANCHOR_TOLERANCE_PX);
         if (anchor !== null) target = sel;
       }
       if (!target) {
@@ -453,7 +545,7 @@ export function Chart(props: Props) {
       const start = fromPx(pt);
       if (!start) return;
 
-      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false };
+      dragRef.current = { original: target, current: target, anchor, start, startPt: pt, moved: false, pointerId: e.pointerId };
       setNavigation(false);
       if (p.selectedId !== target.id) p.onSelect(target.id);
       e.preventDefault();
@@ -462,9 +554,16 @@ export function Chart(props: Props) {
       window.addEventListener('pointercancel', onCancel);
     };
 
+    // mientras se arrastra un dibujo, el dedo no debe desplazar la página
+    const onTouchMove = (e: TouchEvent) => {
+      if (dragRef.current) e.preventDefault();
+    };
+
     host.addEventListener('pointerdown', onDown, true);
+    host.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
     return () => {
       host.removeEventListener('pointerdown', onDown, true);
+      host.removeEventListener('touchmove', onTouchMove, true);
       finish(false);
     };
   }, []);
@@ -520,7 +619,7 @@ export function Chart(props: Props) {
       chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
       fns.push((b) =>
         s.setData(
-          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? '#26a69a66' : '#ef535066' })),
+          b.map((x) => ({ time: toSec(x.time), value: x.volume, color: x.close >= x.open ? `${UP}66` : `${DOWN}66` })),
         ),
       );
     }
@@ -539,7 +638,7 @@ export function Chart(props: Props) {
         const r = macd(b.map((x) => x.close));
         h.setData(
           r.hist.flatMap((v, i) =>
-            v === null ? [] : [{ time: toSec(t[i]), value: v, color: v >= 0 ? '#26a69a' : '#ef5350' }],
+            v === null ? [] : [{ time: toSec(t[i]), value: v, color: v >= 0 ? UP : DOWN }],
           ),
         );
         m.setData(lineData(t, r.macd));
@@ -560,14 +659,65 @@ export function Chart(props: Props) {
       });
     }
 
+    const single = (on: boolean, color: string, calc: (b: Candle[]) => Series) => {
+      if (!on) return;
+      const s = addLine(color, pane++, 2);
+      fns.push((b) => s.setData(lineData(b.map((x) => x.time), calc(b))));
+    };
+    single(ind.atr, '#8d6e63', (b) => atr(b, 14));
+    single(ind.cci, '#26c6da', (b) => cci(b, 20));
+    single(ind.willr, '#ec407a', (b) => williamsR(b, 14));
+    single(ind.momentum, '#9ccc65', (b) => momentum(b.map((x) => x.close), 10));
+    if (ind.stoch) {
+      const p = pane++;
+      const k = addLine('#42a5f5', p);
+      const d = addLine('#f5a623', p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = stochastic(b, 14, 3, 3);
+        k.setData(lineData(t, r.k));
+        d.setData(lineData(t, r.d));
+      });
+    }
+    if (ind.adx) {
+      const p = pane++;
+      const a = addLine('#f5a623', p, 2);
+      const up = addLine(UP, p);
+      const down = addLine(DOWN, p);
+      fns.push((b) => {
+        const t = b.map((x) => x.time);
+        const r = adx(b, 14);
+        a.setData(lineData(t, r.adx));
+        up.setData(lineData(t, r.plusDi));
+        down.setData(lineData(t, r.minusDi));
+      });
+    }
+
+    // el precio pesa el triple que cada panel inferior, y cada uno lleva su nombre
+    const panes = chart.panes();
+    panes[0]?.setStretchFactor(3);
+    const labels = subPaneLabels(ind).flatMap((text, i) => {
+      const p = panes[i + 1];
+      if (!p) return [];
+      p.setStretchFactor(1);
+      return [createTextWatermark(p, { horzAlign: 'left', vertAlign: 'top', lines: [{ text, color: '#888888', fontSize: 11 }] })];
+    });
+
     const apply = (bars: Candle[]) => {
       for (const f of fns) f(bars);
     };
     applyRef.current = apply;
     apply(propsRef.current.bars);
+    // los paneles y márgenes nuevos se aplican en el siguiente fotograma: redibujar los dibujos después
+    requestAnimationFrame(() => requestAnimationFrame(() => redrawRef.current()));
 
     return () => {
       applyRef.current = null;
+      try {
+        for (const l of labels) l.detach();
+      } catch {
+        /* el gráfico ya se ha destruido */
+      }
       for (const r of remove) {
         try {
           r();
@@ -588,16 +738,20 @@ export function Chart(props: Props) {
     const ts = chart.timeScale();
     const prevFirst = firstRef.current;
     const range = ts.getVisibleLogicalRange();
+    const prevCount = timesRef.current.length;
 
     timesRef.current = bars.map((b) => b.time);
     if (props.chartType === 'baseline') {
       candle.applyOptions({ baseValue: { type: 'price', price: baselinePrice(bars) } } as never);
     }
     candle.setData(mainData(props.chartType, bars) as never);
+    // sin velas el eje conservaría los precios del símbolo anterior
+    chart.priceScale('right').applyOptions({ visible: bars.length > 0 });
     applyRef.current?.(bars);
 
     if (bars.length > 0) {
-      if (prevFirst === null) {
+      // la vela en vivo puede llegar antes que el histórico: entonces hay que volver a encuadrar
+      if (prevFirst === null || (bars[0].time < prevFirst && prevCount < INITIAL_VISIBLE_BARS)) {
         ts.setVisibleLogicalRange({ from: Math.max(bars.length - INITIAL_VISIBLE_BARS, 0), to: bars.length + 5 });
       } else if (bars[0].time < prevFirst && range) {
         // se han antepuesto barras: desplazar la vista para que no salte
@@ -609,39 +763,16 @@ export function Chart(props: Props) {
     redrawRef.current();
   }, [props.bars, props.ivMs, props.chartType]);
 
-  /* ---------- símbolo comparado (línea en el mismo eje de precio que la serie principal) ---------- */
-
-  const hasCompare = props.compare !== undefined;
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || !hasCompare) return;
-    const s = chart.addSeries(LineSeries, { color: '#ffb300', lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, 0);
-    compareRef.current = s;
-    return () => {
-      compareRef.current = null;
-      try {
-        chart.removeSeries(s);
-      } catch {
-        /* el gráfico ya se ha destruido */
-      }
-    };
-  }, [hasCompare]);
-
-  useEffect(() => {
-    compareRef.current?.setData((props.compare ?? []).map((p) => ({ time: toSec(p.time), value: p.value })));
-  }, [props.compare, hasCompare]);
-
   /* ---------- líneas de alerta (price lines nativas de la serie de velas) ---------- */
 
   useEffect(() => {
     const candle = candleRef.current;
     if (!candle) return;
-    const lines: IPriceLine[] = (props.alerts ?? []).map((a) => {
+    const lines: IPriceLine[] = (props.alerts ?? []).filter((a) => !a.line).map((a) => {
       const fired = a.firedAt !== null;
       return candle.createPriceLine({
         price: a.price,
-        color: fired ? '#5b6573' : a.dir === 'above' ? '#26a69a' : '#ef5350',
+        color: fired ? '#5b6573' : a.dir === 'above' ? UP : DOWN,
         lineWidth: 1,
         lineStyle: fired ? LineStyle.Dotted : LineStyle.Dashed,
         axisLabelVisible: true,
@@ -687,8 +818,8 @@ export function Chart(props: Props) {
     if (POINTS_NEEDED[tool] === 1) {
       const d = newDrawing(tool, [a]);
       if (tool === 'text') {
-        const txt = window.prompt('Texto:');
-        if (!txt) return;
+        const txt = window.prompt(tr('Texto:', 'Text:'));
+        if (!txt?.trim()) return;
         d.text = txt;
       }
       propsRef.current.onCreate(d);

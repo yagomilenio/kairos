@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadAlerts, newAlert, saveAlerts } from './alerts';
+import type { KV } from './drawings';
+import { saveFailed } from './backup';
+import { checkWatched, hasActiveAlerts, pollableStocks, pollStocks } from './watchAlerts';
+import { POLLS_KEY, resetAlertPolls } from './quota';
+
+const memStore = (): KV => {
+  const data = new Map<string, string>();
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+};
+
+describe('alertas de la watchlist', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('consulta las acciones sin claves de proveedor: las pone el servidor', () => {
+    expect(pollableStocks(['BTCUSDT', 'US:AAPL', 'CA:FFH'], '')).toEqual(['US:AAPL', 'CA:FFH']);
+  });
+
+  it('dispara una vez las de cualquier símbolo vigilado', () => {
+    const store = memStore();
+    saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
+    saveAlerts(store, 'ETHUSDT', [newAlert('ETHUSDT', 'below', 10, 0, 'b')]);
+    expect(checkWatched(store, { BTCUSDT: 90, ETHUSDT: 11 }, 1)).toEqual([]);
+    expect(checkWatched(store, { BTCUSDT: 101, ETHUSDT: 9 }, 2).map((n) => n.id)).toEqual(['a', 'b']);
+    expect(loadAlerts(store, 'ETHUSDT')[0].firedAt).toBe(2);
+    expect(hasActiveAlerts(store, 'BTCUSDT')).toBe(false);
+    expect(checkWatched(store, { BTCUSDT: 90 }, 3)).toEqual([]);
+  });
+});
+
+describe('alertas que no se pueden guardar', () => {
+  const flaky = () => {
+    const base = memStore();
+    let full = false;
+    const store: KV = {
+      ...base,
+      setItem: (k, v) => {
+        if (full) throw new Error('lleno');
+        base.setItem(k, v);
+      },
+    };
+    return { store, fill: (on: boolean) => void (full = on) };
+  };
+
+  it('avisa del fallo de guardado hasta que se consigue escribir', () => {
+    const { store, fill } = flaky();
+    saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
+    fill(true);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 1)).toHaveLength(1);
+    expect(saveFailed()).toBe(true);
+    fill(false);
+    checkWatched(store, { BTCUSDT: 101 }, 2);
+    expect(saveFailed()).toBe(false);
+  });
+
+  it('no repite el mismo aviso en cada ronda', () => {
+    const { store, fill } = flaky();
+    saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);
+    fill(true);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 1).map((n) => n.id)).toEqual(['a']);
+    expect(checkWatched(store, { BTCUSDT: 101 }, 2)).toEqual([]);
+    fill(false);
+    checkWatched(store, { BTCUSDT: 101 }, 3);
+  });
+});
+
+describe('sondeo de acciones', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const asked: string[] = [];
+    let fail = false;
+    const round = async (iso: string, stocks: string[], s: KV = store) => {
+      vi.setSystemTime(new Date(iso));
+      asked.length = 0;
+      const price = async (x: string) => {
+        asked.push(x);
+        if (fail) throw new TypeError('Failed to fetch');
+        return 1;
+      };
+      await pollStocks(s, stocks, price, () => {}, new AbortController().signal);
+      return [...asked];
+    };
+    return { store, round, failing: (on: boolean) => void (fail = on) };
+  };
+
+  it('repite la ronda del cierre si falla, y solo hasta que sale bien', async () => {
+    const { round, failing } = setup();
+    await round('2026-12-23T20:55:00Z', ['US:A']);
+    failing(true);
+    expect(await round('2026-12-23T21:05:00Z', ['US:A'])).toEqual(['US:A']);
+    failing(false);
+    expect(await round('2026-12-23T21:10:00Z', ['US:A'])).toEqual(['US:A']);
+    expect(await round('2026-12-23T21:20:00Z', ['US:A'])).toEqual([]);
+  });
+
+  it('deja de insistir en el cierre pasados 20 minutos', async () => {
+    const { round, failing } = setup();
+    await round('2026-12-23T20:55:00Z', ['US:A']);
+    failing(true);
+    await round('2026-12-23T21:05:00Z', ['US:A']);
+    expect(await round('2026-12-23T21:25:00Z', ['US:A'])).toEqual([]);
+  });
+
+  it('consulta enseguida una acción recién incorporada', async () => {
+    const { round } = setup();
+    await round('2026-12-23T15:00:00Z', ['US:A']);
+    expect(await round('2026-12-23T15:00:30Z', ['US:A', 'US:B'])).toEqual(['US:B']);
+  });
+
+  it('no vuelve a gastar cupo al recargar', async () => {
+    const { store, round } = setup();
+    await round('2026-12-23T15:00:00Z', ['US:A']);
+    expect(await round('2026-12-23T15:01:00Z', ['US:A'], { ...store })).toEqual([]);
+  });
+
+  it.each([
+    ['2026-11-26T15:00:00Z', ['CA:B']],
+    ['2026-10-12T15:00:00Z', ['US:A']],
+    ['2026-07-03T15:00:00Z', ['CA:B']],
+    ['2027-06-18T15:00:00Z', ['CA:B']],
+    ['2026-12-25T15:00:00Z', []],
+  ])('%s: en festivo no consulta esa bolsa', async (iso, expected) => {
+    const { round } = setup();
+    expect(await round(iso, ['US:A', 'CA:B'])).toEqual(expected);
+  });
+});
+
+describe('sondeo cancelado', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['falla', 'responde'])('no cuenta como intento si la consulta %s ya cancelada', async (outcome) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+    const store = memStore();
+    const ac = new AbortController();
+    const cancelled = async () => {
+      ac.abort();
+      if (outcome === 'falla') throw new DOMException('cancelada', 'AbortError');
+      return 1;
+    };
+    await pollStocks(store, ['US:A'], cancelled, () => {}, ac.signal);
+    const price = vi.fn(async () => 1);
+    await pollStocks(store, ['US:A'], price, () => {}, new AbortController().signal);
+    expect(price).toHaveBeenCalledTimes(1);
+  });
+
+  it('evalúa la caché sin el cierre y sigue pidiéndolo hasta que llega', async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const signal = new AbortController().signal;
+    const shown: number[] = [];
+    let pending = false;
+    const price = vi.fn(async () => (pending ? { price: 1, pending: true as const } : 2));
+    const round = async (iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      price.mockClear();
+      await pollStocks(store, ['CA:FFH'], price, (p) => shown.push(...Object.values(p)), signal);
+      return price.mock.calls.length;
+    };
+    await round('2026-12-23T20:00:00Z');
+    pending = true;
+    expect(await round('2026-12-23T21:25:00Z')).toBe(1);
+    expect(await round('2026-12-23T23:00:00Z')).toBe(1);
+    pending = false;
+    expect(await round('2026-12-23T23:30:00Z')).toBe(1);
+    expect(await round('2026-12-23T23:40:00Z')).toBe(0);
+    expect(shown).toEqual([2, 1, 1, 2]);
+    vi.useRealTimers();
+  });
+
+  it('al cambiar la clave no espera y conserva las acciones vigiladas', () => {
+    const store = memStore();
+    store.setItem(POLLS_KEY, JSON.stringify({ 'US:A': { at: 5, ok: 3 } }));
+    resetAlertPolls(store);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)).toEqual({ 'US:A': { at: 0, ok: 0 } });
+  });
+
+  it('un sondeo en curso no pisa el reinicio por cambio de clave', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+    const store = memStore();
+    const signal = new AbortController().signal;
+    const price = async () => {
+      resetAlertPolls(store);
+      return 1;
+    };
+    await pollStocks(store, ['US:A'], price, () => {}, signal);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)['US:A']).toEqual({ at: 0, ok: 0 });
+    vi.useRealTimers();
+  });
+
+  it('un resultado nulo sin pendiente borra la marca anterior', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T23:00:00Z'));
+    const store = memStore();
+    store.setItem(POLLS_KEY, JSON.stringify({ 'CA:FFH': { at: 1, ok: 0, pending: true } }));
+    await pollStocks(store, ['CA:FFH'], async () => null, () => {}, new AbortController().signal);
+    expect(JSON.parse(store.getItem(POLLS_KEY)!)['CA:FFH'].pending).toBe(false);
+    vi.useRealTimers();
+  });
+});

@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /**
  * Autorización con Google Identity Services (token implícito, solo en memoria).
  * El token no se guarda en localStorage: al recargar la página hay que volver a pedirlo.
@@ -50,11 +51,15 @@ function loadGis(): Promise<GoogleOAuth2> {
     s.onload = () => {
       const o = window.google?.accounts?.oauth2;
       if (o) resolve(o);
-      else reject(new Error('Google Identity Services no se inicializó'));
+      else {
+        loading = null;
+        s.remove();
+        reject(new Error(tr('Google Identity Services no se inicializó', 'Google Identity Services did not initialise')));
+      }
     };
     s.onerror = () => {
       loading = null;
-      reject(new Error('No se pudo cargar Google Identity Services'));
+      reject(new Error(tr('No se pudo cargar Google Identity Services', 'Could not load Google Identity Services')));
     };
     document.head.appendChild(s);
   });
@@ -73,7 +78,7 @@ export function preloadGis(): void {
 /** Pide un token (abre el popup de Google). Debe llamarse desde un gesto del usuario. */
 export async function signIn(): Promise<void> {
   const id = clientId();
-  if (!id) throw new Error('Falta VITE_GOOGLE_CLIENT_ID');
+  if (!id) throw new Error(tr('Falta VITE_GOOGLE_CLIENT_ID', 'VITE_GOOGLE_CLIENT_ID is missing'));
   const oauth = await loadGis();
   await new Promise<void>((resolve, reject) => {
     const client = oauth.initTokenClient({
@@ -81,14 +86,14 @@ export async function signIn(): Promise<void> {
       scope: DRIVE_SCOPE,
       callback: (r) => {
         if (r.error || !r.access_token) {
-          reject(new Error(r.error_description || r.error || 'Autorización rechazada'));
+          reject(new Error(r.error_description || r.error || tr('Autorización rechazada', 'Authorisation denied')));
           return;
         }
         const secs = Number(r.expires_in);
         token = { value: r.access_token, expiresAt: Date.now() + (Number.isFinite(secs) ? secs : 3600) * 1000 };
         resolve();
       },
-      error_callback: (e) => reject(new Error(e.message || e.type || 'Autorización cancelada')),
+      error_callback: (e) => reject(new Error(e.message || e.type || tr('Autorización cancelada', 'Authorisation cancelled'))),
     });
     client.requestAccessToken();
   });
@@ -98,7 +103,7 @@ export async function signIn(): Promise<void> {
 export function getToken(): string {
   if (!token || Date.now() > token.expiresAt - 30_000) {
     token = null;
-    throw new Error('Sesión de Google caducada');
+    throw new Error(tr('Sesión de Google caducada', 'Google session expired'));
   }
   return token.value;
 }
