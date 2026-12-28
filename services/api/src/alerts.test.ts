@@ -6,6 +6,7 @@ import { createClient } from '../../../packages/contract/src/client';
 import { createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import type { Adapter } from './providers/common';
+import { createLocalStorage } from './storage';
 
 const NOW = Date.UTC(2026, 11, 26);
 
@@ -74,8 +75,8 @@ describe('evaluación periódica', () => {
   it('dispara las de todos los dispositivos con una consulta por símbolo', async () => {
     const binance = adapter();
     const store = createAlertStore({ now: () => NOW });
-    const tokens = [store.register().token, store.register().token];
-    for (const token of tokens) store.create(`Bearer ${token}`, alert);
+    const tokens = [(await store.register()).token, (await store.register()).token];
+    for (const token of tokens) await store.create(`Bearer ${token}`, alert);
     await store.checkAll(new Map([['binance', binance]]));
     expect(binance.quote).toHaveBeenCalledTimes(1);
     // Sin adaptadores al listar: lo disparado viene de checkAll.
@@ -110,25 +111,25 @@ describe('límites sin cuenta', () => {
     quote: vi.fn(async () => ({ price: 100, time: NOW })),
   });
 
-  it('corta por dispositivo y en total, y libera registros vacíos', () => {
+  it('corta por dispositivo y en total, y libera registros vacíos', async () => {
     const store = createAlertStore({ limits: { devices: 2, perDevice: 2, total: 3 } });
-    const [a, b] = [store.register().token, store.register().token].map((t) => `Bearer ${t}`);
-    store.create(a!, alert);
-    store.create(a!, alert);
-    expect(() => store.create(a!, alert)).toThrow('Máximo de 2');
-    store.create(b!, alert);
-    expect(() => store.create(b!, alert)).toThrow('más alertas');
-    expect(() => store.register()).toThrow('más dispositivos');
+    const [a, b] = [(await store.register()).token, (await store.register()).token].map((t) => `Bearer ${t}`);
+    await store.create(a!, alert);
+    await store.create(a!, alert);
+    await expect(store.create(a!, alert)).rejects.toThrow('Máximo de 2');
+    await store.create(b!, alert);
+    await expect(store.create(b!, alert)).rejects.toThrow('más alertas');
+    await expect(store.register()).rejects.toThrow('más dispositivos');
   });
 
   it('las alertas no pasan de su parte del cupo aunque se rote de símbolo', async () => {
     const eodhd = quoting('eodhd');
     const store = createAlertStore({ now: () => NOW, perDay: { eodhd: 2 } });
-    const token = `Bearer ${store.register().token}`;
+    const token = `Bearer ${(await store.register()).token}`;
     for (const symbol of ['A', 'B', 'C', 'D']) {
-      const { id } = store.create(token, { ...alert, provider: 'eodhd', symbol });
+      const { id } = await store.create(token, { ...alert, provider: 'eodhd', symbol });
       await store.list(token, new Map([['eodhd', eodhd]]));
-      store.remove(token, id);
+      await store.remove(token, id);
     }
     expect(eodhd.quote).toHaveBeenCalledTimes(2);
   });
@@ -138,11 +139,11 @@ describe('límites sin cuenta', () => {
     const eodhd = quoting('eodhd');
     const adapters = new Map([['eodhd', eodhd]]);
     const store = createAlertStore({ now: () => time });
-    const token = `Bearer ${store.register().token}`;
-    store.create(token, { ...alert, provider: 'eodhd', price: 200 });
+    const token = `Bearer ${(await store.register()).token}`;
+    await store.create(token, { ...alert, provider: 'eodhd', price: 200 });
     await store.list(token, adapters);
     time += 60_000;
-    store.create(token, { ...alert, provider: 'eodhd' });
+    await store.create(token, { ...alert, provider: 'eodhd' });
     expect((await store.list(token, adapters))[1]!.triggeredAt).toBeUndefined();
     expect(eodhd.quote).toHaveBeenCalledTimes(1);
     time += 6 * 3_600_000;
@@ -155,8 +156,8 @@ describe('límites sin cuenta', () => {
     vi.mocked(eodhd.quote).mockRejectedValueOnce(new Error('sin red'));
     const adapters = new Map([['eodhd', eodhd]]);
     const store = createAlertStore({ now: () => time });
-    const token = `Bearer ${store.register().token}`;
-    store.create(token, { ...alert, provider: 'eodhd' });
+    const token = `Bearer ${(await store.register()).token}`;
+    await store.create(token, { ...alert, provider: 'eodhd' });
     await store.list(token, adapters);
     time += 60_000;
     await store.list(token, adapters);
@@ -171,7 +172,7 @@ describe('máximo y mínimo desde la última comprobación', () => {
   const MIN = 60_000;
   const bar = (time: number, low: number, high: number) => ({ time, open: 100, high, low, close: 100, volume: 1 });
 
-  function scenario(provider: 'binance' | 'twelvedata' = 'binance') {
+  async function scenario(provider: 'binance' | 'twelvedata' = 'binance') {
     let time = NOW;
     const rows: ReturnType<typeof bar>[] = [];
     const adapter = {
@@ -181,7 +182,7 @@ describe('máximo y mínimo desde la última comprobación', () => {
       quote: vi.fn(async () => ({ price: 100, time })),
     };
     const store = createAlertStore({ now: () => time });
-    const auth = `Bearer ${store.register().token}`;
+    const auth = `Bearer ${(await store.register()).token}`;
     const adapters = new Map([[provider, adapter]]);
     const create = (direction: 'above' | 'below', price: number) =>
       store.create(auth, { provider, symbol: provider === 'binance' ? 'BTCUSDT' : 'AAPL', direction, price });
@@ -189,26 +190,26 @@ describe('máximo y mínimo desde la última comprobación', () => {
   }
 
   it('dispara un toque que ya no se ve en el último precio', async () => {
-    const s = scenario();
-    s.create('above', 110);
-    s.create('below', 90);
+    const s = await scenario();
+    await s.create('above', 110);
+    await s.create('below', 90);
     s.advance(5 * MIN);
     s.rows.push(bar(NOW + MIN, 89, 111));
     expect((await s.list()).map((a) => a.triggeredAt)).toEqual([s.now(), s.now()]);
   });
 
   it('no cuenta una vela abierta antes de crear la alerta', async () => {
-    const s = scenario();
+    const s = await scenario();
     s.advance(30_000);
-    s.create('above', 110);
+    await s.create('above', 110);
     s.rows.push(bar(NOW, 100, 120));
     s.advance(MIN);
     expect((await s.list())[0]!.triggeredAt).toBeUndefined();
   });
 
   it('pide velas desde la última comprobación y la publica', async () => {
-    const s = scenario();
-    s.create('above', 110);
+    const s = await scenario();
+    await s.create('above', 110);
     s.advance(5 * MIN);
     expect((await s.list())[0]!.checkedAt).toBe(s.now());
     s.advance(2 * MIN);
@@ -217,9 +218,9 @@ describe('máximo y mínimo desde la última comprobación', () => {
   });
 
   it('si fallan las velas evalúa el precio y no avanza la comprobación', async () => {
-    const s = scenario();
-    s.create('above', 110);
-    s.create('below', 100);
+    const s = await scenario();
+    await s.create('above', 110);
+    await s.create('below', 100);
     s.adapter.candles.mockRejectedValue(new Error('corte'));
     const [a, b] = await s.list();
     expect(a!.checkedAt).toBeUndefined();
@@ -227,9 +228,35 @@ describe('máximo y mínimo desde la última comprobación', () => {
   });
 
   it('en acciones no gasta consultas de velas', async () => {
-    const s = scenario('twelvedata');
-    s.create('above', 110);
+    const s = await scenario('twelvedata');
+    await s.create('above', 110);
     expect((await s.list())[0]!.checkedAt).toBe(s.now());
     expect(s.adapter.candles).not.toHaveBeenCalled();
+  });
+});
+
+describe('almacén compartido', () => {
+  const binance = () => ({ id: 'binance' as const, search: vi.fn(), candles: vi.fn(async () => []), quote: vi.fn(async () => ({ price: 100, time: NOW })) });
+
+  it('dos procesos no se pisan al escribir a la vez', async () => {
+    const storage = createLocalStorage();
+    const [a, b] = [createAlertStore({ storage }), createAlertStore({ storage })];
+    const tokens = await Promise.all([a.register(), b.register(), a.register(), b.register()]);
+    for (const { token } of tokens) expect(await a.list(`Bearer ${token}`, new Map())).toEqual([]);
+  });
+
+  it('el cupo gastado y los disparos sobreviven a un reinicio', async () => {
+    const storage = createLocalStorage();
+    const adapter = binance();
+    const adapters = new Map([['binance', adapter]]);
+    const options = { storage, now: () => NOW, perDay: { binance: 1 } };
+    const first = createAlertStore(options);
+    const token = `Bearer ${(await first.register()).token}`;
+    await first.create(token, alert);
+    await first.checkAll(adapters);
+    await first.create(token, { ...alert, symbol: 'ETHUSDT' });
+    const second = createAlertStore(options);
+    expect((await second.list(token, adapters)).map((a) => a.triggeredAt)).toEqual([NOW, undefined]);
+    expect(adapter.quote).toHaveBeenCalledTimes(1);
   });
 });

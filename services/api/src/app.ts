@@ -81,14 +81,14 @@ export function createApp(
   async function alertRoute(request: Request, path: string): Promise<Response | null> {
     if (!alerts) return null;
     const auth = request.headers.get('authorization');
-    if (path === '/v1/devices' && request.method === 'POST') return Response.json(alerts.register(), { status: 201 });
+    if (path === '/v1/devices' && request.method === 'POST') return Response.json(await alerts.register(), { status: 201 });
     if (path === '/v1/alerts' && request.method === 'GET') return Response.json(await alerts.list(auth, byId));
     if (path === '/v1/alerts' && request.method === 'POST') {
-      return Response.json(alerts.create(auth, await newAlert(request)), { status: 201 });
+      return Response.json(await alerts.create(auth, await newAlert(request)), { status: 201 });
     }
     const id = /^\/v1\/alerts\/([A-Za-z0-9-]{1,64})$/.exec(path)?.[1];
     if (id && request.method === 'DELETE') {
-      alerts.remove(auth, id);
+      await alerts.remove(auth, id);
       return new Response(null, { status: 204 });
     }
     return null;

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { Alert, NewAlert } from '../../../packages/contract/src/client';
 import { ServiceError, type Adapter } from './providers/common';
+import { createLocalStorage, type AlertState, type AlertStorage, type StoredAlert } from './storage';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -21,11 +21,11 @@ export const ALERT_QUERIES: Record<string, { perDay: number; everyMs: number }> 
   alphavantage: { perDay: 5, everyMs: 12 * HOUR_MS },
 };
 
-type StoredAlert = Alert & { createdAt: number };
-
 export interface AlertStoreOptions {
   /** Fichero JSON donde persistir; sin él, las alertas se pierden al reiniciar. */
   file?: string;
+  /** Almacén compartido entre procesos; sustituye a `file`. */
+  storage?: AlertStorage;
   now?: () => number;
   limits?: Partial<typeof DEFAULT_LIMITS>;
   /** Consultas diarias de las alertas por proveedor. */
@@ -35,60 +35,62 @@ export interface AlertStoreOptions {
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const publicAlert = ({ createdAt: _, ...alert }: StoredAlert): Alert => alert;
 
-function load(file: string): Map<string, StoredAlert[]> {
-  let text: string;
-  try {
-    text = readFileSync(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Map();
-    throw error;
-  }
-  // Un fichero dañado detiene el arranque: seguir lo sobrescribiría.
-  return new Map(JSON.parse(text) as [string, StoredAlert[]][]);
-}
-
-export function createAlertStore({ file, now = Date.now, limits, perDay = {} }: AlertStoreOptions = {}) {
-  const devices = file ? load(file) : new Map<string, StoredAlert[]>();
+export function createAlertStore({ file, storage = createLocalStorage(file), now = Date.now, limits, perDay = {} }: AlertStoreOptions = {}) {
   const max = { ...DEFAULT_LIMITS, ...limits };
-  // En memoria, como el presupuesto de los proveedores: al reiniciar vuelven a cero.
-  const last = new Map<string, { at: number; quote: ReturnType<Adapter['quote']>; failed?: boolean }>();
-  const used = new Map<string, number>();
-  let day = 0;
+  const cache = new Map<string, { at: number; quote: ReturnType<Adapter['quote']> }>();
+  let queue: Promise<unknown> = Promise.resolve();
 
-  /** La última cotización si es reciente; si toca pedirla y queda presupuesto, una nueva. */
-  const quoteFor = (provider: string, symbol: string, adapter: Adapter) => {
-    const key = `${provider} ${symbol}`;
-    const rule = ALERT_QUERIES[provider] ?? { perDay: 0, everyMs: 0 };
-    const hit = last.get(key);
-    // Un fallo se reintenta antes: un corte pasajero no debe dejar el símbolo horas sin mirar.
-    if (hit && now() - hit.at < (hit.failed ? Math.min(rule.everyMs, HOUR_MS / 4) : rule.everyMs)) return hit;
-    const today = Math.floor(now() / DAY_MS);
-    if (today !== day) {
-      day = today;
-      used.clear();
-      last.clear();
-    }
-    const count = used.get(provider) ?? 0;
-    if (count >= (perDay[provider] ?? rule.perDay)) return undefined;
-    used.set(provider, count + 1);
-    const entry: NonNullable<typeof hit> = { at: now(), quote: adapter.quote(symbol) };
-    entry.quote.catch(() => (entry.failed = true));
-    last.set(key, entry);
-    return entry;
+  /** Lee, cambia y guarda; si otro proceso escribió entre medias, repite con lo nuevo. */
+  const update = <T>(change: (state: AlertState) => { result: T; changed: boolean }): Promise<T> => {
+    const run = async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { version, state } = await storage.read();
+        const { result, changed } = change(state);
+        if (!changed || (await storage.write(version, state))) return result;
+      }
+      throw new ServiceError('upstream_error', 'No se pudieron guardar las alertas');
+    };
+    const next = queue.then(run, run);
+    queue = next;
+    return next;
   };
 
-  const save = () => {
-    if (!file) return;
-    writeFileSync(`${file}.tmp`, JSON.stringify([...devices]), { mode: 0o600 });
-    renameSync(`${file}.tmp`, file);
-  };
-
-  const alertsOf = (authorization: string | null): StoredAlert[] => {
+  const alertsOf = (state: AlertState, authorization: string | null): StoredAlert[] => {
     const token = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(authorization ?? '')?.[1];
-    const alerts = token ? devices.get(hash(token)) : undefined;
+    const id = token && hash(token);
+    const alerts = state.devices.find(([device]) => device === id)?.[1];
     if (!alerts) throw new ServiceError('unauthorized', 'Token de dispositivo no válido');
     return alerts;
   };
+
+  /** Apunta en el cupo los símbolos que toca consultar y devuelve las cotizaciones utilizables. */
+  const reserve = (alerts: StoredAlert[], adapters: ReadonlyMap<string, Adapter>) =>
+    update((state) => {
+      const today = Math.floor(now() / DAY_MS);
+      if (today !== state.day) Object.assign(state, { day: today, used: {}, last: {} });
+      const symbols = new Map(alerts.map((a) => [`${a.provider} ${a.symbol}`, a]));
+      const due: { key: string; provider: string; symbol: string; adapter: Adapter; at: number }[] = [];
+      let changed = false;
+      for (const [key, { provider, symbol }] of symbols) {
+        const adapter = adapters.get(provider);
+        if (!adapter) continue;
+        const rule = ALERT_QUERIES[provider] ?? { perDay: 0, everyMs: 0 };
+        const hit = state.last[key];
+        // Un fallo se reintenta antes: un corte pasajero no debe dejar el símbolo horas sin mirar.
+        if (hit && now() - hit.at < (hit.failed ? Math.min(rule.everyMs, HOUR_MS / 4) : rule.everyMs)) {
+          if (cache.get(key)?.at === hit.at) due.push({ key, provider, symbol, adapter, at: hit.at });
+          continue;
+        }
+        const count = state.used[provider] ?? 0;
+        if (count >= (perDay[provider] ?? rule.perDay)) continue;
+        state.used[provider] = count + 1;
+        state.last[key] = { at: now() };
+        cache.delete(key);
+        due.push({ key, provider, symbol, adapter, at: now() });
+        changed = true;
+      }
+      return { result: due, changed };
+    });
 
   /**
    * Velas de 1 minuto desde la comprobación más antigua pendiente: un toque entre dos consultas no se ve
@@ -108,18 +110,20 @@ export function createAlertStore({ file, now = Date.now, limits, perDay = {} }: 
   /** Una consulta por símbolo, lo vigilen las alertas que lo vigilen. Un fallo del proveedor las deja activas. */
   const evaluate = async (alerts: StoredAlert[], adapters: ReadonlyMap<string, Adapter>) => {
     const active = alerts.filter((a) => a.triggeredAt === undefined);
-    const quotes = new Map(active.map((a) => [`${a.provider} ${a.symbol}`, a]));
-    let changed = false;
+    if (!active.length) return;
+    const results = new Map<string, { triggeredAt?: number; checkedAt?: number }>();
+    const failed: { key: string; at: number }[] = [];
     await Promise.allSettled(
-      [...quotes.values()].map(async ({ provider, symbol }) => {
-        const adapter = adapters.get(provider);
-        const entry = adapter && quoteFor(provider, symbol, adapter);
-        if (!entry) return;
-        const quote = await entry.quote;
+      (await reserve(active, adapters)).map(async ({ key, provider, symbol, adapter, at }) => {
+        const entry = cache.get(key) ?? { at, quote: adapter.quote(symbol) };
+        cache.set(key, entry);
+        const quote = await entry.quote.catch((error: unknown) => {
+          failed.push({ key, at });
+          throw error;
+        });
         const watching = active.filter((a) => a.provider === provider && a.symbol === symbol);
         const bars = await barsFor(provider, symbol, adapter, watching);
         for (const a of watching) {
-          if (a.triggeredAt !== undefined) continue;
           // Una respuesta guardada de antes de crear la alerta no vale para ella.
           if (entry.at < a.createdAt) continue;
           // Un cierre de días anteriores a la alerta no la dispara.
@@ -127,57 +131,68 @@ export function createAlertStore({ file, now = Date.now, limits, perDay = {} }: 
           // Una vela abierta antes de crear la alerta lleva precios que no cuentan.
           const since = (bars ?? []).filter((b) => b.time >= a.createdAt);
           const price = a.direction === 'above' ? Math.max(quote.price, ...since.map((b) => b.high)) : Math.min(quote.price, ...since.map((b) => b.low));
-          if (a.direction === 'above' ? price >= a.price : price <= a.price) a.triggeredAt = now();
-          if (bars) a.checkedAt = entry.at;
-          changed ||= bars !== null || a.triggeredAt !== undefined;
+          const hit = a.direction === 'above' ? price >= a.price : price <= a.price;
+          if (hit || bars) results.set(a.id, { ...(hit && { triggeredAt: now() }), ...(bars && { checkedAt: entry.at }) });
         }
       }),
     );
-    if (changed) save();
+    if (!results.size && !failed.length) return;
+    await update((state) => {
+      for (const { key, at } of failed) if (state.last[key]?.at === at) state.last[key] = { at, failed: true };
+      for (const [, list] of state.devices) {
+        for (const a of list) if (a.triggeredAt === undefined) Object.assign(a, results.get(a.id));
+      }
+      return { result: undefined, changed: true };
+    });
   };
 
   return {
-    register(): { token: string } {
-      if (devices.size >= max.devices) {
-        // Sitio para otro: sale el registro sin alertas más antiguo.
-        const empty = [...devices].find(([, alerts]) => !alerts.length);
-        if (!empty) throw new ServiceError('quota_exceeded', 'No se admiten más dispositivos');
-        devices.delete(empty[0]);
-      }
+    register(): Promise<{ token: string }> {
       const token = randomBytes(32).toString('base64url');
-      devices.set(hash(token), []);
-      save();
-      return { token };
+      return update((state) => {
+        if (state.devices.length >= max.devices) {
+          // Sitio para otro: sale el registro sin alertas más antiguo.
+          const empty = state.devices.findIndex(([, alerts]) => !alerts.length);
+          if (empty < 0) throw new ServiceError('quota_exceeded', 'No se admiten más dispositivos');
+          state.devices.splice(empty, 1);
+        }
+        state.devices.push([hash(token), []]);
+        return { result: { token }, changed: true };
+      });
     },
 
-    create(authorization: string | null, input: NewAlert): Alert {
-      const alerts = alertsOf(authorization);
-      if (alerts.length >= max.perDevice) throw new ServiceError('quota_exceeded', `Máximo de ${max.perDevice} alertas`);
-      const total = [...devices.values()].reduce((sum, list) => sum + list.length, 0);
-      if (total >= max.total) throw new ServiceError('quota_exceeded', 'No se admiten más alertas');
+    create(authorization: string | null, input: NewAlert): Promise<Alert> {
       const { provider, symbol, direction, price } = input;
       const alert = { id: randomUUID(), provider, symbol, direction, price, createdAt: now() };
-      alerts.push(alert);
-      save();
-      return publicAlert(alert);
+      return update((state) => {
+        const alerts = alertsOf(state, authorization);
+        if (alerts.length >= max.perDevice) throw new ServiceError('quota_exceeded', `Máximo de ${max.perDevice} alertas`);
+        const total = state.devices.reduce((sum, [, list]) => sum + list.length, 0);
+        if (total >= max.total) throw new ServiceError('quota_exceeded', 'No se admiten más alertas');
+        alerts.push(alert);
+        return { result: publicAlert(alert), changed: true };
+      });
     },
 
-    remove(authorization: string | null, id: string): void {
-      const alerts = alertsOf(authorization);
-      const index = alerts.findIndex((a) => a.id === id);
-      if (index < 0) throw new ServiceError('not_found', 'No existe esa alerta');
-      alerts.splice(index, 1);
-      save();
+    remove(authorization: string | null, id: string): Promise<void> {
+      return update((state) => {
+        const alerts = alertsOf(state, authorization);
+        const index = alerts.findIndex((a) => a.id === id);
+        if (index < 0) throw new ServiceError('not_found', 'No existe esa alerta');
+        alerts.splice(index, 1);
+        return { result: undefined, changed: true };
+      });
     },
 
     async list(authorization: string | null, adapters: ReadonlyMap<string, Adapter>): Promise<Alert[]> {
-      const alerts = alertsOf(authorization);
-      await evaluate(alerts, adapters);
-      return alerts.map(publicAlert);
+      await evaluate(alertsOf((await storage.read()).state, authorization), adapters);
+      return alertsOf((await storage.read()).state, authorization).map(publicAlert);
     },
 
     /** Evalúa las alertas de todos los dispositivos, sin esperar a que las consulten. */
-    checkAll: (adapters: ReadonlyMap<string, Adapter>): Promise<void> => evaluate([...devices.values()].flat(), adapters),
+    async checkAll(adapters: ReadonlyMap<string, Adapter>): Promise<void> {
+      await evaluate((await storage.read()).state.devices.flatMap(([, list]) => list), adapters);
+    },
   };
 }
 

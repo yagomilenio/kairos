@@ -9,6 +9,7 @@ const SERVER: [RegExp, string][] = [
   [/^No se admiten más dispositivos$/, 'No more devices are accepted'],
   [/^Máximo de (\d+) alertas$/, 'Maximum of $1 alerts'],
   [/^No se admiten más alertas$/, 'No more alerts are accepted'],
+  [/^No se pudieron guardar las alertas$/, 'Could not save the alerts'],
   [/^No existe esa alerta$/, 'That alert does not exist'],
   [/^No hay proveedores$/, 'No providers available'],
   [/^Ruta desconocida$/, 'Unknown route'],

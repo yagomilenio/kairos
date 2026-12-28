@@ -57,3 +57,12 @@ Si pones un proxy delante, indica en `TRUSTED_PROXY_HOPS` cuántos hay (normalme
 - No hay cuentas: los presupuestos diarios son comunes, y entre varias IP se pueden agotar.
 - Solo Binance se ha probado contra el proveedor real; el resto, con respuestas simuladas.
 - Xetra (Alemania) está implementado sobre EODHD, pero sin registrar en el servidor hasta tener una clave real.
+
+## Desplegar en Netlify
+
+`netlify/server/index.ts` sirve la API (incluido el WebSocket) y `netlify/functions/check-alerts.ts` revisa las alertas cada 15 minutos sin despertar el servidor. Netlify Server está en acceso anticipado.
+
+1. Crea una base de datos en Turso y un token.
+2. En el sitio de Netlify define `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` y las claves de los proveedores. Sin las dos primeras el servidor no arranca.
+3. Si la web se sirve desde otro dominio, define `CORS_ORIGINS` con sus orígenes, incluido `https://localhost` para la app Android.
+4. Compila la web y la app con `VITE_API_URL` apuntando al sitio.
