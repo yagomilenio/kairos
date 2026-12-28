@@ -8,11 +8,6 @@
       "identifier": "MIT"
     }
   },
-  "security": [
-    {
-      "apiToken": []
-    }
-  ],
   "paths": {
     "/health": {
       "get": {
@@ -209,8 +204,7 @@
         "operationId": "listAlerts",
         "security": [
           {
-            "device": [],
-            "apiToken": []
+            "device": []
           }
         ],
         "responses": {
@@ -236,8 +230,7 @@
         "operationId": "createAlert",
         "security": [
           {
-            "device": [],
-            "apiToken": []
+            "device": []
           }
         ],
         "requestBody": {
@@ -272,8 +265,7 @@
         "operationId": "deleteAlert",
         "security": [
           {
-            "device": [],
-            "apiToken": []
+            "device": []
           }
         ],
         "parameters": [
@@ -535,11 +527,6 @@
       "device": {
         "type": "http",
         "scheme": "bearer"
-      },
-      "apiToken": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "x-api-token"
       }
     },
     "parameters": {

@@ -9,7 +9,6 @@ import { EODHD_KEY_STORAGE } from './eodhd';
 import { purgeStoredCache } from './coingecko';
 import { lang } from './i18n';
 import { initKeys } from './keys';
-import { API_TOKEN_STORAGE } from './apiSource';
 import { initNativeBack } from './native-back';
 import { applyPageMeta } from './pageMeta';
 import { Root } from './Root';
@@ -20,7 +19,7 @@ import { initWidgetSync } from './widgetSync';
 purgeStoredCache(localStorage);
 initNativeBack();
 applyPageMeta(lang);
-void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE, API_TOKEN_STORAGE]).then(() => {
+void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE]).then(() => {
   initWidgetSync();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

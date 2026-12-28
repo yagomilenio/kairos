@@ -5,7 +5,6 @@ test('en el inicio, un precio que falla muestra — y no impide cargar los sigui
   await page.addInitScript(() => {
     Object.assign(window, { androidBridge: { postMessage() {} } });
     localStorage.setItem('kairos.welcomed', '1');
-    localStorage.setItem('kairos:api:token', 'buena');
     localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['US:NVDA', 'US:AAPL'] }));
   });
   await page.route('**/v1/quote*', (route) =>
@@ -18,17 +17,6 @@ test('en el inicio, un precio que falla muestra — y no impide cargar los sigui
   await expect(page.getByRole('button', { name: /^NVDA/ })).toContainText('—');
   await expect(page.getByRole('button', { name: /^AAPL/ })).toContainText('105');
   await expect(page.getByText('Símbolo no encontrado')).toBeVisible();
-});
-
-test('con un token guardado y rechazado se ofrece cambiarlo', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('kairos:api:token', 'mala');
-    localStorage.setItem('kairos:settings', JSON.stringify({ symbol: 'US:AAPL', interval: '1d' }));
-  });
-  await page.goto('/#/graficas');
-
-  await expect(page.getByText('Falta el token de la API o no es válido')).toBeVisible();
-  await expect(page.getByLabel('Token de la API')).toBeVisible();
 });
 
 test('«Exportar» se ve con el mismo color que «Indicadores»', async ({ page }) => {

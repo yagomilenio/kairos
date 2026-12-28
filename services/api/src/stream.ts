@@ -1,21 +1,22 @@
 /** Túnel WebSocket hacia las velas en directo de Binance. */
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { Duplex } from 'node:stream';
+import { clientAddress } from './http';
 
 const PATH_RE = /^\/stream\/ws\/([a-z0-9]{5,20}@kline_(?:1m|5m|15m|30m|1h|2h|4h|12h|1d|1w|1M))$/;
-const MAX_OPEN = 100;
-
-const digest = (value: string) => createHash('sha256').update(value).digest();
+const MAX_OPEN = 500;
+const MAX_PER_CLIENT = 10;
 
 export interface TunnelOptions {
-  token?: string;
+  allow?: (client: string) => boolean;
+  proxyHops?: number;
   request?: typeof httpsRequest;
 }
 
-export function createStreamTunnel({ token, request = httpsRequest }: TunnelOptions) {
+export function createStreamTunnel({ allow = () => true, proxyHops = 0, request = httpsRequest }: TunnelOptions = {}) {
   let open = 0;
+  const perClient = new Map<string, number>();
   return (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
     const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     socket.on('error', () => socket.destroy());
@@ -23,11 +24,12 @@ export function createStreamTunnel({ token, request = httpsRequest }: TunnelOpti
     const stream = PATH_RE.exec(req.url ?? '')?.[1];
     const key = req.headers['sec-websocket-key'];
     if (!stream || !key) return void refuse('404 Not Found');
-    // el navegador no deja poner cabeceras: el token llega como segundo subprotocolo, en base64url
+    // las apps anteriores mandan el token como segundo subprotocolo: se ignora
     const protocols = (req.headers['sec-websocket-protocol'] ?? '').split(',').map((p) => p.trim());
-    const given = Buffer.from(protocols[1] ?? '', 'base64url').toString();
-    if (token && !timingSafeEqual(digest(given), digest(token))) return void refuse('403 Forbidden');
-    if (open >= MAX_OPEN) return void refuse('429 Too Many Requests');
+    const forwardedFor = req.headers['x-forwarded-for']?.toString();
+    const client = clientAddress({ remoteAddress: req.socket.remoteAddress ?? '', forwardedFor }, proxyHops);
+    const mine = perClient.get(client) ?? 0;
+    if (!allow(client) || mine >= MAX_PER_CLIENT || open >= MAX_OPEN) return void refuse('429 Too Many Requests');
 
     const options: RequestOptions = {
       host: 'data-stream.binance.vision',
@@ -36,8 +38,12 @@ export function createStreamTunnel({ token, request = httpsRequest }: TunnelOpti
     };
     const upstream = request(options);
     open++;
+    perClient.set(client, mine + 1);
     socket.once('close', () => {
       open--;
+      const left = (perClient.get(client) ?? 1) - 1;
+      if (left) perClient.set(client, left);
+      else perClient.delete(client);
       upstream.destroy();
     });
     upstream.on('upgrade', (res, remote, remoteHead) => {

@@ -2,6 +2,8 @@ import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import { LATEST_RELEASE_URL } from '../src/update';
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 /** Simula la app Android con el almacenamiento lleno: leer funciona y escribir las claves dadas lanza. */
 async function androidFull(page: Page, keys: string[], welcomed: boolean) {
   await page.addInitScript(
@@ -26,10 +28,8 @@ async function androidFull(page: Page, keys: string[], welcomed: boolean) {
 test('la bienvenida se cierra aunque no se pueda guardar', async ({ page }) => {
   await androidFull(page, ['kairos.welcomed'], false);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Empezar' }).click();
-  await page.getByRole('button', { name: 'Ahora no' }).click();
-  await expect(page.getByRole('button', { name: 'Ahora no' })).toBeHidden();
-  await expect(page.getByRole('heading', { name: '¿Quieres seguir acciones?' })).toBeHidden();
+  await page.getByRole('button', { name: 'Saltar' }).click();
+  await expect(page.getByRole('button', { name: 'Saltar' })).toBeHidden();
 });
 
 test('el aviso de actualización se cierra aunque no se pueda guardar', async ({ page }) => {

@@ -1,20 +1,18 @@
 import { ServiceError } from './providers/common';
 
-const WINDOW_MS = 60_000;
-
-/** Límite por cliente en ventanas fijas de un minuto. En memoria: cada instancia cuenta por separado. */
-export function createLimiter(perMinute: number, now: () => number = Date.now): (client: string) => boolean {
+/** Límite por cliente en ventanas fijas, de un minuto si no se indica otra. En memoria: cada instancia cuenta por separado. */
+export function createLimiter(max: number, now: () => number = Date.now, windowMs = 60_000): (client: string) => boolean {
   const hits = new Map<string, number>();
   let window = 0;
   return (client) => {
-    const current = Math.floor(now() / WINDOW_MS);
+    const current = Math.floor(now() / windowMs);
     if (current !== window) {
       window = current;
       hits.clear();
     }
     const count = (hits.get(client) ?? 0) + 1;
     hits.set(client, count);
-    return count <= perMinute;
+    return count <= max;
   };
 }
 

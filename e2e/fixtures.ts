@@ -34,12 +34,7 @@ export function klines(interval: string, limit: number, endTime?: number): unkno
 export const candles = [1, 2, 3].map((d) => ({ time: Date.UTC(2025, 11, d), open: 100, high: 110, low: 90, close: 105, volume: 1000 }));
 
 export function apiReply(route: Route, json: unknown, status = 200) {
-  const ok = route.request().headers()['x-api-token'] === 'buena';
-  return route.fulfill({
-    status: ok ? status : 403,
-    headers: { 'access-control-allow-origin': '*' },
-    json: ok ? json : { code: 'forbidden', message: 'Falta el token de la API o no es válido' },
-  });
+  return route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, json });
 }
 
 export interface Mock {
@@ -89,7 +84,7 @@ export async function mockBinance(page: Page): Promise<Mock> {
     };
     return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: body });
   });
-  // API propia: tres velas diarias fijas; sin el token «buena» responde 403.
+  // API propia: tres velas diarias fijas.
   await page.route('**/v1/candles*', (route) => apiReply(route, candles));
   await page.route('**/v1/quote*', (route) => apiReply(route, { price: 105, changePercent: 1, time: candles[2]!.time }));
   // El WebSocket se acepta y se deja en silencio: no hay tráfico real.

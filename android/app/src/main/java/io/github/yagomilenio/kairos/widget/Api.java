@@ -272,7 +272,7 @@ final class Api {
         String cached = cache.get(url);
         if (cached != null) return cached;
         if (backend.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
-        String body = download(url, Store.apiToken(context));
+        String body = download(url);
         cache.put(url, body);
         return body;
     }
@@ -282,23 +282,14 @@ final class Api {
         return new ApiException(status == 429 ? L.tr("Demasiadas consultas", "Too many requests") : "Error " + status, status);
     }
 
-    static String download(String url) throws IOException, ApiException {
-        return download(url, null);
-    }
-
     static String relay(String base, String provider) {
         return base.replaceAll("/+$", "") + "/relay/" + provider;
     }
 
-    static String download(String url, String apiToken) throws IOException, ApiException {
+    static String download(String url) throws IOException, ApiException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);
-        if (apiToken != null && !apiToken.isEmpty()) {
-            c.setRequestProperty("x-api-token", apiToken);
-            // una redirección se llevaría la cabecera a otro servidor
-            c.setInstanceFollowRedirects(false);
-        }
         try {
             int status = c.getResponseCode();
             if (status != 200) throw httpError(status);
