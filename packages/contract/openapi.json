@@ -12,7 +12,6 @@
     "/health": {
       "get": {
         "operationId": "getHealth",
-        "security": [],
         "responses": {
           "200": {
             "description": "Servicio disponible",
@@ -164,123 +163,6 @@
                 }
               }
             }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/devices": {
-      "post": {
-        "operationId": "registerDevice",
-        "responses": {
-          "201": {
-            "description": "Token del dispositivo, solo se entrega una vez",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "token"
-                  ],
-                  "properties": {
-                    "token": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/alerts": {
-      "get": {
-        "operationId": "listAlerts",
-        "security": [
-          {
-            "device": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Alertas del dispositivo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Alert"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createAlert",
-        "security": [
-          {
-            "device": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewAlert"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Alerta creada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Alert"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/v1/alerts/{id}": {
-      "delete": {
-        "operationId": "deleteAlert",
-        "security": [
-          {
-            "device": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Borrada"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -503,7 +385,6 @@
           "stream"
         ],
         "description": "WebSocket de velas de Binance. El token va como segundo subprotocolo (kairos, base64url).",
-        "security": [],
         "parameters": [
           {
             "name": "stream",
@@ -523,12 +404,6 @@
     }
   },
   "components": {
-    "securitySchemes": {
-      "device": {
-        "type": "http",
-        "scheme": "bearer"
-      }
-    },
     "parameters": {
       "Provider": {
         "name": "provider",
@@ -668,62 +543,6 @@
             "type": "number"
           }
         }
-      },
-      "NewAlert": {
-        "type": "object",
-        "required": [
-          "provider",
-          "symbol",
-          "direction",
-          "price"
-        ],
-        "properties": {
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "symbol": {
-            "type": "string"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "above",
-              "below"
-            ]
-          },
-          "price": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          }
-        }
-      },
-      "Alert": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/NewAlert"
-          },
-          {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "triggeredAt": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Epoch en milisegundos"
-              },
-              "checkedAt": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Última comprobación del precio en epoch de milisegundos"
-              }
-            }
-          }
-        ]
       },
       "Error": {
         "type": "object",

@@ -6,22 +6,12 @@ import { createRelay } from './relay';
 import { createServices } from './setup';
 import { createStreamTunnel } from './stream';
 
-/** Una alerta ocupa muy poco: se corta antes de acumular un cuerpo grande. */
-async function readBody(req: IncomingMessage): Promise<string> {
-  let body = '';
-  for await (const chunk of req.setEncoding('utf8')) {
-    body += chunk;
-    if (body.length > 4096) throw new Error('cuerpo demasiado grande');
-  }
-  return body;
-}
-
 /**
  * Servidor HTTP sin arrancar. `clientHeader` es la cabecera donde la plataforma pone la IP del cliente;
  * solo sirve si la plataforma sobrescribe la que mande el cliente.
  */
 export function createApiServer(env: Env, { clientHeader }: { clientHeader?: string } = {}) {
-  const { keys, fetches, adapters, alerts } = createServices(env);
+  const { keys, fetches, adapters } = createServices(env);
   const relay = createRelay({
     binance: { fetch: fetches.binance },
     coingecko: { fetch: fetches.coingecko, key: keys.coingecko },
@@ -29,7 +19,7 @@ export function createApiServer(env: Env, { clientHeader }: { clientHeader?: str
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
   });
-  const app = createApp(adapters, alerts, relay);
+  const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);
   if (hasKeys) console.warn('Hay claves de proveedor: la API no pide token y cualquiera que llegue a ella gasta su cupo.');
 
@@ -38,7 +28,6 @@ export function createApiServer(env: Env, { clientHeader }: { clientHeader?: str
   const handle = createHandler({
     app,
     allow,
-    allowDevice: createLimiter(5, Date.now, 3_600_000),
     origins: corsOrigins(env, hasKeys),
     proxyHops,
   });
@@ -51,16 +40,13 @@ export function createApiServer(env: Env, { clientHeader }: { clientHeader?: str
 
   const server = createServer((req, res) => {
     const forwardedFor = forwarded(req);
-    readBody(req)
-      .then((body) => handle({
-        body,
-        authorization: req.headers.authorization,
-        method: req.method ?? 'GET',
-        path: req.url ?? '/',
-        remoteAddress: req.socket.remoteAddress ?? '',
-        origin: req.headers.origin,
-        forwardedFor,
-      }))
+    handle({
+      method: req.method ?? 'GET',
+      path: req.url ?? '/',
+      remoteAddress: req.socket.remoteAddress ?? '',
+      origin: req.headers.origin,
+      forwardedFor,
+    })
       .then(async (response) => {
         res.writeHead(response.status, Object.fromEntries(response.headers));
         res.end(await response.text());
@@ -76,5 +62,5 @@ export function createApiServer(env: Env, { clientHeader }: { clientHeader?: str
     tunnel(req, socket, head);
   });
 
-  return { server, adapters, alerts };
+  return { server };
 }

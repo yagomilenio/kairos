@@ -17,14 +17,13 @@ describe('errMsg', () => {
 describe('serverMsg', () => {
   it('traduce sin perder los datos del mensaje', () => {
     expect(serverMsg('Twelve Data respondió 500', 'en')).toBe('Twelve Data responded 500');
-    expect(serverMsg('Máximo de 20 alertas', 'en')).toBe('Maximum of 20 alerts');
     expect(serverMsg('Alpha Vantage no ofrece velas de 5m', 'en')).toBe('Alpha Vantage has no 5m candles');
     expect(serverMsg('Sin cuota de Binance', 'es')).toBe('Sin cuota de Binance');
   });
 
   it('cubre todos los mensajes del servidor', () => {
     const root = 'services/api/src';
-    const files = [...['app.ts', 'alerts.ts', 'limit.ts'], ...readdirSync(`${root}/providers`).filter((f) => !f.includes('.test.')).map((f) => `providers/${f}`)];
+    const files = [...['app.ts', 'limit.ts'], ...readdirSync(`${root}/providers`).filter((f) => !f.includes('.test.')).map((f) => `providers/${f}`)];
     const messages = files.flatMap((f) =>
       [...readFileSync(`${root}/${f}`, 'utf8').matchAll(/(?:ServiceError\('\w+', |\bbad\()(['`])(.*?)\1\)/g)].map((m) => m[2]!.replace(/\$\{[^}]+\}/g, '7')),
     );

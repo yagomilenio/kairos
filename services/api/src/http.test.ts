@@ -48,12 +48,6 @@ describe('variables numéricas', () => {
 });
 
 describe('límites sin token', () => {
-  it('limita aparte el registro de dispositivos', async () => {
-    const handle = handler({ allowDevice: () => false });
-    expect((await handle({ ...base, method: 'POST', path: '/v1/devices' })).status).toBe(429);
-    expect((await handle(base)).status).toBe(200);
-  });
-
   it.each([
     ['2001:db8:1:2:aaaa::1', '2001:db8:1:2::/64'],
     ['2001:db8::1', '2001:db8:0:0::/64'],

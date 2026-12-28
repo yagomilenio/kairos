@@ -5,8 +5,6 @@ export type Provider = Schemas['Provider'];
 export type SymbolMatch = Schemas['SymbolMatch'];
 export type Quote = Schemas['Quote'];
 export type ApiCandle = Schemas['Candle'];
-export type NewAlert = Schemas['NewAlert'];
-export type Alert = Schemas['Alert'];
 export type ErrorCode = Schemas['Error']['code'];
 
 export class ApiError extends Error {
@@ -58,10 +56,6 @@ export function createClient({ baseUrl, token, fetch: fetchImpl }: ClientOptions
     quote: (query: Query<'getQuote'>, signal?: AbortSignal) => request<Quote>(`/v1/quote?${qs(query)}`, { signal }),
     candles: (query: Query<'getCandles'>, signal?: AbortSignal) =>
       request<ApiCandle[]>(`/v1/candles?${qs(query)}`, { signal }),
-    registerDevice: () => request<{ token: string }>('/v1/devices', { method: 'POST' }),
-    listAlerts: () => request<Alert[]>('/v1/alerts'),
-    createAlert: (alert: NewAlert) => request<Alert>('/v1/alerts', { method: 'POST', body: JSON.stringify(alert) }),
-    deleteAlert: (id: string) => request<void>(`/v1/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
 }
 
