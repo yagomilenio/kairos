@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { ALERT_QUERIES, DEFAULT_LIMITS, createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
-import { accessToken, corsOrigins, createHandler, positiveInt } from './http';
+import { corsOrigins, createHandler, positiveInt } from './http';
 import { createLimiter } from './limit';
 import { createAlphaVantage } from './providers/alphavantage';
 import { createBinance } from './providers/binance';
@@ -59,17 +59,19 @@ const relay = createRelay({
   alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
 });
 const app = createApp(adapters, alerts, relay);
+if (Object.values(keys).some(Boolean)) console.warn('Hay claves de proveedor: la API no pide token y cualquiera que llegue a ella gasta su cupo.');
 startAlertChecks(alerts, new Map(adapters.map((a) => [a.id, a])), positiveInt(env, 'ALERTS_CHECK_SECONDS', 0));
 
 // Solo local salvo que se pida otra cosa con HOST.
 const host = env.HOST ?? '127.0.0.1';
-const token = accessToken(env, Object.values(keys).some(Boolean), host);
+const allow = createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 120));
+const proxyHops = positiveInt(env, 'TRUSTED_PROXY_HOPS', 0);
 const handle = createHandler({
-  token,
   app,
-  allow: createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 600)),
+  allow,
+  allowDevice: createLimiter(5, Date.now, 3_600_000),
   origins: corsOrigins(env, Object.values(keys).some(Boolean)),
-  proxyHops: positiveInt(env, 'TRUSTED_PROXY_HOPS', 0),
+  proxyHops,
 });
 
 /** Una alerta ocupa muy poco: se corta antes de acumular un cuerpo grande. */
@@ -88,7 +90,6 @@ const server = createServer((req, res) => {
     .then((body) => handle({
     body,
     authorization: req.headers.authorization,
-    apiToken: req.headers['x-api-token']?.toString(),
     method: req.method ?? 'GET',
     path: req.url ?? '/',
     remoteAddress: req.socket.remoteAddress ?? '',
@@ -104,7 +105,7 @@ const server = createServer((req, res) => {
     });
 });
 
-server.on('upgrade', createStreamTunnel({ token }));
+server.on('upgrade', createStreamTunnel({ allow, proxyHops }));
 
 const port = positiveInt(env, 'PORT', 8787);
 server.listen(port, host, () => console.log(`Kairos API en http://${host}:${port}`));

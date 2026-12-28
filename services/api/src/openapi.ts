@@ -14,7 +14,7 @@ const ok = (description: string, body: object) => ({ description, content: json(
 const error = ref('responses/Error');
 const query = (name: string, body: object, extra: object = {}) => ({ name, in: 'query', schema: body, ...extra });
 const path = (name: string) => ({ name, in: 'path', required: true, schema: string });
-const device = [{ device: [], apiToken: [] }];
+const device = [{ device: [] }];
 
 /** Rutas del relé que se documentan; el test comprueba que el relé las acepta. */
 export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
@@ -45,7 +45,6 @@ const relayPaths = Object.fromEntries(
 export const openapi = {
   openapi: '3.1.0',
   info: { title: 'Kairos API', version: '0.1.0', license: { name: 'MIT', identifier: 'MIT' } },
-  security: [{ apiToken: [] }],
   paths: {
     '/health': {
       get: {
@@ -117,7 +116,7 @@ export const openapi = {
     },
   },
   components: {
-    securitySchemes: { device: { type: 'http', scheme: 'bearer' }, apiToken: { type: 'apiKey', in: 'header', name: 'x-api-token' } },
+    securitySchemes: { device: { type: 'http', scheme: 'bearer' } },
     parameters: {
       Provider: query('provider', schema('Provider'), { required: true }),
       Symbol: query('symbol', { type: 'string', minLength: 1, maxLength: 40, pattern: '^[A-Za-z0-9._:/-]+$' }, { required: true }),

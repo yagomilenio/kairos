@@ -98,7 +98,6 @@ test('la ronda de alertas de acciones vuelve a pedir el precio', async ({ page, 
   // Lunes, 10:00 en Nueva York: en sesión.
   await page.clock.install({ time: new Date('2026-01-05T15:00:00Z') });
   await page.addInitScript(() => {
-    localStorage.setItem('kairos:api:token', 'buena');
     localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['US:AAPL'] }));
     const alert = { id: 'a1', symbol: 'US:AAPL', dir: 'above', price: 200, createdAt: 0, firedAt: null };
     localStorage.setItem('kairos:alerts:US:AAPL', JSON.stringify([alert]));
@@ -131,7 +130,6 @@ for (const [name, time, fired] of [
   test(name, async ({ page, mock }) => {
     await page.clock.install({ time: new Date('2026-01-05T15:00:00Z') });
     await page.addInitScript(() => {
-      localStorage.setItem('kairos:api:token', 'buena');
     localStorage.setItem('kairos:settings', JSON.stringify({ watchlist: ['CA:RY'] }));
       const alert = { id: 'a1', symbol: 'CA:RY', dir: 'above', price: 200, createdAt: 0, firedAt: null };
       localStorage.setItem('kairos:alerts:CA:RY', JSON.stringify([alert]));

@@ -14,7 +14,6 @@ import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { fitInterval, intervalsFor } from './market';
 import { SettingsPanel } from './SettingsPanel';
-import { ApiTokenForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
@@ -126,7 +125,7 @@ export function App() {
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
-  const onTokenSaved = () => setKeyVersion((v) => v + 1);
+  const onKeysSaved = () => setKeyVersion((v) => v + 1);
   const [showSettings, setShowSettings] = useState(false);
   useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
@@ -453,7 +452,7 @@ export function App() {
         )}
       </header>
       {showSettings && (
-        <SettingsPanel onTokenSaved={onTokenSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
+        <SettingsPanel onKeysSaved={onKeysSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <main className="main">
@@ -492,8 +491,6 @@ export function App() {
               {error && (
                 <div className="error" role="alert">
                   {error}
-                  {/* Texto fijo del servidor al responder 403. */}
-                  {isStock && error.includes('Falta el token de la API') && <ApiTokenForm onSaved={onTokenSaved} />}
                 </div>
               )}
               {fx.error && <div className="error" role="alert">{fx.error}</div>}

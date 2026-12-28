@@ -17,6 +17,8 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     // Las pruebas leen los textos en español.
     locale: 'es-ES',
+    // Las pruebas parten de alguien que ya pasó la bienvenida.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'kairos.welcomed', value: '1' }] }] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

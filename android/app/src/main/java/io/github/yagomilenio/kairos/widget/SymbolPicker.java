@@ -131,7 +131,7 @@ final class SymbolPicker {
             List<Search.Hit> all = new ArrayList<>();
             try {
                 JSONArray rows = new JSONArray(Api.download(
-                        Api.relay(Store.apiUrl(activity), "binance") + "/api/v3/ticker/24hr?type=MINI", Store.apiToken(activity)));
+                        Api.relay(Store.apiUrl(activity), "binance") + "/api/v3/ticker/24hr?type=MINI"));
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject r = rows.getJSONObject(i);
                     String symbol = r.getString("symbol");
@@ -163,8 +163,7 @@ final class SymbolPicker {
                 String own = Store.twelveKey(activity);
                 JSONArray rows = new JSONObject(Api.download(
                         Api.relay(Store.apiUrl(activity), "twelvedata") + "/symbol_search?outputsize=30&symbol=" + Uri.encode(q)
-                                + (own.isEmpty() ? "" : "&apikey=" + Uri.encode(own)),
-                        Store.apiToken(activity))).getJSONArray("data");
+                                + (own.isEmpty() ? "" : "&apikey=" + Uri.encode(own)))).getJSONArray("data");
                 List<String> seen = new ArrayList<>();
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject r = rows.getJSONObject(i);

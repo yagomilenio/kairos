@@ -3,7 +3,6 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStreamTunnel } from './stream';
 
-const TOKEN = 'a'.repeat(32);
 const servers: Server[] = [];
 afterEach(() => servers.splice(0).forEach((s) => s.close()));
 
@@ -13,7 +12,7 @@ async function listen(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-async function connect(path: string, token: string) {
+async function connect(path: string, allow?: () => boolean) {
   const binance = createServer();
   binance.on('upgrade', (_req, socket) => {
     socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: x\r\n\r\nvela');
@@ -21,7 +20,7 @@ async function connect(path: string, token: string) {
   const upstreamPort = await listen(binance);
   const api = createServer();
   const request = ((options: object) => httpRequest({ ...options, host: '127.0.0.1', port: upstreamPort })) as typeof httpRequest;
-  api.on('upgrade', createStreamTunnel({ token: TOKEN, request }));
+  api.on('upgrade', createStreamTunnel({ allow, request }));
   const port = await listen(api);
 
   return new Promise<{ status: number; data: string }>((done, fail) => {
@@ -33,7 +32,7 @@ async function connect(path: string, token: string) {
         connection: 'Upgrade',
         upgrade: 'websocket',
         'sec-websocket-key': 'k',
-        'sec-websocket-protocol': `kairos, ${Buffer.from(token).toString('base64url')}`,
+        'sec-websocket-protocol': 'kairos',
       },
     });
     client.on('response', (res) => done({ status: res.statusCode!, data: '' }));
@@ -48,15 +47,15 @@ async function connect(path: string, token: string) {
 }
 
 describe('túnel de velas en directo', () => {
-  it('reenvía los datos con el token correcto', async () => {
-    await expect(connect('/stream/ws/btcusdt@kline_1m', TOKEN)).resolves.toEqual({ status: 101, data: 'vela' });
+  it('reenvía los datos sin token', async () => {
+    await expect(connect('/stream/ws/btcusdt@kline_1m')).resolves.toEqual({ status: 101, data: 'vela' });
   });
 
-  it('rechaza un token incorrecto', async () => {
-    await expect(connect('/stream/ws/btcusdt@kline_1m', 'otro')).resolves.toMatchObject({ status: 403 });
+  it('rechaza al que supera el límite', async () => {
+    await expect(connect('/stream/ws/btcusdt@kline_1m', () => false)).resolves.toMatchObject({ status: 429 });
   });
 
   it('rechaza otras rutas', async () => {
-    await expect(connect('/stream/ws/!ticker@arr', TOKEN)).resolves.toMatchObject({ status: 404 });
+    await expect(connect('/stream/ws/!ticker@arr')).resolves.toMatchObject({ status: 404 });
   });
 });

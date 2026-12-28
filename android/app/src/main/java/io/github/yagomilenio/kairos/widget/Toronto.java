@@ -25,10 +25,9 @@ final class Toronto {
             throws IOException, JSONException, ApiException {
         String base = Store.apiUrl(c);
         if (base.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
-        String token = Store.apiToken(c);
         String own = Store.keys(c).optString(KEY_NAME);
-        // al cambiar de servidor, token o clave, los fallos guardados dejan de contar
-        String key = base + " " + token + " " + own;
+        // al cambiar de servidor o clave, los fallos guardados dejan de contar
+        String key = base + " " + own;
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "eodhd.json"));
         JSONObject state;
         try {
@@ -42,7 +41,7 @@ final class Toronto {
                 + (own.isEmpty() ? "" : "&api_token=" + Uri.encode(own));
         Eodhd.Source source = () -> {
             try {
-                return Api.download(url, token);
+                return Api.download(url);
             } catch (ApiException e) {
                 throw Eodhd.error(e.code);
             }

@@ -264,12 +264,23 @@ summary.home-option::-webkit-details-marker { display: none; }
 .welcome { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 32px 24px 24px; font-size: 16px; line-height: 1.4; }
 .welcome .brand { font-size: 40px; }
 .welcome h1 { margin: 16px 0 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
-.welcome ul { list-style: none; margin: 0; padding: 0; }
-.welcome li { padding: 12px 0; border-top: 1px solid var(--border); }
-.welcome h2 { margin: 0; font-size: 18px; }
-.welcome li p { margin: 2px 0 0; color: var(--muted); }
-.welcome > p { margin: auto 0 0; font-size: 12px; }
+.welcome > p { margin: 0; }
+.welcome > p.muted { font-size: 12px; }
 .welcome button { flex: none; padding: 16px; font-size: 18px; }
+.welcome { width: 100%; max-width: 520px; margin: 0 auto; box-sizing: border-box; }
+.welcome progress { width: 100%; flex: none; accent-color: var(--accent); }
+.welcome a { color: var(--text); }
+.welcome .market { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.welcome .market small { display: block; color: var(--muted); }
+.welcome-nav { display: flex; gap: 12px; margin-top: auto; }
+.welcome-nav button { flex: 1; }
+.welcome .welcome-skip { padding: 8px; font-size: 14px; }
+.welcome .guide { margin: 0; padding-left: 20px; }
+.welcome .guide li { animation: guide-in 0.4s both; }
+.welcome .guide li:nth-child(2) { animation-delay: 0.6s; }
+.welcome .guide li:nth-child(3) { animation-delay: 1.2s; }
+@keyframes guide-in { from { opacity: 0; transform: translateX(-12px); } }
+@media (prefers-reduced-motion: reduce) { .welcome .guide li { animation: none; } }
 
 /* ---------- móvil en horizontal: poca altura, la gráfica manda ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
