@@ -355,3 +355,23 @@ summary.home-option::-webkit-details-marker { display: none; }
 }
 .load-error { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
 .load-error button { border: 1px solid var(--border-strong); padding: 8px 16px; min-height: 40px; }
+
+/* ---------- hoja de nueva alerta ---------- */
+.chart { position: relative; }
+.alert-open { position: absolute; top: 8px; left: 8px; z-index: 3; background: var(--bg); border: 1px solid var(--border-strong); }
+.alert-sheet { box-sizing: border-box; width: 100%; max-width: 420px; max-height: 100%; margin: 0 auto auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 16px; border: 0; border-bottom: 1px solid var(--border-strong); background: var(--bg); color: var(--text); }
+.alert-sheet::backdrop { background: rgb(0 0 0 / 35%); }
+.alert-sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.alert-sheet h2 { margin: 0; font-size: 16px; }
+.alert-sheet .x { min-width: 40px; min-height: 40px; }
+.alert-sheet-now { margin: 4px 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.alert-sheet input { box-sizing: border-box; width: 100%; min-height: 48px; font-size: 22px; }
+.alert-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.alert-steps button { min-height: 40px; border: 1px solid var(--border-strong); }
+.alert-sheet-create { width: 100%; min-height: 48px; margin-top: 12px; background: var(--accent); color: #fff; }
+.alert-sheet-create:disabled { opacity: .45; }
+
+/* en móvil el formulario vive en la hoja; abajo queda la lista */
+@media (max-width: 720px) and (orientation: portrait) {
+  .watch .alert-label, .watch .alert-form, .watch .alert-hint { display: none; }
+}
