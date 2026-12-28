@@ -4,7 +4,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
-import { CA_STOCK_PREFIX, type StockMatch } from './stockSymbol';
+import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { LOCALE, toneClass } from './format';
 
 const price = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 6 });
@@ -114,7 +114,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
         aria-activedescendant={open && results[active] ? `search-${results[active].symbol}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        value={draft ?? value}
+        value={draft ?? symbolLabel(value)}
         onFocus={(e) => {
           e.target.select();
           setOpen(true);
@@ -155,6 +155,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
           {results.map((m, i) => (
             <li
               key={m.symbol}
+              className={'ticker' in m ? 'stock' : undefined}
               id={`search-${m.symbol}`}
               role="option"
               aria-selected={i === active}
@@ -171,8 +172,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                     <strong>{m.ticker}</strong>
                   </span>
                   <span className="muted name">{m.name}</span>
-                  <span />
-                  <span className="muted num">{(m.kind === 'Fondo' ? tr('Fondo', 'Fund') : (m.kind ?? tr('Acción', 'Stock'))) + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : '')}</span>
+                  <span className="muted num">{(m.kind === 'Fondo' ? tr('Fondo', 'Fund') : (m.kind ?? tr('Acción', 'Stock'))) + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : m.exchange ? ` · ${m.exchange}` : '')}</span>
                 </>
               ) : (
                 <>

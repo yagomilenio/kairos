@@ -618,7 +618,7 @@ export function App() {
         ) : (
           <>
             <button aria-label={tr('Vela anterior', 'Previous candle')} onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
-            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? tr('Pausa', 'Pause') : 'Play'}</button>
+            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? tr('Pausa', 'Pause') : tr('Reproducir', 'Play')}</button>
             <button aria-label={tr('Vela siguiente', 'Next candle')} onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
             <button aria-label={`${tr('Velocidad', 'Speed')} ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
             <input

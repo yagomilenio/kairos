@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.TimeZone;
 import org.junit.Test;
 
 public class MarketTest {
@@ -41,6 +42,34 @@ public class MarketTest {
         // el cierre ya recogido no se vuelve a pedir enseguida
         assertFalse(due("2026-12-23T23:00:00Z", "2026-12-23T23:15:00Z"));
         assertTrue(due("2026-12-23T23:00:00Z", "2026-12-24T05:00:00Z"));
+    }
+
+    private static long lastOpen(String now, String... symbols) {
+        return Calc.lastOpen(Arrays.asList(symbols), Instant.parse(now).toEpochMilli());
+    }
+
+    private static long at(String utc) {
+        return Instant.parse(utc).toEpochMilli();
+    }
+
+    @Test
+    public void findsTheLastOpening() {
+        assertEquals(at("2026-12-23T14:30:00Z"), lastOpen("2026-12-23T15:00:00Z", "US:AAPL"));
+        // antes de abrir, la del día anterior
+        assertEquals(at("2026-12-22T14:30:00Z"), lastOpen("2026-12-23T14:00:00Z", "US:AAPL"));
+        // festivo y fin de semana
+        assertEquals(at("2026-12-24T14:30:00Z"), lastOpen("2026-12-27T12:00:00Z", "US:AAPL"));
+        // Acción de Gracias: cuenta Toronto, que sí abre
+        assertEquals(at("2026-11-26T14:30:00Z"), lastOpen("2026-11-26T17:00:00Z", "US:AAPL", "CA:FFH"));
+        assertEquals(0, lastOpen("2026-12-23T15:00:00Z", "BTCUSDT"));
+    }
+
+    @Test
+    public void labelsTheOpeningInLocalTime() {
+        TimeZone madrid = TimeZone.getTimeZone("Europe/Madrid");
+        long open = at("2026-12-23T14:30:00Z");
+        assertTrue(Calc.openLabel(open, at("2026-12-23T18:00:00Z"), madrid).endsWith(" 15:30"));
+        assertTrue(Calc.openLabel(open, at("2026-12-24T08:00:00Z"), madrid).endsWith(" 23/12 15:30"));
     }
 
     /** Días entre semana en los que la bolsa no abre a mediodía, como «MM-dd». */
@@ -86,5 +115,13 @@ public class MarketTest {
         org.junit.Assert.assertTrue(Calc.marketOpen("CA:SHOP", late));
         org.junit.Assert.assertFalse(Calc.marketOpen("US:AAPL", late));
         org.junit.Assert.assertFalse(Calc.marketOpen("CA:SHOP", late + 7 * 60_000L));
+    }
+
+    @org.junit.Test
+    public void otrosMercadosUsanSuHoraLocal() {
+        org.junit.Assert.assertTrue(Calc.marketOpen("ES:SAN", Instant.parse("2026-12-29T08:00:00Z").toEpochMilli()));
+        org.junit.Assert.assertFalse(Calc.marketOpen("ES:SAN", Instant.parse("2026-12-29T17:00:00Z").toEpochMilli()));
+        org.junit.Assert.assertTrue(Calc.marketOpen("JP:7203", Instant.parse("2026-12-29T00:30:00Z").toEpochMilli()));
+        org.junit.Assert.assertEquals("SAN.ES", Config.label("ES:SAN"));
     }
 }

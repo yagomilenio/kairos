@@ -1,12 +1,12 @@
 import { tr } from './i18n';
-/** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
+/** Acciones de varios mercados con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import { timeoutSignal } from './abort';
 import { apiFetch, relayUrl } from './apiTransport';
 import { getKey } from './keys';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { limitKind, withLimit } from './rateLimit';
-import { CA_STOCK_PREFIX, isStockSymbol, STOCK_PREFIX, stockParts, type StockMatch as BaseMatch } from './stockSymbol';
+import { marketSymbol, stockParts, type StockMatch as BaseMatch } from './stockSymbol';
 
 export const TWELVE_REST = relayUrl('twelvedata');
 export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
@@ -41,20 +41,15 @@ interface SearchRow {
 
 const KINDS: Record<string, StockMatch['kind']> = { ETF: 'ETF', 'Mutual Fund': 'Fondo' };
 
-/**
- * EE. UU. y Toronto: el plan gratuito cubre EE. UU. y algunas bolsas más según la clave;
- * si la clave no cubre TSX, Twelve Data devuelve su error y se muestra tal cual.
- * De Canadá solo TSX, para no duplicar cada valor con su línea NEO.
- */
+/** Solo las bolsas de la lista: qué precios se ven después depende del plan de la clave. */
 export function parseStockSearch(body: unknown): StockMatch[] {
   const data = (body as { data?: SearchRow[] } | null)?.data;
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
   const out: StockMatch[] = [];
   for (const r of data) {
-    const prefix = r.country === 'Canada' && r.exchange === 'TSX' ? CA_STOCK_PREFIX : STOCK_PREFIX;
-    const symbol = `${prefix}${r.symbol}`;
-    if ((r.country !== 'United States' && prefix !== CA_STOCK_PREFIX) || !isStockSymbol(symbol) || seen.has(symbol)) continue;
+    const symbol = marketSymbol(r.symbol, r.country, r.exchange);
+    if (!symbol || seen.has(symbol)) continue;
     seen.add(symbol);
     out.push({ symbol, ticker: r.symbol, name: r.instrument_name, exchange: r.exchange, kind: KINDS[r.instrument_type ?? ''] });
   }

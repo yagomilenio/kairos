@@ -41,7 +41,12 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     for (const name of CLIENT_KEYS) params.delete(name);
     // varios símbolos en una consulta gastan varios créditos del proveedor
     if (provider === 'twelvedata' && params.get('symbol')?.includes(',') && path !== 'symbol_search') throw bad();
-    if (provider === 'alphavantage' && !/^TIME_SERIES_(DAILY|WEEKLY|MONTHLY)$/.test(params.get('function') ?? '')) throw bad();
+    if (provider === 'alphavantage') {
+      const fn = params.get('function') ?? '';
+      // los fundamentales solo con la clave de quien pregunta: gastarían el cupo del servidor
+      const fundamentals = /^(EARNINGS|SPLITS)$/.test(fn);
+      if (!/^TIME_SERIES_(DAILY|WEEKLY|MONTHLY)$/.test(fn) && !(fundamentals && own)) throw bad();
+    }
     params.sort();
 
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];

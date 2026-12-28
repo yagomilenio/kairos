@@ -42,7 +42,7 @@ final class Api {
 
     private boolean server(String symbol) {
         // con clave propia se va por el relé, que la respeta
-        return !backend.isEmpty() && symbol.startsWith(Config.STOCK_PREFIX) && Store.twelveKey(context).isEmpty();
+        return !backend.isEmpty() && Config.isStock(symbol) && !symbol.startsWith(Config.CA_STOCK_PREFIX) && Store.twelveKey(context).isEmpty();
     }
 
     private String twelveKeyParam() {
@@ -255,10 +255,9 @@ final class Api {
     }
 
     private static String ticker(String symbol) {
-        boolean toronto = symbol.startsWith(Config.CA_STOCK_PREFIX);
-        String prefix = toronto ? Config.CA_STOCK_PREFIX : Config.STOCK_PREFIX;
-        return Uri.encode(symbol.substring(prefix.length()))
-                + (toronto ? "&country=Canada&exchange=TSX" : "&country=United%20States");
+        Markets.Market market = Markets.of(symbol);
+        return Uri.encode(symbol.substring(symbol.indexOf(':') + 1)) + "&country=" + Uri.encode(market.country)
+                + (symbol.startsWith(Config.STOCK_PREFIX) || market.exchange.isEmpty() ? "" : "&exchange=" + Uri.encode(market.exchange));
     }
 
     private String series(String symbol, String interval, int size) {

@@ -45,6 +45,7 @@ public final class ConfigActivity extends Activity {
         if (saved == null) {
             List<String> mine = Store.appSymbols(this);
             if (mine.isEmpty()) mine = Arrays.asList("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT");
+            if (kind == Kind.VALUATION) mine = Arrays.asList("US:IBM");
             cfg.symbols.addAll(mine.subList(0, Math.min(mine.size(), kind.maxSymbols)));
         }
 
@@ -69,7 +70,7 @@ public final class ConfigActivity extends Activity {
         List<String> periodNames = new ArrayList<>(Arrays.asList(
                 L.tr("Hoy (desde tu medianoche)", "Today (since your midnight)"), L.tr("Hoy (desde las 00:00 UTC)", "Today (since 00:00 UTC)"), L.tr("Últimas 24 h", "Last 24 h"), L.tr("7 días", "7 days"), L.tr("30 días", "30 days")));
         if (hasChart) periodNames.add(L.tr("Lo que abarca la gráfica", "The chart span"));
-        Spinner period = spinner(L.tr("La variación se mide sobre", "Change is measured over"), periodNames.toArray(new String[0]), cfg.period.ordinal());
+        Spinner period = kind == Kind.VALUATION ? null : spinner(L.tr("La variación se mide sobre", "Change is measured over"), periodNames.toArray(new String[0]), cfg.period.ordinal());
         if (kind == Kind.CHART || kind == Kind.QUAD) {
             chart = spinner(L.tr("Tipo de gráfica", "Chart type"), new String[] {L.tr("Velas", "Candles"), "Heikin Ashi", L.tr("Línea", "Line"), L.tr("Área", "Area")},
                     Arrays.asList(charts).indexOf(cfg.chart));
@@ -84,6 +85,7 @@ public final class ConfigActivity extends Activity {
                     check("Bollinger", cfg.bollinger), check(L.tr("Volumen", "Volume"), cfg.volume), check("RSI 14", cfg.rsi)};
         }
         CheckBox lines = kind == Kind.CHART ? check(L.tr("Líneas y marcas de la app", "Lines and marks from the app"), cfg.drawings) : null;
+        CheckBox openTime = check(L.tr("Hora de apertura de la bolsa (acciones)", "Market opening time (stocks)"), cfg.openTime);
         String[] themes = {"light", "dark", "system"};
         Spinner theme = spinner(L.tr("Tema", "Theme"), new String[] {L.tr("Claro", "Light"), L.tr("Oscuro", "Dark"), L.tr("El del sistema", "System")},
                 Arrays.asList(themes).indexOf(cfg.theme));
@@ -127,6 +129,10 @@ public final class ConfigActivity extends Activity {
                     return;
                 }
             }
+            if (kind == Kind.VALUATION && !list.get(0).startsWith(Config.STOCK_PREFIX)) {
+                toast(L.tr("Solo hay PER y PEG de acciones de EE. UU.", "P/E and PEG are only available for US stocks"));
+                return;
+            }
             int every;
             if (refresh.getSelectedItemPosition() < minutes.length) {
                 every = minutes[refresh.getSelectedItemPosition()];
@@ -141,7 +147,7 @@ public final class ConfigActivity extends Activity {
             Config next = new Config();
             next.symbols.addAll(list);
             if (fInterval != null) next.interval = intervals[fInterval.getSelectedItemPosition()];
-            next.period = periods[period.getSelectedItemPosition()];
+            if (period != null) next.period = periods[period.getSelectedItemPosition()];
             if (fChart != null) next.chart = charts[fChart.getSelectedItemPosition()];
             if (fMini != null) next.mini = minis[fMini.getSelectedItemPosition()];
             if (fIndicators != null) {
@@ -152,6 +158,7 @@ public final class ConfigActivity extends Activity {
                 next.rsi = fIndicators[4].isChecked();
             }
             if (lines != null) next.drawings = lines.isChecked();
+            next.openTime = openTime.isChecked();
             next.theme = themes[theme.getSelectedItemPosition()];
             next.refreshMin = every;
             // no se guarda lo que dejaría a los widgets sin cupo; bajar el consumo siempre se puede

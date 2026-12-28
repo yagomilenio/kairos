@@ -131,11 +131,17 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .search-results li { display: grid; grid-template-columns: 110px 1fr 90px 70px; gap: 8px; padding: 9px 14px; cursor: pointer; }
 .search-results li[aria-selected='true'] { background: var(--selected); }
 .search-results li.empty { display: block; cursor: default; }
+.search-results li.stock { grid-template-columns: 110px 1fr auto; }
 .search-results .num { text-align: right; font-variant-numeric: tabular-nums; }
 .search-results .muted { color: var(--muted); }
 .search-results .pos { color: var(--up); }
 .search-results .neg { color: var(--down); }
-@media (max-width: 480px) { .search-results .name { display: none; } .search-results li { grid-template-columns: 1fr 90px 70px; } }
+@media (max-width: 480px) {
+  .search-results .name { display: none; }
+  .search-results li { grid-template-columns: 1fr 90px 70px; }
+  .search-results li.stock { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .search-results li.stock .name { display: block; grid-row: 2; grid-column: 1 / -1; }
+}
 
 /* ---------- pantallas estrechas ---------- */
 @media (max-width: 720px) {
@@ -308,7 +314,14 @@ summary.home-option::-webkit-details-marker { display: none; }
 .favorites .search input { width: 100%; box-sizing: border-box; padding: 10px 12px; }
 .favorites h2 { margin: 24px 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted); }
 .favorites ul { list-style: none; margin: 0; padding: 0; }
-.favorites li button { display: grid; grid-template-columns: 1fr auto 90px; gap: 12px; width: 100%; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; text-align: left; font-size: 16px; }
+.favorites li button { display: grid; grid-template-columns: 1fr 64px auto 80px; align-items: center; gap: 8px; width: 100%; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; text-align: left; font-size: 16px; }
+/* Columnas comunes a todas las filas; sin subgrid (WebView antiguo) cada fila calcula las suyas. */
+.favorites ul { display: grid; grid-template-columns: 1fr 64px auto 80px; column-gap: 8px; }
+.favorites li, .favorites li button { grid-column: 1 / -1; }
+.favorites li { display: grid; grid-template-columns: subgrid; }
+.favorites li button { grid-template-columns: subgrid; }
+@supports not (grid-template-columns: subgrid) { .favorites li button { grid-template-columns: minmax(0, 1fr) 64px 10ch 72px; } }
+.favorites li strong { overflow: hidden; text-overflow: ellipsis; }
 .favorites .num { text-align: right; font-variant-numeric: tabular-nums; }
 .favorites .muted { color: var(--muted); }
 .favorites .pos { color: var(--up); }
@@ -374,4 +387,18 @@ summary.home-option::-webkit-details-marker { display: none; }
 /* en móvil el formulario vive en la hoja; abajo queda la lista */
 @media (max-width: 720px) and (orientation: portrait) {
   .watch .alert-label, .watch .alert-form, .watch .alert-hint { display: none; }
+}
+
+.aim-hint {
+  position: absolute;
+  z-index: 11;
+  left: 8px;
+  right: 72px;
+  bottom: 32px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #555;
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
 }

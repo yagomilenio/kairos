@@ -4,6 +4,7 @@
     <string name="widget_spark">Precio con minigráfica</string>
     <string name="widget_percent">Variación en grande</string>
     <string name="widget_chart">Gráfica</string>
+    <string name="widget_valuation">PER y PEG</string>
     <string name="widget_list">Mi lista</string>
     <string name="widget_quad">Cuatro gráficas</string>
     <string name="widget_strip">Tira de cotizaciones</string>

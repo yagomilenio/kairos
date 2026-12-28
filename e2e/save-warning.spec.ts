@@ -36,4 +36,7 @@ test('avisa si una alerta nueva no se puede guardar', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear' }).click();
   await expect(page.locator('.alert-list li')).toHaveCount(1);
   await expect(page.getByText('No se han podido guardar los últimos cambios')).toBeVisible();
+  // una ronda de vigilancia o sincronización relee las alertas: la que no se guardó debe seguir
+  await page.evaluate(() => window.dispatchEvent(new Event('kairos:alerts-fired')));
+  await expect(page.locator('.alert-list li')).toHaveCount(1);
 });

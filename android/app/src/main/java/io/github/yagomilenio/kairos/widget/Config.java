@@ -22,6 +22,8 @@ final class Config {
     boolean sma, ema, bollinger, volume, rsi;
     /** Líneas y marcas dibujadas en la app. */
     boolean drawings;
+    /** Hora a la que abrió la bolsa; solo para acciones. */
+    boolean openTime;
     /** No se guarda: se rellena al pintar. */
     org.json.JSONArray marks;
     /** light, dark o system */
@@ -30,12 +32,13 @@ final class Config {
     int refreshMin = 15;
 
     static boolean isStock(String symbol) {
-        return symbol.startsWith(STOCK_PREFIX) || symbol.startsWith(CA_STOCK_PREFIX);
+        return Markets.of(symbol) != null;
     }
 
     static String label(String symbol) {
         if (symbol.startsWith(STOCK_PREFIX)) return symbol.substring(STOCK_PREFIX.length());
         if (symbol.startsWith(CA_STOCK_PREFIX)) return symbol.substring(CA_STOCK_PREFIX.length()) + ".TO";
+        if (isStock(symbol)) return symbol.substring(3) + "." + symbol.substring(0, 2);
         for (String quote : new String[] {"USDT", "USDC", "FDUSD", "EUR", "TRY", "BTC"}) {
             if (symbol.length() > quote.length() && symbol.endsWith(quote)) {
                 return symbol.substring(0, symbol.length() - quote.length()) + "/" + quote;
@@ -58,6 +61,7 @@ final class Config {
                     .put("volume", volume)
                     .put("rsi", rsi)
                     .put("drawings", drawings)
+                    .put("openTime", openTime)
                     .put("theme", theme)
                     .put("refreshMin", refreshMin)
                     .toString();
@@ -81,6 +85,7 @@ final class Config {
         c.volume = o.optBoolean("volume");
         c.rsi = o.optBoolean("rsi");
         c.drawings = o.optBoolean("drawings");
+        c.openTime = o.optBoolean("openTime");
         c.theme = o.optString("theme", c.theme);
         c.refreshMin = o.optInt("refreshMin", c.refreshMin);
         return c;

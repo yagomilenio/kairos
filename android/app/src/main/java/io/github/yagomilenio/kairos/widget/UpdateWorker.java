@@ -70,7 +70,15 @@ public final class UpdateWorker extends Worker {
         Store.Snapshot old = Store.snapshot(c, id);
         // cuenta desde el último intento, para que un error no provoque reintentos cada minuto
         boolean due = cfg.refreshMin > 0 && (old == null || Calc.due(cfg.refreshMin, old.checked, now));
-        if (forced || due) {
+        if (kind == Kind.VALUATION) {
+            // tiene su propia caché de un día; la instantánea solo anota que ya se ha consultado
+            if (forced || due) {
+                FundamentalsCache.refresh(c, cfg.symbols.get(0), now);
+                Store.Snapshot mark = new Store.Snapshot();
+                mark.checked = now;
+                Store.saveSnapshot(c, id, mark);
+            }
+        } else if (forced || due) {
             Store.Snapshot next = new Store.Snapshot();
             next.updated = old == null ? 0 : old.updated;
             next.checked = now;

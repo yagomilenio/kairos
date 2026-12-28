@@ -23,6 +23,7 @@ public class Widgets extends AppWidgetProvider {
     public static final class Watchlist extends Widgets {}
     public static final class Quad extends Widgets {}
     public static final class Strip extends Widgets {}
+    public static final class Valuations extends Widgets {}
 
     private static final String REFRESH = "io.github.yagomilenio.kairos.REFRESH";
 
@@ -97,7 +98,8 @@ public class Widgets extends AppWidgetProvider {
         Store.Snapshot data = Store.snapshot(c, id);
         String marks = Store.prefs(c).getString("drawings", "{}");
         if (data != null) Marks.attach(cfg, marks);
-        Bitmap bitmap = Draw.render(kind, cfg, data, w, h, density, dark);
+        Fundamentals.Result values = kind == Kind.VALUATION ? FundamentalsCache.read(c, cfg.symbols.get(0)) : null;
+        Bitmap bitmap = Draw.render(kind, cfg, data, values, w, h, density, dark);
 
         RemoteViews views = new RemoteViews(c.getPackageName(), system ? R.layout.widget_system : R.layout.widget);
         views.setImageViewBitmap(R.id.widget_image, bitmap);
@@ -107,11 +109,12 @@ public class Widgets extends AppWidgetProvider {
         PendingIntent open = Open.app(c, kind.maxSymbols == 1 && !cfg.symbols.isEmpty() ? cfg.symbols.get(0) : null);
         views.setOnClickPendingIntent(R.id.widget_image, open);
         if (system) {
-            views.setImageViewBitmap(R.id.widget_image_night, Draw.render(kind, cfg, data, w, h, density, true));
+            views.setImageViewBitmap(R.id.widget_image_night, Draw.render(kind, cfg, data, values, w, h, density, true));
             views.setOnClickPendingIntent(R.id.widget_image_night, open);
         }
         // en los formatos pequeños el botón taparía el texto
-        boolean button = kind == Kind.CHART || kind == Kind.LIST || kind == Kind.QUAD;
+        boolean button = kind == Kind.CHART || kind == Kind.LIST || kind == Kind.QUAD
+                || kind == Kind.VALUATION;
         views.setViewVisibility(R.id.widget_refresh, button ? View.VISIBLE : View.GONE);
         Intent refresh = new Intent(c, kind.provider)
                 .setAction(REFRESH)

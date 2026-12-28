@@ -8,6 +8,7 @@
     <string name="widget_spark">Price with sparkline</string>
     <string name="widget_percent">Large change</string>
     <string name="widget_chart">Chart</string>
+    <string name="widget_valuation">P/E and PEG</string>
     <string name="widget_list">My list</string>
     <string name="widget_quad">Four charts</string>
     <string name="widget_strip">Ticker strip</string>
