@@ -3,6 +3,8 @@ import { stockParts } from '../../../../src/stockSymbol';
 import { getJson, requireKey, ServiceError, type Adapter, type AdapterOptions } from './common';
 import { withYearly } from './yearly';
 
+const BASE = 'https://api.twelvedata.com';
+
 /** Twelve Data responde muchos errores con HTTP 200 y el código en el cuerpo. */
 function checked(body: unknown): unknown {
   const b = body as { status?: string; code?: number } | null;
@@ -28,7 +30,7 @@ export function createTwelveData(options: AdapterOptions): Adapter {
 
     async search(query) {
       const p = new URLSearchParams({ symbol: query, outputsize: '30', apikey: key() });
-      return parseStockSearch(await get(`${TWELVE_REST}/symbol_search?${p}`)).map((m) => ({
+      return parseStockSearch(await get(`${BASE}/symbol_search?${p}`)).map((m) => ({
         provider: 'twelvedata' as const,
         symbol: m.symbol,
         name: m.name,
@@ -40,7 +42,7 @@ export function createTwelveData(options: AdapterOptions): Adapter {
       const parts = validate(symbol);
       const p = new URLSearchParams({ symbol: parts.ticker, country: parts.country, apikey: key() });
       if (parts.exchange) p.set('exchange', parts.exchange);
-      const body = (await get(`${TWELVE_REST}/quote?${p}`)) as Record<string, unknown> | null;
+      const body = (await get(`${BASE}/quote?${p}`)) as Record<string, unknown> | null;
       const price = Number(body?.close);
       const time = Number(body?.timestamp);
       if (!body?.close || !Number.isFinite(price) || !Number.isFinite(time)) {
@@ -65,7 +67,7 @@ export function createTwelveData(options: AdapterOptions): Adapter {
       validate(symbol);
       let url: string;
       try {
-        url = seriesUrl(symbol, interval, key(), limit, before === undefined ? undefined : before - 1000);
+        url = seriesUrl(symbol, interval, key(), limit, before === undefined ? undefined : before - 1000).replace(TWELVE_REST, BASE);
       } catch (error) {
         if (error instanceof ServiceError) throw error;
         throw new ServiceError('bad_request', `Twelve Data no ofrece velas de ${interval}`);

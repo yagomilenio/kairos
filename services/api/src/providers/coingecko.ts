@@ -1,6 +1,6 @@
-import { COINGECKO_REST } from '../../../../src/coingecko';
 import { getJson, ServiceError, type Adapter, type AdapterOptions } from './common';
 
+const BASE = 'https://api.coingecko.com/api/v3';
 const ID_RE = /^[a-z0-9-]{1,40}$/;
 
 /** El símbolo es el id de CoinGecko (bitcoin), porque el ticker no es único. La clave demo es opcional. */
@@ -11,7 +11,7 @@ export function createCoinGecko(options: AdapterOptions = {}): Adapter {
     id: 'coingecko',
 
     async search(query) {
-      const body = (await get(`${COINGECKO_REST}/search?${new URLSearchParams({ query })}`)) as {
+      const body = (await get(`${BASE}/search?${new URLSearchParams({ query })}`)) as {
         coins?: { id: string; name: string; symbol: string }[];
       } | null;
       if (!body?.coins) throw new ServiceError('upstream_error', 'CoinGecko devolvió una respuesta no válida');
@@ -21,7 +21,7 @@ export function createCoinGecko(options: AdapterOptions = {}): Adapter {
     async quote(symbol) {
       if (!ID_RE.test(symbol)) throw new ServiceError('bad_request', 'Id de CoinGecko no válido');
       const p = new URLSearchParams({ ids: symbol, vs_currencies: 'usd', include_24hr_change: 'true', include_last_updated_at: 'true' });
-      const body = (await get(`${COINGECKO_REST}/simple/price?${p}`)) as Record<string, Record<string, unknown>> | null;
+      const body = (await get(`${BASE}/simple/price?${p}`)) as Record<string, Record<string, unknown>> | null;
       const row = body?.[symbol];
       if (!row) throw new ServiceError('not_found', 'CoinGecko no conoce el símbolo');
       const { usd, usd_24h_change: change, last_updated_at: at } = row;

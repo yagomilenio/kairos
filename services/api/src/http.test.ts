@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { accessToken, corsOrigins, createHandler, positiveInt, type HandlerOptions, type Incoming } from './http';
+import { corsOrigins, createHandler, positiveInt, type HandlerOptions, type Incoming } from './http';
 
 const base: Incoming = { method: 'GET', path: '/v1/search?q=a', remoteAddress: '10.0.0.1' };
 const handler = (over: Partial<HandlerOptions> = {}) =>
@@ -47,25 +47,20 @@ describe('variables numéricas', () => {
   });
 });
 
-describe('token de la API', () => {
-  const token = 'a'.repeat(32);
-
-  it('cierra todo salvo /health y el preflight', async () => {
-    const app = vi.fn(async () => Response.json({}));
-    const handle = handler({ app, token });
-    for (const apiToken of [undefined, '', 'b'.repeat(32)]) expect((await handle({ ...base, apiToken })).status).toBe(403);
-    expect((await handle({ ...base, method: 'POST', path: '/v1/devices' })).status).toBe(403);
-    expect(app).not.toHaveBeenCalled();
-    expect((await handle({ ...base, apiToken: token })).status).toBe(200);
-    expect((await handle({ ...base, path: '/health' })).status).toBe(200);
-    expect((await handle({ ...base, method: 'OPTIONS' })).status).toBe(204);
+describe('límites sin token', () => {
+  it('limita aparte el registro de dispositivos', async () => {
+    const handle = handler({ allowDevice: () => false });
+    expect((await handle({ ...base, method: 'POST', path: '/v1/devices' })).status).toBe(429);
+    expect((await handle(base)).status).toBe(200);
   });
 
-  it('es obligatorio con claves o fuera de local', () => {
-    expect(accessToken({}, false, '127.0.0.1')).toBeUndefined();
-    expect(() => accessToken({}, true, '127.0.0.1')).toThrow();
-    expect(() => accessToken({}, false, '0.0.0.0')).toThrow();
-    expect(() => accessToken({ API_TOKEN: 'corto' }, false, '127.0.0.1')).toThrow();
-    expect(accessToken({ API_TOKEN: token }, true, '0.0.0.0')).toBe(token);
+  it.each([
+    ['2001:db8:1:2:aaaa::1', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::ffff:10.0.0.7', '10.0.0.7'],
+  ])('cuenta %s como %s', async (remoteAddress, expected) => {
+    const allow = vi.fn(() => true);
+    await handler({ allow })({ ...base, remoteAddress });
+    expect(allow).toHaveBeenCalledWith(expected);
   });
 });

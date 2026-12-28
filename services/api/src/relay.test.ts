@@ -9,10 +9,22 @@ const setup = (key: string | undefined, body = '{}') => {
 };
 
 describe('relé', () => {
-  it('cambia la clave del cliente por la del servidor', async () => {
+  it('usa la clave del usuario si la manda', async () => {
     const { fetch, call } = setup('secreta');
-    await call('twelvedata/quote?symbol=AAPL&apikey=ajena');
+    await call('twelvedata/quote?symbol=AAPL&apikey=propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.twelvedata.com/quote?symbol=AAPL&apikey=propia');
+  });
+
+  it('sin clave del usuario pone la del servidor', async () => {
+    const { fetch, call } = setup('secreta');
+    await call('twelvedata/quote?symbol=AAPL');
     expect(fetch.mock.calls[0][0]).toBe('https://api.twelvedata.com/quote?symbol=AAPL&apikey=secreta');
+  });
+
+  it('funciona con la clave del usuario aunque el servidor no tenga', async () => {
+    const { fetch, call } = setup(undefined);
+    await call('twelvedata/quote?symbol=AAPL&apikey=propia');
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('deja pasar el último precio de Binance', async () => {

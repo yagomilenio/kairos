@@ -4,18 +4,22 @@ import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
-import { PermanentError } from './twelvedata';
-import { API_TOKEN_STORAGE, apiToken, apiUrl } from './apiTransport';
+import { PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
+import { usesAlpha } from './alphavantage';
+import { getKey } from './keys';
+import { apiUrl } from './apiTransport';
 
 const TIMEOUT_MS = 20_000;
 const DAILY_UP: readonly string[] = ['1d', '1w', '1M', '1y'];
 /** Repetir la petición no cambia estas respuestas. */
 const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured', 'forbidden'];
 
-export { API_TOKEN_STORAGE, apiToken, apiUrl };
+export { apiUrl };
 
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
-export const usesApi = (symbol: string): boolean => apiUrl() !== '' && stockParts(symbol) !== null;
+export const usesApi = (symbol: string): boolean =>
+  // con clave propia se va por el relé, que la respeta
+  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol);
 
 function providers(symbol: string, interval: Interval): Provider[] {
   const canada = stockParts(symbol)?.country === 'Canada';
@@ -36,7 +40,7 @@ async function firstOf<T>(list: Provider[], call: (provider: Provider) => Promis
   throw failure;
 }
 
-const client = () => createClient({ baseUrl: apiUrl(), apiToken: apiToken() });
+const client = () => createClient({ baseUrl: apiUrl() });
 
 export function apiCandles(symbol: string, interval: Interval, limit: number, before?: number, signal?: AbortSignal): Promise<Candle[]> {
   return firstOf(

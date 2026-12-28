@@ -19,7 +19,7 @@ test('el mercado español carga el screener de TradingView sin pedir token', asy
   await expect(panel.getByRole('textbox')).toHaveCount(0);
 });
 
-test('una acción en el gráfico pide el token, deja corregirlo y carga', async ({ page, mock: _mock }) => {
+test('una acción en el gráfico carga sin pedir nada', async ({ page, mock: _mock }) => {
   await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
@@ -27,27 +27,21 @@ test('una acción en el gráfico pide el token, deja corregirlo y carga', async 
   await search.press('Enter');
   await expect(search).toHaveValue('US:AAPL');
 
-  const key = page.getByLabel('Token de la API');
-  await key.fill('mala');
-  await key.press('Enter');
-  await expect(page.locator('.error').filter({ hasText: 'no es válido' })).not.toHaveCount(0);
-
-  await key.fill('buena');
-  await key.press('Enter');
-  await expect(key).toHaveCount(0);
+  await expect(page.getByLabel('Token de la API')).toHaveCount(0);
+  await expect(page.locator('.loader')).toHaveCount(0);
   await expect(page.locator('.error')).toHaveCount(0);
   // En acciones los datos se consultan periódicamente y no se muestra etiqueta de estado.
   await expect(page.locator('.status')).toHaveCount(0);
 });
 
-test('sin token no sale ningún aviso y la cuenta está en ajustes', async ({ page }) => {
+test('no sale ningún aviso y la cuenta está en ajustes', async ({ page }) => {
   await page.goto('/#/graficas');
   await expect(page.getByRole('button', { name: 'Screener' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Configurar acciones' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   const settings = page.getByRole('region', { name: 'Ajustes' });
   await expect(settings.getByRole('heading', { name: 'Cuenta de Google' })).toBeVisible();
-  await expect(settings.getByLabel('Token de la API')).toBeVisible();
+  await expect(settings.getByLabel('Token de la API')).toHaveCount(0);
   await settings.getByRole('button', { name: 'Cerrar' }).click();
   await expect(settings).toHaveCount(0);
 });
@@ -90,7 +84,6 @@ test('una acción se puede ver en euros, sin dibujar ni crear alertas', async ({
         json: ['2025-11-30', '2025-12-01', '2025-12-02', '2025-12-03'].map((d) => [Date.parse(`${d}T00:00:00Z`), '1.25', '1.25', '1.25', '1.25', '1']),
       }),
   );
-  await page.addInitScript(() => localStorage.setItem('kairos:api:token', 'buena'));
   await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
@@ -118,7 +111,6 @@ test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock 
   page.on('request', (r) => {
     if (r.url().includes('/v1/candles')) urls.push(new URL(r.url()));
   });
-  await page.addInitScript(() => localStorage.setItem('kairos:api:token', 'buena'));
   await page.goto('/#/graficas');
   await page.keyboard.press('/');
   const search = page.getByRole('combobox', { name: 'Símbolo' });
@@ -135,7 +127,6 @@ test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock 
 
 test('un fallo de la API se muestra en la gráfica', async ({ page, mock: _mock }) => {
   await page.route('**/v1/candles*', (route) => apiReply(route, { code: 'not_found', message: 'Símbolo no encontrado' }, 404));
-  await page.addInitScript(() => localStorage.setItem('kairos:api:token', 'buena'));
   await openFairfax(page);
   await expect(page.locator('.error').filter({ hasText: 'Símbolo no encontrado' })).not.toHaveCount(0);
 });
@@ -153,7 +144,6 @@ async function openFairfax(page: Page) {
 test('al volver de 1y a 1d el gráfico se vuelve a encuadrar', async ({ page, mock: _mock }, info) => {
   const daily = Array.from({ length: 40 }, (_, i) => ({ time: Date.UTC(2025, 10, 1 + i), open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: 1000 }));
   await page.route('**/v1/candles*', (route) => apiReply(route, daily));
-  await page.addInitScript(() => localStorage.setItem('kairos:api:token', 'buena'));
   await openFairfax(page);
   const chart = page.locator('.tv-lightweight-charts').first();
   const shot = async () => {

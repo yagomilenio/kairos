@@ -41,7 +41,13 @@ final class Api {
     }
 
     private boolean server(String symbol) {
-        return !backend.isEmpty() && symbol.startsWith(Config.STOCK_PREFIX);
+        // con clave propia se va por el relé, que la respeta
+        return !backend.isEmpty() && symbol.startsWith(Config.STOCK_PREFIX) && Store.twelveKey(context).isEmpty();
+    }
+
+    private String twelveKeyParam() {
+        String key = Store.twelveKey(context);
+        return key.isEmpty() ? "" : "&apikey=" + Uri.encode(key);
     }
 
     private Eodhd.Quote toronto(String symbol, long now) throws IOException, JSONException, ApiException {
@@ -112,7 +118,7 @@ final class Api {
             throw new ApiException(L.tr("Dato antiguo", "Old data"), q != null && q.pending ? 503 : 0);
         }
         if (server(symbol)) return Backend.price(get(Backend.quoteUrl(backend, Uri.encode(symbol))));
-        return Parse.quote(get(twelve + "/quote?symbol=" + ticker(symbol)))[0];
+        return Parse.quote(get(twelve + "/quote?symbol=" + ticker(symbol) + twelveKeyParam()))[0];
     }
 
     /** «bars»: velas de acciones ya descargadas que aún valen, para no pedirlas otra vez. */
@@ -215,7 +221,7 @@ final class Api {
         } else {
             // la bolsa cierra: «hoy» y «24h» se miden contra el cierre anterior
             double[] q = server ? Backend.today(stockBars(a.symbol, "1d", 2, true))
-                    : Parse.quote(get(twelve + "/quote?symbol=" + ticker(a.symbol)));
+                    : Parse.quote(get(twelve + "/quote?symbol=" + ticker(a.symbol) + twelveKeyParam()));
             a.price = q[0];
             a.ref = q[1];
             a.high = q[2];
@@ -259,14 +265,14 @@ final class Api {
         String td = interval.equals("1d") ? "1day" : interval.equals("1w") ? "1week"
                 : interval.endsWith("m") ? interval + "in" : interval;
         return twelve + "/time_series?symbol=" + ticker(symbol) + "&interval=" + td
-                + "&outputsize=" + size + "&timezone=UTC";
+                + "&outputsize=" + size + "&timezone=UTC" + twelveKeyParam();
     }
 
     private String get(String url) throws IOException, ApiException {
         String cached = cache.get(url);
         if (cached != null) return cached;
         if (backend.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
-        String body = download(url, Store.apiToken(context));
+        String body = download(url);
         cache.put(url, body);
         return body;
     }
@@ -276,23 +282,14 @@ final class Api {
         return new ApiException(status == 429 ? L.tr("Demasiadas consultas", "Too many requests") : "Error " + status, status);
     }
 
-    static String download(String url) throws IOException, ApiException {
-        return download(url, null);
-    }
-
     static String relay(String base, String provider) {
         return base.replaceAll("/+$", "") + "/relay/" + provider;
     }
 
-    static String download(String url, String apiToken) throws IOException, ApiException {
+    static String download(String url) throws IOException, ApiException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000);
         c.setReadTimeout(15_000);
-        if (apiToken != null && !apiToken.isEmpty()) {
-            c.setRequestProperty("x-api-token", apiToken);
-            // una redirección se llevaría la cabecera a otro servidor
-            c.setInstanceFollowRedirects(false);
-        }
         try {
             int status = c.getResponseCode();
             if (status != 200) throw httpError(status);

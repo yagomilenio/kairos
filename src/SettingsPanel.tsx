@@ -1,11 +1,11 @@
 import { syncAvailable } from './google-auth';
 import { lang, setLang, tr, type Lang } from './i18n';
 import { Legal } from './Legal';
-import { ApiTokenForm } from './StockKeyForm';
+import { ProviderKeyForms } from './StockKeyForm';
 import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
-  onTokenSaved: () => void;
+  onKeysSaved: () => void;
   sync: { busy: boolean; msg: string | null };
   onSync: () => void;
   signedIn: boolean;
@@ -13,8 +13,8 @@ interface Props {
   onClose: () => void;
 }
 
-/** Apartado de ajustes: token del servidor y cuenta de Google. */
-export function SettingsPanel({ onTokenSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
+/** Apartado de ajustes: claves de datos y cuenta de Google. */
+export function SettingsPanel({ onKeysSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   const panelRef = usePanelFocus<HTMLElement>();
   return (
     <section className="settings" aria-label={tr('Ajustes', 'Settings')} ref={panelRef} tabIndex={-1}>
@@ -49,9 +49,9 @@ export function SettingsPanel({ onTokenSaved, sync, onSync, signedIn, onSignOut,
           {tr('La sincronización con Google Drive no está disponible en esta versión. Tus dibujos y ajustes se guardan en este dispositivo.', 'Google Drive sync is not available in this version. Your drawings and settings are saved on this device.')}
         </p>
       )}
-      <h3>{tr('Servidor propio', 'Your server')}</h3>
+      <h3>{tr('Claves de datos', 'Data keys')}</h3>
       <div className="settings-block">
-        <ApiTokenForm onSaved={onTokenSaved} />
+        <ProviderKeyForms onSaved={onKeysSaved} />
       </div>
       <Legal />
     </section>

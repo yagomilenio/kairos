@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { CHARTS_HASH, Home } from './Home';
 import { LazyApp } from './LazyApp';
 import { NativeRoot } from './NativeRoot';
+import { needsOnboarding, Onboarding } from './Onboarding';
 
 // Rutas por hash: la web es estática y así recargar no da 404.
 function WebRoot() {
   const [hash, setHash] = useState(() => location.hash);
+  const [onboarding, setOnboarding] = useState(needsOnboarding);
 
   useEffect(() => {
     const onChange = () => setHash(location.hash);
@@ -14,7 +16,8 @@ function WebRoot() {
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
-  return hash === CHARTS_HASH ? <LazyApp /> : <Home />;
+  if (hash !== CHARTS_HASH) return <Home />;
+  return onboarding ? <Onboarding onDone={() => setOnboarding(false)} /> : <LazyApp />;
 }
 
 // La app no tiene portada web: arranca a su manera.
