@@ -5,7 +5,7 @@ import { Intro } from './Intro';
 import { LazyApp } from './LazyApp';
 import { Logo } from './Logo';
 import { playSplashSound } from './splashSound';
-import { StockKeyForm } from './StockKeyForm';
+import { ApiTokenForm } from './StockKeyForm';
 import { UpdateBanner } from './UpdateBanner';
 
 const WELCOMED_KEY = 'kairos.welcomed';
@@ -42,14 +42,15 @@ function Welcome({ onStart }: { onStart: () => void }) {
   );
 }
 
-/** Segundo paso de la bienvenida: la clave es opcional y se puede poner después en Ajustes. */
+/** Segundo paso de la bienvenida: el token se puede poner después en Ajustes. */
 function KeyStep({ onDone }: { onDone: () => void }) {
   return (
     <main className="welcome">
       <Logo />
       <h1>{tr('¿Quieres seguir acciones?', 'Want to follow stocks?')}</h1>
-      <StockKeyForm banner onSaved={onDone} onDismiss={onDone} />
-      <p className="muted">{tr('Puedes añadirla o cambiarla más tarde en Ajustes.', 'You can add or change it later in Settings.')}</p>
+      <ApiTokenForm onSaved={onDone} />
+      <button onClick={onDone}>{tr('Ahora no', 'Not now')}</button>
+      <p className="muted">{tr('Puedes añadirlo o cambiarlo más tarde en Ajustes.', 'You can add or change it later in Settings.')}</p>
     </main>
   );
 }

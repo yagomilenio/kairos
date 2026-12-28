@@ -51,7 +51,7 @@ test('con poca altura, las flechas mantienen a la vista la opción activa', asyn
 });
 
 test('avisa si falla la búsqueda de acciones', async ({ page, mock: _mock }) => {
-  await page.route('https://api.twelvedata.com/symbol_search*', (route) =>
+  await page.route('**/relay/twelvedata/symbol_search*', (route) =>
     route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { status: 'error', code: 429 } }),
   );
   await page.goto('/#/graficas');

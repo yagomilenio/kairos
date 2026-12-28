@@ -1,6 +1,6 @@
 # Kairos API
 
-Backend opcional que guarda las claves de los proveedores en el servidor. El contrato está en `packages/contract/openapi.yaml`.
+Backend que guarda las claves de los proveedores en el servidor. El contrato está en `packages/contract/openapi.json` y se genera desde `src/openapi.ts` con `npm run contract:generate`.
 
 ```bash
 npm run api:build

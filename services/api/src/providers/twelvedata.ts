@@ -47,7 +47,13 @@ export function createTwelveData(options: AdapterOptions): Adapter {
         throw new ServiceError('no_data', 'Twelve Data no tiene precio para este símbolo');
       }
       const change = Number(body.percent_change);
+      const range: { open?: number; high?: number; low?: number; previousClose?: number } = {};
+      for (const [field, raw] of [['open', body.open], ['high', body.high], ['low', body.low], ['previousClose', body.previous_close]] as const) {
+        const value = Number(raw);
+        if (raw && Number.isFinite(value)) range[field] = value;
+      }
       return {
+        ...range,
         price,
         time: time * 1000,
         ...(typeof body.currency === 'string' && { currency: body.currency }),

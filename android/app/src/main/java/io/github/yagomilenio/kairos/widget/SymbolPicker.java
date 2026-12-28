@@ -130,7 +130,8 @@ final class SymbolPicker {
         new Thread(() -> {
             List<Search.Hit> all = new ArrayList<>();
             try {
-                JSONArray rows = new JSONArray(Api.download("https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI"));
+                JSONArray rows = new JSONArray(Api.download(
+                        Api.relay(Store.apiUrl(activity), "binance") + "/api/v3/ticker/24hr?type=MINI", Store.apiToken(activity)));
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject r = rows.getJSONObject(i);
                     String symbol = r.getString("symbol");
@@ -160,7 +161,8 @@ final class SymbolPicker {
             List<Search.Hit> found = new ArrayList<>();
             try {
                 JSONArray rows = new JSONObject(Api.download(
-                        "https://api.twelvedata.com/symbol_search?outputsize=30&symbol=" + Uri.encode(q))).getJSONArray("data");
+                        Api.relay(Store.apiUrl(activity), "twelvedata") + "/symbol_search?outputsize=30&symbol=" + Uri.encode(q),
+                        Store.apiToken(activity))).getJSONArray("data");
                 List<String> seen = new ArrayList<>();
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject r = rows.getJSONObject(i);

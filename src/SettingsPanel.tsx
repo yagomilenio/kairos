@@ -1,17 +1,11 @@
-import { Capacitor } from '@capacitor/core';
-import { useState } from 'react';
 import { syncAvailable } from './google-auth';
 import { lang, setLang, tr, type Lang } from './i18n';
 import { Legal } from './Legal';
-import { stockKey } from './market';
-import { apiUrl } from './apiSource';
-import { AlphaKeyForm, ApiTokenForm, EodhdKeyForm, StockKeyForm } from './StockKeyForm';
+import { ApiTokenForm } from './StockKeyForm';
 import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
-  hasKey: boolean;
-  onKeySaved: () => void;
-  onAlphaSaved: () => void;
+  onTokenSaved: () => void;
   sync: { busy: boolean; msg: string | null };
   onSync: () => void;
   signedIn: boolean;
@@ -19,9 +13,8 @@ interface Props {
   onClose: () => void;
 }
 
-/** Apartado de ajustes: clave de acciones y cuenta de Google. */
-export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
-  const [editing, setEditing] = useState(false);
+/** Apartado de ajustes: token del servidor y cuenta de Google. */
+export function SettingsPanel({ onTokenSaved, sync, onSync, signedIn, onSignOut, onClose }: Props) {
   const panelRef = usePanelFocus<HTMLElement>();
   return (
     <section className="settings" aria-label={tr('Ajustes', 'Settings')} ref={panelRef} tabIndex={-1}>
@@ -56,36 +49,10 @@ export function SettingsPanel({ hasKey, onKeySaved, onAlphaSaved, sync, onSync, 
           {tr('La sincronización con Google Drive no está disponible en esta versión. Tus dibujos y ajustes se guardan en este dispositivo.', 'Google Drive sync is not available in this version. Your drawings and settings are saved on this device.')}
         </p>
       )}
-      <h3>{tr('Acciones de EE. UU.', 'US stocks')}</h3>
-      {hasKey && !editing ? (
-        <div className="settings-row">
-          <span role="status">{tr('Clave de Twelve Data guardada (termina en', 'Twelve Data key saved (ends in')} {stockKey().slice(-4)}).</span>
-          <button onClick={() => setEditing(true)}>{tr('Cambiar clave', 'Change key')}</button>
-        </div>
-      ) : (
-        <StockKeyForm
-          banner
-          replace={hasKey}
-          onDismiss={hasKey ? () => setEditing(false) : undefined}
-          onSaved={() => {
-            setEditing(false);
-            onKeySaved();
-          }}
-        />
-      )}
-      <h3>{tr('Acciones de Toronto (TSX)', 'Toronto stocks (TSX)')}</h3>
+      <h3>{tr('Servidor propio', 'Your server')}</h3>
       <div className="settings-block">
-        <AlphaKeyForm onSaved={onAlphaSaved} />
-        {Capacitor.getPlatform() === 'android' && <EodhdKeyForm onSaved={onAlphaSaved} />}
+        <ApiTokenForm onSaved={onTokenSaved} />
       </div>
-      {apiUrl() && (
-        <>
-          <h3>Servidor propio</h3>
-          <div className="settings-block">
-            <ApiTokenForm onSaved={onAlphaSaved} />
-          </div>
-        </>
-      )}
       <Legal />
     </section>
   );

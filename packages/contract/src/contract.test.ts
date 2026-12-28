@@ -1,21 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { INTERVALS } from '../../../src/binance';
+import { openapi, RELAY_PATHS } from '../../../services/api/src/openapi';
+import { ROUTES } from '../../../services/api/src/relay';
 import { ApiError, createClient, type KairosClient } from './client';
 
-const spec = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
+const spec = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8')) as typeof openapi;
 
-/** Rutas y métodos declarados, leídos por sangría para no depender de un parser YAML. */
+/** Las rutas de relé y de streaming imitan al proveedor: el cliente tipado no las cubre. */
 function declaredOperations(): Set<string> {
-  const out = new Set<string>();
-  let path = '';
-  for (const line of spec.split('\n')) {
-    const p = /^ {2}(\/\S*):$/.exec(line);
-    if (p) path = p[1]!;
-    const m = /^ {4}(get|post|delete|put|patch):$/.exec(line);
-    if (m && path) out.add(`${m[1]!.toUpperCase()} ${path}`);
-  }
-  return out;
+  return new Set(
+    Object.entries(spec.paths)
+      .filter(([path]) => !/^\/(relay|stream)\//.test(path))
+      .flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`)),
+  );
 }
 
 const calls: [string, (c: KairosClient) => Promise<unknown>][] = [
@@ -30,9 +27,14 @@ const calls: [string, (c: KairosClient) => Promise<unknown>][] = [
 ];
 
 describe('contrato', () => {
-  it('declara los mismos intervalos que la app', () => {
-    const declared = /enum: \[(1m[^\]]*)\]/.exec(spec)?.[1]?.split(', ');
-    expect(declared).toEqual([...INTERVALS]);
+  it('el archivo publicado es el que genera el servidor (npm run contract:generate)', () => {
+    expect(spec).toEqual(JSON.parse(JSON.stringify(openapi)));
+  });
+
+  it('las rutas de relé documentadas son las que acepta el servidor', () => {
+    for (const [provider, paths] of Object.entries(RELAY_PATHS)) {
+      for (const path of paths) expect(ROUTES[provider as keyof typeof ROUTES].paths.test(path.replace('{ticker}', 'RY'))).toBe(true);
+    }
   });
 
   it('el cliente cubre todas las operaciones y ninguna más', async () => {

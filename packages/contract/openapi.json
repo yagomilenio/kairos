@@ -1,0 +1,769 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kairos API",
+    "version": "0.1.0",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "security": [
+    {
+      "apiToken": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Servicio disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "searchSymbols",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coincidencias",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SymbolMatch"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/quote": {
+      "get": {
+        "operationId": "getQuote",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Provider"
+          },
+          {
+            "$ref": "#/components/parameters/Symbol"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ultimo precio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/candles": {
+      "get": {
+        "operationId": "getCandles",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Provider"
+          },
+          {
+            "$ref": "#/components/parameters/Symbol"
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1m",
+                "5m",
+                "15m",
+                "30m",
+                "1h",
+                "2h",
+                "4h",
+                "12h",
+                "1d",
+                "1w",
+                "1M",
+                "1y"
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 300
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Epoch en milisegundos (devuelve velas anteriores)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Velas en orden ascendente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Candle"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/devices": {
+      "post": {
+        "operationId": "registerDevice",
+        "responses": {
+          "201": {
+            "description": "Token del dispositivo, solo se entrega una vez",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/alerts": {
+      "get": {
+        "operationId": "listAlerts",
+        "security": [
+          {
+            "device": [],
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alertas del dispositivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAlert",
+        "security": [
+          {
+            "device": [],
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAlert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Alerta creada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alert"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/alerts/{id}": {
+      "delete": {
+        "operationId": "deleteAlert",
+        "security": [
+          {
+            "device": [],
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Borrada"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/binance/api/v3/klines": {
+      "get": {
+        "operationId": "relay_binance_api_v3_klines",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/binance/api/v3/ticker/24hr": {
+      "get": {
+        "operationId": "relay_binance_api_v3_ticker_24hr",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/binance/api/v3/ticker/price": {
+      "get": {
+        "operationId": "relay_binance_api_v3_ticker_price",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/coingecko/coins/markets": {
+      "get": {
+        "operationId": "relay_coingecko_coins_markets",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/twelvedata/time_series": {
+      "get": {
+        "operationId": "relay_twelvedata_time_series",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/twelvedata/quote": {
+      "get": {
+        "operationId": "relay_twelvedata_quote",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/twelvedata/symbol_search": {
+      "get": {
+        "operationId": "relay_twelvedata_symbol_search",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/alphavantage/query": {
+      "get": {
+        "operationId": "relay_alphavantage_query",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/eodhd/real-time/{ticker}.TO": {
+      "get": {
+        "operationId": "relay_eodhd_real_time_ticker_TO",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/stream/ws/{stream}": {
+      "get": {
+        "operationId": "streamKlines",
+        "tags": [
+          "stream"
+        ],
+        "description": "WebSocket de velas de Binance. El token va como segundo subprotocolo (kairos, base64url).",
+        "security": [],
+        "parameters": [
+          {
+            "name": "stream",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Conexión WebSocket"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "device": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "apiToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-token"
+      }
+    },
+    "parameters": {
+      "Provider": {
+        "name": "provider",
+        "in": "query",
+        "schema": {
+          "$ref": "#/components/schemas/Provider"
+        },
+        "required": true
+      },
+      "Symbol": {
+        "name": "symbol",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9._:/-]+$"
+        },
+        "required": true
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "binance",
+          "coingecko",
+          "twelvedata",
+          "alphavantage",
+          "eodhd"
+        ]
+      },
+      "SymbolMatch": {
+        "type": "object",
+        "required": [
+          "provider",
+          "symbol",
+          "name"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "required": [
+          "price",
+          "time"
+        ],
+        "properties": {
+          "price": {
+            "type": "number"
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Epoch en milisegundos"
+          },
+          "changePercent": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "previousClose": {
+            "type": "number"
+          }
+        }
+      },
+      "Candle": {
+        "type": "object",
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "properties": {
+          "time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Apertura en epoch de milisegundos"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          }
+        }
+      },
+      "NewAlert": {
+        "type": "object",
+        "required": [
+          "provider",
+          "symbol",
+          "direction",
+          "price"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "Alert": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NewAlert"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "triggeredAt": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Epoch en milisegundos"
+              },
+              "checkedAt": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Última comprobación del precio en epoch de milisegundos"
+              }
+            }
+          }
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "bad_request",
+              "unauthorized",
+              "forbidden",
+              "not_found",
+              "no_data",
+              "plan_restricted",
+              "quota_exceeded",
+              "not_configured",
+              "upstream_error"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

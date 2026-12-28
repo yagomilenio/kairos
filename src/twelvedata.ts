@@ -1,12 +1,13 @@
 import { tr } from './i18n';
 /** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import { timeoutSignal } from './abort';
+import { apiFetch, relayUrl } from './apiTransport';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { limitKind, withLimit } from './rateLimit';
 import { CA_STOCK_PREFIX, isStockSymbol, STOCK_PREFIX, stockParts, type StockMatch as BaseMatch } from './stockSymbol';
 
-export const TWELVE_REST = 'https://api.twelvedata.com';
+export const TWELVE_REST = relayUrl('twelvedata');
 export const TWELVE_KEY_STORAGE = 'kairos:twelvedata:key';
 
 /** Twelve Data no ofrece 12h. */
@@ -61,7 +62,7 @@ export function parseStockSearch(body: unknown): StockMatch[] {
 
 export async function searchStocks(query: string, signal?: AbortSignal): Promise<StockMatch[]> {
   const p = new URLSearchParams({ symbol: query, outputsize: '30' });
-  const res = await fetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
+  const res = await apiFetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
   const body = (await res.json()) as { status?: string; message?: string } | null;
   if (body?.status === 'error') throw new Error(body.message ?? tr('Respuesta no válida de Twelve Data', 'Invalid response from Twelve Data'));
@@ -131,7 +132,7 @@ export async function fetchStockCandles(
     key,
     async () => {
       // Las consultas van en cola: una colgada no puede retener a las demás.
-      const res = await fetch(url, { signal: timeoutSignal(20_000, signal) });
+      const res = await apiFetch(url, { signal: timeoutSignal(20_000, signal) });
       // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo, con el texto que la carga reintenta.
       if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Series | null;

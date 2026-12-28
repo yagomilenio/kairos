@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => ({
   base: './',
   test: {
     environment: 'node',
+    env: { VITE_API_URL: 'https://api.test' },
     include: ['src/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'services/*/src/**/*.test.ts'],
   },
 }));

@@ -75,6 +75,10 @@ export function createEodhd(options: AdapterOptions, market: Market = TORONTO): 
         time: time * 1000,
         currency: market.currency,
         ...(typeof body?.change_p === 'number' && { changePercent: body.change_p }),
+        ...(typeof body?.open === 'number' && { open: body.open }),
+        ...(typeof body?.high === 'number' && { high: body.high }),
+        ...(typeof body?.low === 'number' && { low: body.low }),
+        ...(typeof body?.previousClose === 'number' && { previousClose: body.previousClose }),
       };
     },
 

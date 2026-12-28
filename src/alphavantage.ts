@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { getKey } from './keys';
 import { widgetBridge } from './widgetBridge';
 import { timeoutSignal } from './abort';
+import { apiFetch, relayUrl } from './apiTransport';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
@@ -100,7 +101,7 @@ function readCache(id: string): { at: number; rows: Candle[] } | null {
 async function request(id: string, fn: string, ticker: string): Promise<Candle[]> {
   // Toronto es «.TRT», y las clases van con guion: BBD.B → BBD-B.TRT.
   const p = new URLSearchParams({ function: fn, symbol: `${ticker.replace(/\./g, '-')}.TRT`, apikey: alphaKey() });
-  const res = await fetch(`https://www.alphavantage.co/query?${p.toString()}`, { signal: timeoutSignal(20_000) });
+  const res = await apiFetch(`${relayUrl('alphavantage')}/query?${p.toString()}`, { signal: timeoutSignal(20_000) });
   if (!res.ok) throw new (res.status >= 500 ? TransientError : Error)(`Alpha Vantage ${res.status}`);
   let rows: Candle[];
   try {

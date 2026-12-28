@@ -1,76 +1,70 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiQuote } from './apiSource';
 import { fetchStockQuote, quoteNote } from './quotes';
-import { pollableStocks, stockAlertPrice } from './watchAlerts';
+import { stockAlertPrice } from './watchAlerts';
 
-const { fetchEodhdQuote, alpha } = vi.hoisted(() => ({
-  fetchEodhdQuote: vi.fn(),
-  alpha: { usesAlpha: vi.fn(), fetchAlphaCandles: vi.fn(), alphaStale: vi.fn() },
-}));
-
-vi.mock('./alphavantage', () => alpha);
-vi.mock('./eodhd', () => ({ usesEodhd: (s: string) => s.startsWith('CA:'), fetchEodhdQuote }));
+vi.mock('./apiSource', async (original) => ({ ...(await original<typeof import('./apiSource')>()), apiQuote: vi.fn() }));
 
 const signal = new AbortController().signal;
-const quote = (stale: boolean) => ({ time: 0, close: 11, previousClose: 10, stale });
+const today = Date.parse('2026-12-23T20:00:00Z');
+const yesterday = Date.parse('2026-12-22T20:00:00Z');
+const older = Date.parse('2026-12-21T20:00:00Z');
+const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
-describe('Toronto con EODHD', () => {
+type Answer = Awaited<ReturnType<typeof apiQuote>>;
+const eodhd = (time: number): Answer => ({ provider: 'eodhd', price: 11, changePercent: 10, time, currency: 'CAD' });
+const alpha = (time: number): Answer => ({ provider: 'alphavantage', price: 22, changePercent: 10, time, currency: 'CAD' });
+
+const answers = (first: Answer, second?: Answer) =>
+  vi.mocked(apiQuote).mockImplementation(async (_symbol, _signal, only) => {
+    if (!only) return first;
+    if (!second) throw new Error('sin datos');
+    return second;
+  });
+
+describe('Toronto por la API', () => {
   beforeEach(() => {
-    fetchEodhdQuote.mockReset();
     vi.resetAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T23:00:00Z'));
   });
+  afterEach(() => vi.useRealTimers());
 
-  const closes = () => {
-    alpha.usesAlpha.mockReturnValue(true);
-    alpha.fetchAlphaCandles.mockResolvedValue([{ close: 20 }, { close: 22 }]);
-  };
-
-  it('marca el precio de EODHD como retrasado', async () => {
-    fetchEodhdQuote.mockResolvedValue(quote(false));
-    expect((await fetchStockQuote('CA:FFH', '', signal)).source).toBe('eodhd');
-  });
-
-  it('si EODHD falla, usa el cierre de Alpha Vantage y lo dice', async () => {
-    closes();
-    fetchEodhdQuote.mockRejectedValue(new Error('No se pudo consultar EODHD'));
-    const q = await fetchStockQuote('CA:FFH', '', signal);
-    expect([q.price, q.source]).toEqual([22, 'alpha']);
+  it('con el cierre del día marca la fuente y no pide el segundo proveedor', async () => {
+    answers(eodhd(today));
+    expect(await fetchStockQuote('CA:FFH', '', signal)).toEqual({ price: 11, changePct: 10, source: 'eodhd', time: today });
+    expect(apiQuote).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    [200, 'alpha'],
-    [50, 'eodhd'],
-  ])('EODHD caducado y cierre de Alpha en %s: se queda %s', async (time, source) => {
-    alpha.usesAlpha.mockReturnValue(true);
-    alpha.fetchAlphaCandles.mockResolvedValue([{ close: 20 }, { close: 22, time }]);
-    fetchEodhdQuote.mockResolvedValue({ ...quote(true), time: 100 });
+    ['posterior', day('2026-12-23'), 'alpha'],
+    ['anterior', day('2026-12-21'), 'eodhd'],
+  ])('EODHD atrasado y cierre de Alpha %s: se queda %s', async (_name, time, source) => {
+    answers(eodhd(yesterday), alpha(time));
     expect((await fetchStockQuote('CA:FFH', '', signal)).source).toBe(source);
   });
 
-  it('EODHD caducado y Alpha Vantage caído: se conserva el de EODHD', async () => {
-    alpha.usesAlpha.mockReturnValue(true);
-    alpha.fetchAlphaCandles.mockRejectedValue(new Error('x'));
-    fetchEodhdQuote.mockResolvedValue(quote(true));
-    expect(await fetchStockQuote('CA:FFH', '', signal)).toMatchObject({ source: 'eodhd', stale: true });
+  it('EODHD atrasado y Alpha Vantage caído: se conserva el de EODHD', async () => {
+    answers(eodhd(yesterday));
+    expect(await fetchStockQuote('CA:FFH', '', signal)).toMatchObject({ source: 'eodhd', stale: true, pending: true });
   });
 
-  it('un cierre de Alpha también antiguo no quita el cierre pendiente', async () => {
-    alpha.usesAlpha.mockReturnValue(true);
-    alpha.alphaStale.mockReturnValue(true);
-    alpha.fetchAlphaCandles.mockResolvedValue([{ close: 20 }, { close: 22, time: 200 }]);
-    fetchEodhdQuote.mockResolvedValue({ ...quote(true), time: 100, pending: true });
+  it.each([
+    ['EODHD', eodhd(older)],
+    ['Alpha Vantage', alpha(day('2026-12-22'))],
+  ])('un cierre antiguo de %s no dispara alertas y se vuelve a pedir', async (_name, first) => {
+    answers(first);
     expect(await stockAlertPrice('CA:FFH', '', signal)).toEqual({ price: null, pending: true });
   });
 
-  it('sin clave de Alpha Vantage, el fallo de EODHD se ve', async () => {
-    fetchEodhdQuote.mockRejectedValue(new Error('No se pudo consultar EODHD'));
-    await expect(fetchStockQuote('CA:FFH', '', signal)).rejects.toThrow('EODHD');
+  it('el cierre del día sirve para las alertas', async () => {
+    answers(alpha(day('2026-12-23')));
+    expect(await stockAlertPrice('CA:FFH', '', signal)).toBe(22);
   });
 
-  it('un cierre caducado de Alpha Vantage no dispara alertas', async () => {
-    closes();
-    alpha.alphaStale.mockReturnValue(true);
-    fetchEodhdQuote.mockRejectedValue(new Error('x'));
-    expect(await stockAlertPrice('CA:FFH', '', signal)).toEqual({ price: null, pending: true });
+  it('sin variación en la respuesta, el fallo se ve', async () => {
+    answers({ ...eodhd(today), changePercent: undefined });
+    await expect(fetchStockQuote('CA:FFH', '', signal)).rejects.toThrow('variación');
   });
 
   it('la etiqueta dice de dónde y de cuándo es el precio', () => {
@@ -79,25 +73,5 @@ describe('Toronto con EODHD', () => {
     expect(quoteNote({ price: 1, changePct: 0, source: 'eodhd', time, stale: true })).toBe('antiguo, 24/12 15:05');
     expect(quoteNote({ price: 1, changePct: 0, source: 'alpha', time: Date.UTC(2026, 11, 23) })).toBe('cierre del 23/12');
     expect(quoteNote({ price: 1, changePct: 0 })).toBe('');
-  });
-
-  it('calcula la variación sobre el cierre anterior', async () => {
-    fetchEodhdQuote.mockResolvedValue(quote(false));
-    const q = await fetchStockQuote('CA:FFH', '', signal);
-    expect(q.price).toBe(11);
-    expect(q.changePct).toBeCloseTo(10);
-    expect(q.stale).toBe(false);
-  });
-
-  it('se consulta sin clave de Twelve Data', () => {
-    expect(pollableStocks(['US:AAPL', 'CA:FFH'], '')).toEqual(['CA:FFH']);
-  });
-
-  it.each([
-    [false, 11],
-    [true, null],
-  ])('dato antiguo = %s: precio para la alerta %s', async (stale, expected) => {
-    fetchEodhdQuote.mockResolvedValue(quote(stale));
-    expect(await stockAlertPrice('CA:FFH', '', signal)).toBe(expected);
   });
 });

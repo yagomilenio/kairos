@@ -12,16 +12,14 @@ import { useWatchAlerts } from './watchAlerts';
 import { useServerAlerts } from './alertSync';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
-import { stockKey, fitInterval, intervalsFor } from './market';
-import { usesApi } from './apiSource';
-import { usesAlpha } from './alphavantage';
+import { fitInterval, intervalsFor } from './market';
 import { SettingsPanel } from './SettingsPanel';
-import { StockKeyForm, TorontoNotice } from './StockKeyForm';
+import { ApiTokenForm } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
-import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
+import { isStockSymbol, isUsStockSymbol } from './stockSymbol';
 import { onSaveFailedChange, onSnapshotApplied, saveDrawingsTracked, saveFailed, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
@@ -128,19 +126,8 @@ export function App() {
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
-  const [hasKey, setHasKey] = useState(() => stockKey() !== '');
-  const onKeySaved = () => {
-    setHasKey(true);
-    setKeyVersion((v) => v + 1);
-  };
+  const onTokenSaved = () => setKeyVersion((v) => v + 1);
   const [showSettings, setShowSettings] = useState(false);
-  /** Hay una clave que sirve para el valor abierto. */
-  const stockReady = hasKey || usesApi(settings.symbol) || usesAlpha(settings.symbol);
-  const onAlphaSaved = () => {
-    // Alpha Vantage no tiene intradía: se ajustan las temporalidades abiertas.
-    changeSymbol(settings.symbol);
-    setKeyVersion((v) => v + 1);
-  };
   useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
@@ -462,11 +449,11 @@ export function App() {
         {replay.active ? (
           <span className="status replaying">replay · {replayDate(replay.full[replay.cut]?.time ?? 0)}</span>
         ) : (
-          (!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
+          status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
         )}
       </header>
       {showSettings && (
-        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
+        <SettingsPanel onTokenSaved={onTokenSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <main className="main">
@@ -502,22 +489,12 @@ export function App() {
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
-              {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes(tr('Clave de Twelve Data no válida', 'Invalid Twelve Data key')))) ? (
-                <>
-                  {error && <div className="error" role="alert">{error}</div>}
-                  <StockKeyForm onSaved={onKeySaved} replace={hasKey} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
-                </>
-              ) : (
-                error && (
-                  <div className="error" role="alert">
-                    {error}
-                    {stockParts(settings.symbol)?.country === 'Canada' && !usesAlpha(settings.symbol) && /\bplan\b|not found|no tiene precios/i.test(error) && (
-                      <div>
-                        <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
-                      </div>
-                    )}
-                  </div>
-                )
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+                  {/* Texto fijo del servidor al responder 403. */}
+                  {isStock && error.includes('Falta el token de la API') && <ApiTokenForm onSaved={onTokenSaved} />}
+                </div>
               )}
               {fx.error && <div className="error" role="alert">{fx.error}</div>}
               {unsaved && (
@@ -525,9 +502,9 @@ export function App() {
                   {tr('No se han podido guardar los últimos cambios: el almacenamiento está lleno o bloqueado.', 'The latest changes could not be saved: storage is full or blocked.')}
                 </div>
               )}
-              {isStock && !usesAlpha(settings.symbol) && <LimitNotice />}
-              {!error && !fx.error && (!isStock || stockReady) && (
-                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock && !usesAlpha(settings.symbol)} />
+              {isStock && <LimitNotice />}
+              {!error && !fx.error && (
+                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
               )}
               <Chart
                 bars={bars}

@@ -42,7 +42,7 @@ final class Alpha {
     private Alpha() {}
 
     static boolean configured(Context c) {
-        return !Store.keys(c).optString(KEY_NAME, "").isEmpty();
+        return !Store.apiUrl(c).isEmpty();
     }
 
     static Close quote(Context c, String ticker, long now) throws IOException, JSONException, ApiException {
@@ -59,8 +59,10 @@ final class Alpha {
     /** Deja en «out» la entrada del valor tal como queda en la caché. */
     private static synchronized Close load(Context c, String ticker, long now, JSONObject out)
             throws IOException, JSONException, ApiException {
-        String key = Store.keys(c).optString(KEY_NAME, "");
-        if (key.isEmpty()) throw new ApiException(L.tr("Falta la clave de Alpha Vantage", "Missing Alpha Vantage key"));
+        String base = Store.apiUrl(c);
+        if (base.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
+        String token = Store.apiToken(c);
+        String key = base + " " + token;
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "alphavantage.json"));
         JSONObject state;
         try {
@@ -68,9 +70,9 @@ final class Alpha {
         } catch (IOException | JSONException e) {
             state = new JSONObject();
         }
-        String url = "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol="
-                + Uri.encode(ticker.replace('.', '-')) + ".TRT&apikey=" + Uri.encode(key);
-        Close close = get(state, ticker, now, key, () -> Api.download(url), s -> {
+        String url = Api.relay(base, "alphavantage") + "/query?function=TIME_SERIES_DAILY&symbol="
+                + Uri.encode(ticker.replace('.', '-')) + ".TRT";
+        Close close = get(state, ticker, now, key, () -> Api.download(url, token), s -> {
             FileOutputStream stream = file.startWrite();
             try {
                 stream.write(s.toString().getBytes(StandardCharsets.UTF_8));
