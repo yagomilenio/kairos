@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { distToSegment, fibPrices, type Anchor, type Drawing, type Pt } from './drawings';
 
 /**
@@ -71,7 +72,7 @@ export function distToDrawing(d: Drawing, pt: Pt, proj: Projector): number {
       return best;
     }
     case 'text': {
-      const txt = d.text ?? 'Texto';
+      const txt = d.text ?? tr('Texto', 'Text');
       const w = proj.textWidth ? proj.textWidth(txt) : txt.length * TEXT_CHAR_PX;
       return distToRect(pt, { x: P[0].x - 2, y: P[0].y - TEXT_ASCENT }, { x: P[0].x + w, y: P[0].y + TEXT_DESCENT });
     }

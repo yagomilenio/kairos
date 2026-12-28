@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../packages/contract/src/client';
 import { TransientError } from './alphavantage';
 import type { StreamOptions } from './binance';
 import { GAP_RETRY_MS, NO_DATA, openCandleFeed } from './candleFeed';
@@ -72,6 +73,18 @@ describe('openCandleFeed', () => {
     expect(h.onError).toHaveBeenLastCalledWith(null);
   });
 
+  it('reintenta pronto la carga inicial si el backend responde 503', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchCandles).mockRejectedValueOnce(new ApiError(503, 'upstream_error', 'HTTP 503'));
+      openCandleFeed('AAPL', '1d', handlers());
+      await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
+      expect(fetchCandles).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('avisa si no llega ninguna vela', async () => {
     vi.mocked(fetchCandles).mockResolvedValue([]);
     const h = handlers();
@@ -116,13 +129,43 @@ describe('openCandleFeed', () => {
     const h = handlers();
     const feed = openCandleFeed('BTCUSDT', '1m', h);
     await vi.advanceTimersByTimeAsync(0);
-    vi.mocked(fetchCandles).mockRejectedValueOnce(new Error('sin red')).mockResolvedValue([candle(60), candle(120)]);
+    vi.mocked(fetchCandles).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([candle(60), candle(120)]);
     stream.onReconnect?.();
     stream.onEvent({ candle: candle(600_000), closed: false });
     await vi.advanceTimersByTimeAsync(GAP_RETRY_MS);
     expect(h.onUpdate).toHaveBeenLastCalledWith([candle(60), candle(120)]);
     feed.close();
     vi.useRealTimers();
+  });
+
+  it('no reintenta el relleno con un error permanente y lo muestra', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = handlers();
+      const feed = openCandleFeed('BTCUSDT', '1m', h);
+      await vi.advanceTimersByTimeAsync(0);
+      vi.mocked(fetchCandles).mockRejectedValue(new Error('clave no válida'));
+      stream.onReconnect?.();
+      await vi.advanceTimersByTimeAsync(GAP_RETRY_MS * 4);
+      expect(fetchCandles).toHaveBeenCalledTimes(2);
+      expect(h.onError).toHaveBeenLastCalledWith('clave no válida');
+      feed.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('avisa si falla el tramo antiguo y borra el aviso cuando carga', async () => {
+    vi.mocked(fetchOlderCandles).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const h = handlers();
+    const feed = openCandleFeed('BTCUSDT', '1m', h);
+    await flush();
+    feed.loadOlder(60);
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith('Sin conexión con la fuente de datos');
+    feed.loadOlder(60);
+    await flush();
+    expect(h.onError).toHaveBeenLastCalledWith(null);
   });
 
   it('reintenta la carga inicial tras un fallo pasajero y borra el error', async () => {

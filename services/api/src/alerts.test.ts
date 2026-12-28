@@ -166,3 +166,70 @@ describe('límites sin cuenta', () => {
     expect(eodhd.quote).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('máximo y mínimo desde la última comprobación', () => {
+  const MIN = 60_000;
+  const bar = (time: number, low: number, high: number) => ({ time, open: 100, high, low, close: 100, volume: 1 });
+
+  function scenario(provider: 'binance' | 'twelvedata' = 'binance') {
+    let time = NOW;
+    const rows: ReturnType<typeof bar>[] = [];
+    const adapter = {
+      id: provider,
+      search: vi.fn(),
+      candles: vi.fn(async () => rows),
+      quote: vi.fn(async () => ({ price: 100, time })),
+    };
+    const store = createAlertStore({ now: () => time });
+    const auth = `Bearer ${store.register().token}`;
+    const adapters = new Map([[provider, adapter]]);
+    const create = (direction: 'above' | 'below', price: number) =>
+      store.create(auth, { provider, symbol: provider === 'binance' ? 'BTCUSDT' : 'AAPL', direction, price });
+    return { rows, adapter, create, list: () => store.list(auth, adapters), advance: (ms: number) => (time += ms), now: () => time };
+  }
+
+  it('dispara un toque que ya no se ve en el último precio', async () => {
+    const s = scenario();
+    s.create('above', 110);
+    s.create('below', 90);
+    s.advance(5 * MIN);
+    s.rows.push(bar(NOW + MIN, 89, 111));
+    expect((await s.list()).map((a) => a.triggeredAt)).toEqual([s.now(), s.now()]);
+  });
+
+  it('no cuenta una vela abierta antes de crear la alerta', async () => {
+    const s = scenario();
+    s.advance(30_000);
+    s.create('above', 110);
+    s.rows.push(bar(NOW, 100, 120));
+    s.advance(MIN);
+    expect((await s.list())[0]!.triggeredAt).toBeUndefined();
+  });
+
+  it('pide velas desde la última comprobación y la publica', async () => {
+    const s = scenario();
+    s.create('above', 110);
+    s.advance(5 * MIN);
+    expect((await s.list())[0]!.checkedAt).toBe(s.now());
+    s.advance(2 * MIN);
+    await s.list();
+    expect(s.adapter.candles).toHaveBeenLastCalledWith({ symbol: 'BTCUSDT', interval: '1m', limit: 3 });
+  });
+
+  it('si fallan las velas evalúa el precio y no avanza la comprobación', async () => {
+    const s = scenario();
+    s.create('above', 110);
+    s.create('below', 100);
+    s.adapter.candles.mockRejectedValue(new Error('corte'));
+    const [a, b] = await s.list();
+    expect(a!.checkedAt).toBeUndefined();
+    expect(b!.triggeredAt).toBe(s.now());
+  });
+
+  it('en acciones no gasta consultas de velas', async () => {
+    const s = scenario('twelvedata');
+    s.create('above', 110);
+    expect((await s.list())[0]!.checkedAt).toBe(s.now());
+    expect(s.adapter.candles).not.toHaveBeenCalled();
+  });
+});

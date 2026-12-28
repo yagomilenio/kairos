@@ -41,11 +41,11 @@ final class Eodhd {
 
     /** Mensaje corto para el widget: qué fuente ha fallado y qué hacer. */
     static ApiException error(int status) {
-        String text = status == 401 ? "EODHD: revisa la clave"
-                : status == 402 ? "EODHD: cupo agotado"
-                : status == 403 ? "EODHD 403: revisa plan"
-                : status == 404 ? "EODHD: símbolo no hallado"
-                : status == 429 ? "EODHD: espera un poco"
+        String text = status == 401 ? L.tr("EODHD: revisa la clave", "EODHD: check your key")
+                : status == 402 ? L.tr("EODHD: cupo agotado", "EODHD: quota used up")
+                : status == 403 ? L.tr("EODHD 403: revisa plan", "EODHD 403: check plan")
+                : status == 404 ? L.tr("EODHD: símbolo no hallado", "EODHD: symbol not found")
+                : status == 429 ? L.tr("EODHD: espera un poco", "EODHD: wait a moment")
                 : "EODHD: error " + status;
         return new ApiException(text, status);
     }
@@ -97,7 +97,7 @@ final class Eodhd {
         if (cached.isEmpty()) {
             String rejected = entry.optString("rejected");
             if (!rejected.isEmpty()) throw new ApiException(rejected);
-            throw new ApiException("Sin datos de EODHD todavía", 503);
+            throw new ApiException(L.tr("Sin datos de EODHD todavía", "No EODHD data yet"), 503);
         }
         Quote q = parse(cached);
         // con un rechazo no se espera nada: no es un fallo temporal

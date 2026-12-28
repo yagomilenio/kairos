@@ -1,11 +1,13 @@
+import { tr } from './i18n';
 /**
  * Límite de consultas de la fuente de acciones, compartido por todas las gráficas.
  * El cupo por minuto se restaura al empezar cada minuto y el diario a las 00:00 UTC:
  * https://support.twelvedata.com/en/articles/5615854-credits
  */
-import { countRequest } from './quota';
+import { countRequest, DAILY_QUOTA, usedToday } from './quota';
 
-export type LimitKind = 'minute' | 'day';
+/** «widgets»: lo que queda del día está reservado para los widgets y las alertas. */
+export type LimitKind = 'minute' | 'day' | 'widgets';
 
 export interface Limit {
   kind: LimitKind;
@@ -27,13 +29,16 @@ export function limitKind(message: string | undefined): LimitKind {
 }
 
 export function resetAt(kind: LimitKind, now: number): number {
-  const span = kind === 'day' ? 86_400_000 : 60_000;
+  const span = kind === 'minute' ? 60_000 : 86_400_000;
   return (Math.floor(now / span) + 1) * span + MARGIN_MS;
 }
 
 export function limitMessage(limit: Limit, now: number): string {
-  if (limit.kind === 'day') return 'Has alcanzado el límite de hoy. Vuelve a intentarlo mañana';
-  return `Demasiadas consultas seguidas. Reintentando en ${Math.max(1, Math.ceil((limit.until - now) / 1000))} s`;
+  if (limit.kind === 'widgets')
+    return tr('No se puede cargar: el cupo que queda hoy es para tus widgets y alertas. Si reduces su frecuencia o sus acciones, podrás verla', 'Cannot load: the quota left today is for your widgets and alerts. Lower their frequency or number of stocks to view it');
+  if (limit.kind === 'day') return tr('Has alcanzado el límite de hoy. Vuelve a intentarlo mañana', 'You have reached today\'s limit. Try again tomorrow');
+  const s = Math.max(1, Math.ceil((limit.until - now) / 1000));
+  return tr(`Demasiadas consultas seguidas. Reintentando en ${s} s`, `Too many requests in a row. Retrying in ${s} s`);
 }
 
 export class RateLimitError extends Error {
@@ -41,6 +46,13 @@ export class RateLimitError extends Error {
     super(limitMessage(limit, Date.now()));
     this.name = 'RateLimitError';
   }
+}
+
+let reserved: ((used: number) => Promise<number>) | null = null;
+
+/** En Android dice cuántas consultas del día hay que dejar libres. */
+export function setReserve(source: typeof reserved): void {
+  reserved = source;
 }
 
 let current: Limit | null = null;
@@ -92,11 +104,21 @@ export function withLimit<T>(
   const run = async (): Promise<T> => {
     for (;;) {
       signal?.throwIfAborted();
-      if (current && current.key === key) {
+      // la reserva se vuelve a mirar en cada consulta: cambia al editar los widgets
+      if (current && current.key === key && current.kind !== 'widgets') {
         const wait = current.until - Date.now();
         if (wait > 0) {
           if (current.kind === 'day') throw new RateLimitError(current);
           await sleep(wait, signal);
+        }
+      }
+      if (reserved && typeof localStorage !== 'undefined') {
+        const used = usedToday(localStorage, Date.now());
+        const keep = await reserved(used).catch(() => 0);
+        if (keep > 0 && used >= DAILY_QUOTA - keep) {
+          const limit: Limit = { kind: 'widgets', until: resetAt('widgets', Date.now()), key };
+          setLimit(limit);
+          throw new RateLimitError(limit);
         }
       }
       if (typeof localStorage !== 'undefined') countRequest(localStorage, Date.now());

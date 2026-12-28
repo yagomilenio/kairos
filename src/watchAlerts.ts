@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { evaluateAlerts, loadAlerts } from './alerts';
+import { barsNeeded, evaluateAlerts, evaluateBars, loadAlerts, markChecked, type EvalResult } from './alerts';
 import { usesAlpha } from './alphavantage';
 import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
@@ -7,11 +7,12 @@ import type { KV } from './drawings';
 import { stockKey } from './market';
 import { alertPollDue, POLLS_KEY, type Poll } from './quota';
 import { usesApi } from './apiSource';
+import { fetchKlines } from './binance';
 import { fetchStockQuote } from './quotes';
 import { isStockSymbol } from './stockSymbol';
 import { fetchTickers } from './ticker';
 import { alertText, type AlertNotice } from './useAlerts';
-import { ALERTS_SAVED } from './widgetSync';
+import { ALERTS_FIRED, ALERTS_SAVED, leftToPhone } from './widgetSync';
 
 const POLL_MS = 30_000;
 /** Menor que la espera entre rondas: con la caché de 5 min una ronda podía repetir el precio anterior. */
@@ -25,14 +26,41 @@ const unsavedNotices = new Set<string>();
 /** Evalúa las alertas guardadas con precios nuevos. */
 export function checkWatched(store: KV, prices: Record<string, number>, now: number): AlertNotice[] {
   const out: AlertNotice[] = [];
+  if (leftToPhone()) return out;
   for (const [symbol, price] of Object.entries(prices)) {
     const r = evaluateAlerts(loadAlerts(store, symbol), symbol, price, now);
-    if (!r.fired.length) continue;
-    const saved = saveAlertsTracked(store, symbol, r.alerts);
-    for (const a of r.fired) {
-      if (!unsavedNotices.has(a.id)) out.push({ id: a.id, text: alertText(a) });
-      if (saved) unsavedNotices.delete(a.id);
-      else unsavedNotices.add(a.id);
+    out.push(...keep(store, symbol, { alerts: markChecked(r.alerts, now), fired: r.fired }));
+  }
+  return out;
+}
+
+function keep(store: KV, symbol: string, r: EvalResult): AlertNotice[] {
+  const out: AlertNotice[] = [];
+  const saved = saveAlertsTracked(store, symbol, r.alerts);
+  for (const a of r.fired) {
+    if (!unsavedNotices.has(a.id)) out.push({ id: a.id, text: alertText(a) });
+    if (saved) unsavedNotices.delete(a.id);
+    else unsavedNotices.add(a.id);
+  }
+  return out;
+}
+
+/** Toques entre consultas, con velas de 1 minuto. Solo cripto: en acciones gastarían cupo. */
+export async function checkBars(store: KV, symbols: string[], signal: AbortSignal): Promise<AlertNotice[]> {
+  const out: AlertNotice[] = [];
+  for (const symbol of symbols) {
+    if (isStockSymbol(symbol)) continue;
+    const limit = barsNeeded(loadAlerts(store, symbol), Date.now());
+    if (!limit) continue;
+    // La marca es la hora de la petición: lo posterior se mira en la siguiente.
+    const at = Date.now();
+    try {
+      const bars = await fetchKlines(symbol, '1m', limit, undefined, signal);
+      if (signal.aborted || leftToPhone()) break;
+      // Se relee: las alertas pueden haber cambiado durante la petición.
+      out.push(...keep(store, symbol, evaluateBars(loadAlerts(store, symbol), symbol, bars, at)));
+    } catch {
+      // Sin velas no avanza la marca; la siguiente vuelta cubre el hueco.
     }
   }
   return out;
@@ -116,14 +144,21 @@ export function useWatchAlerts(watchlist: string[], active: string) {
       if (busy) return;
       busy = true;
       const watched = (list ? list.split(',') : []).filter((s) => hasActiveAlerts(localStorage, s));
-      const show = (prices: Record<string, number>) => {
-        if (ac.signal.aborted) return;
-        const fired = checkWatched(localStorage, prices, Date.now());
+      const publish = (fired: AlertNotice[]) => {
+        // Quien muestra el símbolo abierto relee las marcas.
+        window.dispatchEvent(new Event(ALERTS_FIRED));
         if (!fired.length) return;
         setNotices((n) => [...n, ...fired]);
         window.dispatchEvent(new Event(ALERTS_SAVED));
       };
+      const show = (prices: Record<string, number>) => {
+        if (!ac.signal.aborted) publish(checkWatched(localStorage, prices, Date.now()));
+      };
       try {
+        // Sin await: retrasaría la hora de las consultas y la ronda siguiente las vería sin vencer.
+        const bars = checkBars(localStorage, [...new Set([...(list ? list.split(',') : []), active])], ac.signal).then((fired) => {
+          if (!ac.signal.aborted) publish(fired);
+        });
         const crypto = watched.filter((s) => !isStockSymbol(s));
         if (crypto.length) {
           try {
@@ -139,6 +174,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
         const key = stockKey();
         const stocks = pollableStocks(watched, key);
         await pollStocks(localStorage, stocks, (x) => stockAlertPrice(x, key, ac.signal), show, ac.signal);
+        await bars;
       } catch {
         // Fallo de red o de cupo: se reintenta en la siguiente vuelta.
       } finally {
@@ -151,7 +187,7 @@ export function useWatchAlerts(watchlist: string[], active: string) {
       ac.abort();
       clearInterval(timer);
     };
-  }, [list]);
+  }, [list, active]);
 
   const dismiss = (id: string) => setNotices((n) => n.filter((x) => x.id !== id));
   return { notices, dismiss };

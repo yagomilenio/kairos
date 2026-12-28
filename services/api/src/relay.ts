@@ -1,0 +1,71 @@
+/** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
+import { ServiceError } from './providers/common';
+
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd';
+
+export interface Upstream {
+  fetch: typeof fetch;
+  key?: string;
+}
+
+interface Route {
+  base: string;
+  paths: RegExp;
+  /** Sin clave en el servidor no se llama al proveedor. */
+  needsKey: boolean;
+  keyParam?: string;
+  keyHeader?: string;
+}
+
+export const ROUTES: Record<RelayProvider, Route> = {
+  binance: { base: 'https://data-api.binance.vision/', paths: /^api\/v3\/(klines|ticker\/24hr|ticker\/price)$/, needsKey: false },
+  coingecko: { base: 'https://api.coingecko.com/api/v3/', paths: /^coins\/markets$/, needsKey: false, keyHeader: 'x-cg-demo-api-key' },
+  twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
+  alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
+  eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+};
+
+const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
+
+const bad = () => new ServiceError('bad_request', 'Parámetros no válidos');
+
+export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: URL) => Promise<Response> {
+  return async (url) => {
+    const [, , provider = '', ...rest] = url.pathname.split('/');
+    const path = rest.join('/');
+    const route = Object.hasOwn(ROUTES, provider) ? ROUTES[provider as RelayProvider] : undefined;
+    if (!route || !route.paths.test(path)) throw new ServiceError('not_found', 'Ruta desconocida');
+
+    const params = new URLSearchParams(url.search);
+    const own = route.keyParam ? params.get(route.keyParam)?.trim() : undefined;
+    for (const name of CLIENT_KEYS) params.delete(name);
+    // varios símbolos en una consulta gastan varios créditos del proveedor
+    if (provider === 'twelvedata' && params.get('symbol')?.includes(',') && path !== 'symbol_search') throw bad();
+    if (provider === 'alphavantage') {
+      const fn = params.get('function') ?? '';
+      // los fundamentales solo con la clave de quien pregunta: gastarían el cupo del servidor
+      const fundamentals = /^(EARNINGS|SPLITS)$/.test(fn);
+      if (!/^TIME_SERIES_(DAILY|WEEKLY|MONTHLY)$/.test(fn) && !(fundamentals && own)) throw bad();
+    }
+    params.sort();
+
+    const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
+    const key = own || serverKey;
+    if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
+    if (key && route.keyParam) params.set(route.keyParam, key);
+    const headers = key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
+
+    let status: number;
+    let body: string;
+    try {
+      const res = await request(`${route.base}${path}?${params}`, { headers, signal: AbortSignal.timeout(15_000) });
+      status = res.status;
+      body = await res.text();
+    } catch {
+      // el error original podría llevar la URL con la clave
+      throw new ServiceError('upstream_error', 'No se pudo consultar al proveedor');
+    }
+    if (key) body = body.replaceAll(key, '***');
+    return new Response(body, { status, headers: { 'content-type': 'application/json' } });
+  };
+}

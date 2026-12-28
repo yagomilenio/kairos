@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-import { BINANCE_REST } from '../src/binance';
-import { COINGECKO_REST } from '../src/coingecko';
 import { expect, mockBinance, test } from './fixtures';
 
 const CORS = { 'access-control-allow-origin': '*' };
+const COINGECKO_REST = '**/relay/coingecko';
 
 /** Volumen en cotizacion por simbolo; los valores caen en tramos distintos de formatValue('compact'). */
 const QUOTE_VOLUME: Record<string, string> = {
@@ -24,7 +23,7 @@ const COINS: Record<string, { id: string; name: string; cap: number; rank: numbe
 /** Mock de /ticker/24hr: el parametro `symbols` es un array JSON, como en tickersUrl. */
 async function mockTicker(page: Page): Promise<URL[]> {
   const requests: URL[] = [];
-  await page.route(`${BINANCE_REST}/api/v3/ticker/24hr*`, async (route) => {
+  await page.route('**/relay/binance/api/v3/ticker/24hr*', async (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const symbols = JSON.parse(url.searchParams.get('symbols') ?? '[]') as string[];

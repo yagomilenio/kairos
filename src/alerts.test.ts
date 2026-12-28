@@ -4,6 +4,7 @@ import {
   canCreateAlert,
   evaluateAlerts,
   inferDir,
+  lineLevel,
   loadAlerts,
   newAlert,
   reached,
@@ -156,5 +157,29 @@ describe('canCreateAlert', () => {
     expect(canCreateAlert(NaN, 100)).toBe(false);
     expect(canCreateAlert(0, 100)).toBe(false);
     expect(canCreateAlert(100, null)).toBe(false);
+  });
+});
+
+describe('líneas dibujadas', () => {
+  const line = { drawing: 'd1', kind: 'trend' as const, points: [{ t: 0, p: 100 }, { t: 10, p: 200 }] };
+  const id = (t: number) => t;
+
+  it('el nivel sigue la pendiente y respeta el alcance del trazo', () => {
+    expect(lineLevel(line, id, 5)).toBe(150);
+    expect(lineLevel(line, id, 20)).toBeNull();
+    expect(lineLevel({ ...line, kind: 'ray' }, id, 20)).toBe(300);
+    expect(lineLevel({ ...line, kind: 'extended' }, id, -5)).toBe(50);
+  });
+
+  it('dispara al cruzar el nivel del momento', () => {
+    const a = [A('l', 'above', 100, { line })];
+    expect(evaluateAlerts(a, 'BTCUSDT', 140, 5).fired).toHaveLength(0);
+    expect(evaluateAlerts(a, 'BTCUSDT', 160, 5).fired).toHaveLength(1);
+  });
+
+  it('se conserva al guardar y cargar', () => {
+    const store = memStore();
+    saveAlerts(store, 'BTCUSDT', [A('l', 'above', 100, { line })]);
+    expect(loadAlerts(store, 'BTCUSDT')[0].line).toEqual(line);
   });
 });

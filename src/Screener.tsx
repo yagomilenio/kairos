@@ -24,6 +24,7 @@ import { analyze, dropOpenCandle, mapPool, SCREENER_CONCURRENCY, SCREENER_LIMIT,
 import type { Ticker24h } from './ticker';
 import { fetchTickers } from './ticker';
 import { errMsg } from './errMsg';
+import { tr } from './i18n';
 
 type RowData =
   | { status: 'loading' }
@@ -106,7 +107,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     if (req.ticker && list.length > 0) {
       fetchTickers(list, ac.signal)
         .then((t) => live() && setTickers(t))
-        .catch((e: unknown) => addNote(`Ticker 24 h: ${errMsg(e)}`));
+        .catch((e: unknown) => addNote(`${tr('Ticker 24 h', '24h ticker')}: ${errMsg(e)}`));
     }
     if (req.markets && list.length > 0) {
       const bases = list.map(baseAsset).filter((b): b is string => b !== null);
@@ -121,7 +122,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     if (req.btc) {
       fetchDailyHistory('BTCUSDT', req.dailyDays, ac.signal)
         .then((d) => live() && setBtcDaily(d))
-        .catch((e: unknown) => addNote(`BTC diario (beta): ${errMsg(e)}`));
+        .catch((e: unknown) => addNote(`${tr('BTC diario (beta)', 'BTC daily (beta)')}: ${errMsg(e)}`));
     }
 
     void mapPool(list, SCREENER_CONCURRENCY, async (symbol) => {
@@ -201,30 +202,30 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
     <>
       <div className="screener-head">
         <span className="muted">
-          {interval} · {symbols.length} símbolos · {visible.length} columnas
+          {interval} · {symbols.length} {tr('símbolos', 'symbols')} · {visible.length} {tr('columnas', 'columns')}
         </span>
         <details className="col-picker" ref={pickerRef} onToggle={(e) => setPickerOpen(e.currentTarget.open)}>
-          <summary>Columnas</summary>
+          <summary>{tr('Columnas', 'Columns')}</summary>
           <div className="col-menu">
-            <input type="search" aria-label="Buscar columna" placeholder="Buscar columna" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <button onClick={() => onColumnsChange([...DEFAULT_COLUMN_KEYS])}>Restaurar predeterminadas</button>
+            <input type="search" aria-label={tr('Buscar columna', 'Search columns')} placeholder={tr('Buscar columna', 'Search columns')} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <button onClick={() => onColumnsChange([...DEFAULT_COLUMN_KEYS])}>{tr('Restaurar predeterminadas', 'Restore defaults')}</button>
             {visible.length > 0 && (
               <fieldset>
-                <legend>Orden</legend>
+                <legend>{tr('Orden', 'Order')}</legend>
                 {visible.map((c, i) => (
                   <div key={c.key} className="col-order">
                     <span>{columnLabel(c, interval)}</span>
-                    <button aria-label={`Subir ${columnLabel(c, interval)}`} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
+                    <button aria-label={tr(`Subir ${columnLabel(c, interval)}`, `Move ${columnLabel(c, interval)} up`)} disabled={i === 0} onClick={() => onColumnsChange(moveColumn(columns, c.key, -1))}>
                       ↑
                     </button>
-                    <button aria-label={`Bajar ${columnLabel(c, interval)}`} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
+                    <button aria-label={tr(`Bajar ${columnLabel(c, interval)}`, `Move ${columnLabel(c, interval)} down`)} disabled={i === visible.length - 1} onClick={() => onColumnsChange(moveColumn(columns, c.key, 1))}>
                       ↓
                     </button>
                   </div>
                 ))}
               </fieldset>
             )}
-            {byCategory.length === 0 && <span className="muted">Sin coincidencias.</span>}
+            {byCategory.length === 0 && <span className="muted">{tr('Sin coincidencias.', 'No matches.')}</span>}
             {byCategory.map(([cat, cols]) => (
               <fieldset key={cat}>
                 <legend>{CATEGORY_LABEL[cat]}</legend>
@@ -237,9 +238,9 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
             ))}
           </div>
         </details>
-        <button onClick={() => setTick((t) => t + 1)}>Actualizar</button>
+        <button onClick={() => setTick((t) => t + 1)}>{tr('Actualizar', 'Refresh')}</button>
         <span className="muted note">
-          El rating y la tendencia son heurísticas orientativas; no son una recomendación de inversión.
+          {tr('El rating y la tendencia son heurísticas orientativas; no son una recomendación de inversión.', 'Rating and trend are indicative heuristics, not investment advice.')}
         </span>
         <a className="muted note" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">
           Powered by CoinGecko
@@ -254,7 +255,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
       </div>
       {symbols.length === 0 ? (
         <div className="muted" style={{ padding: '6px 10px' }}>
-          No hay criptomonedas en la watchlist.
+          {tr('No hay criptomonedas en la watchlist.', 'There are no cryptocurrencies in the watchlist.')}
         </div>
       ) : (
         <div className="screener-scroll">
@@ -263,7 +264,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
               <tr>
                 <th aria-sort={sort.key === 'symbol' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                   <button onClick={() => toggleSort('symbol')}>
-                    Símbolo{sort.key === 'symbol' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    {tr('Símbolo', 'Symbol')}{sort.key === 'symbol' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                   </button>
                 </th>
                 {visible.map((c) => (
@@ -298,7 +299,7 @@ export function Screener({ symbols, interval, current, columns, onColumnsChange,
                   <td>{symbol}</td>
                   {row.status === 'loading' && (
                     <td colSpan={span} className="muted">
-                      Cargando…
+                      {tr('Cargando…', 'Loading…')}
                     </td>
                   )}
                   {row.status === 'error' && (

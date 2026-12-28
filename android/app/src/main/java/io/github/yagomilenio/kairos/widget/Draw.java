@@ -2,6 +2,7 @@ package io.github.yagomilenio.kairos.widget;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -10,6 +11,9 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Pinta un widget entero en una imagen; las medidas van en dp. */
 final class Draw {
@@ -29,7 +33,8 @@ final class Draw {
         line = dark ? 0xff262626 : 0xffe5e7eb;
     }
 
-    static Bitmap render(Kind kind, Config cfg, Store.Snapshot data, float w, float h, float density, boolean dark) {
+    static Bitmap render(Kind kind, Config cfg, Store.Snapshot data, Fundamentals.Result values,
+            float w, float h, float density, boolean dark) {
         Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(w * density)),
                 Math.max(1, Math.round(h * density)), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -37,8 +42,12 @@ final class Draw {
         Draw d = new Draw(canvas, cfg, dark);
         d.paint.setColor(dark ? 0xff000000 : 0xffffffff);
         canvas.drawRoundRect(new RectF(0, 0, w, h), 16, 16, d.paint);
+        if (kind == Kind.VALUATION) {
+            d.valuation(cfg.symbols.get(0), values, w, h);
+            return bitmap;
+        }
         if (data == null || data.assets.isEmpty()) {
-            d.write("Cargando…", w / 2, h / 2 + 4, 13, d.muted, Paint.Align.CENTER, false);
+            d.write(L.tr("Cargando…", "Loading…"), w / 2, h / 2 + 4, 13, d.muted, Paint.Align.CENTER, false);
             return bitmap;
         }
         Asset first = data.assets.get(0);
@@ -80,17 +89,17 @@ final class Draw {
         boolean stock = Config.isStock(a.symbol);
         switch (cfg.period) {
             case TODAY:
-                return "hoy";
+                return L.tr("hoy", "today");
             case TODAY_UTC:
-                return stock ? "hoy" : "hoy UTC";
+                return stock ? L.tr("hoy", "today") : L.tr("hoy UTC", "today UTC");
             case H24:
-                return stock ? "hoy" : "24h";
+                return stock ? L.tr("hoy", "today") : "24h";
             case D7:
                 return "7d";
             case D30:
                 return "30d";
             default:
-                return "gráfica";
+                return L.tr("gráfica", "chart");
         }
     }
 
@@ -112,6 +121,55 @@ final class Draw {
         write(Config.label(a.symbol), x, y, 12, text, Paint.Align.LEFT, true);
         boolean failed = !a.error.isEmpty();
         write(failed ? a.error : extra, right, y, 10, failed ? DOWN : muted, Paint.Align.RIGHT, false);
+    }
+
+    private void valuation(String symbol, Fundamentals.Result r, float w, float h) {
+        write(Config.label(symbol), PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
+        if (!r.error.isEmpty()) write(r.error, w - PAD - 24, PAD + 10, 10, DOWN, Paint.Align.RIGHT, false);
+        if (r.points.isEmpty()) {
+            write(r.error.isEmpty() ? L.tr("Cargando…", "Loading…") : L.tr("Sin datos", "No data"), w / 2, h / 2 + 8, 13,
+                    muted, Paint.Align.CENTER, false);
+            return;
+        }
+        // los últimos diez años
+        List<Valuation.Point> points = r.points.subList(Math.max(0, r.points.size() - 120), r.points.size());
+        float top = PAD + 16, half = (h - PAD - top) / 2;
+        ratio("PER", points, false, ACCENT, new RectF(PAD, top, w - PAD, top + half - 3));
+        ratio("PEG", points, true, UP, new RectF(PAD, top + half + 3, w - PAD, h - PAD));
+    }
+
+    private void ratio(String name, List<Valuation.Point> points, boolean peg, int color, RectF box) {
+        double[] values = new double[points.size()];
+        for (int i = 0; i < values.length; i++) values[i] = peg ? points.get(i).peg : points.get(i).pe;
+        int count = 0;
+        double[] sorted = new double[values.length];
+        for (double v : values) if (!Double.isNaN(v)) sorted[count++] = v;
+        sorted = java.util.Arrays.copyOf(sorted, count);
+        java.util.Arrays.sort(sorted);
+        double last = values[values.length - 1];
+        String label = name + " " + (Double.isNaN(last) ? "—" : String.format(Locale.getDefault(), "%.2f", last));
+        write(label, box.left, box.top + 10, 11, text, Paint.Align.LEFT, true);
+        if (sorted.length < 2) return;
+        // un beneficio casi nulo dispara la razón: se recorta para que no aplaste el resto
+        double min = sorted[0], max = Math.min(sorted[sorted.length - 1], sorted[sorted.length / 2] * 3);
+        float top = box.top + 13, step = box.width() / (values.length - 1);
+        Path path = new Path();
+        boolean drawing = false;
+        for (int i = 0; i < values.length; i++) {
+            if (Double.isNaN(values[i])) {
+                drawing = false;
+                continue;
+            }
+            double part = max > min ? (Math.min(values[i], max) - min) / (max - min) : 0.5;
+            float x = box.left + i * step, y = box.bottom - (float) part * (box.bottom - top);
+            if (drawing) path.lineTo(x, y);
+            else path.moveTo(x, y);
+            drawing = true;
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.4f);
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
     }
 
     private void price(Asset a, float w, float h) {
@@ -146,7 +204,7 @@ final class Draw {
     }
 
     private void list(List<Asset> assets, int count, float w, float h, long updated) {
-        write("Mi lista", PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
+        write(L.tr("Mi lista", "My list"), PAD, PAD + 10, 12, text, Paint.Align.LEFT, true);
         write(time(updated), w - PAD - 24, PAD + 10, 10, muted, Paint.Align.RIGHT, false);
         boolean mini = !cfg.mini.equals("none");
         float top = PAD + 18, rowMin = cfg.mini.equals("candle") ? 34 : 28;
@@ -268,6 +326,64 @@ final class Draw {
         if (cfg.bollinger) {
             for (double[] band : Calc.bollinger(closes, 20, 2)) {
                 stroke(curve(band, from, step, max, scale, r), 0xff8b5cf6, 1);
+            }
+        }
+        canvas.restore();
+        if (cfg.marks != null) marks(a.bars, from, step, max, scale, r, bottom);
+    }
+
+    private void marks(List<Bar> bars, int from, float step, double max, double scale, RectF r, float bottom) {
+        long[] times = new long[bars.size()];
+        for (int i = 0; i < times.length; i++) times[i] = bars.get(i).t;
+        long iv = Marks.intervalMs(cfg.interval);
+        canvas.save();
+        canvas.clipRect(r.left, r.top, r.right, bottom);
+        for (int k = 0; k < cfg.marks.length(); k++) {
+            try {
+                JSONObject d = cfg.marks.getJSONObject(k);
+                String kind = d.getString("kind");
+                JSONArray points = d.getJSONArray("points");
+                float[] x = new float[points.length()], at = new float[points.length()];
+                for (int i = 0; i < x.length; i++) {
+                    JSONObject point = points.getJSONObject(i);
+                    x[i] = r.left + (float) (Marks.index(times, iv, point.getLong("t")) - from + 0.5) * step;
+                    at[i] = y(point.getDouble("p"), max, scale, r);
+                }
+                int color = ACCENT;
+                try {
+                    color = Color.parseColor(d.getJSONObject("style").getString("color"));
+                } catch (IllegalArgumentException e) {
+                    // formato de color que Android no entiende
+                }
+                Path path = new Path();
+                if (kind.equals("hline")) {
+                    path.moveTo(r.left, at[0]);
+                    path.lineTo(r.right, at[0]);
+                } else if (kind.equals("vline")) {
+                    path.moveTo(x[0], r.top);
+                    path.lineTo(x[0], bottom);
+                } else if (kind.equals("text")) {
+                    write(d.optString("text"), x[0], at[0], 10, color, Paint.Align.LEFT, false);
+                } else if (kind.equals("rect")) {
+                    path.addRect(Math.min(x[0], x[1]), Math.min(at[0], at[1]), Math.max(x[0], x[1]),
+                            Math.max(at[0], at[1]), Path.Direction.CW);
+                } else if (kind.equals("fib")) {
+                    for (double level : new double[] {0, 0.236, 0.382, 0.5, 0.618, 0.786, 1}) {
+                        float h = at[0] + (float) (level * (at[1] - at[0]));
+                        path.moveTo(Math.min(x[0], x[1]), h);
+                        path.lineTo(r.right, h);
+                    }
+                } else {
+                    // tendencia, flecha y medida son el segmento; rayo y extendida lo prolongan
+                    float dx = x[1] - x[0], dy = at[1] - at[0];
+                    float back = kind.equals("extended") ? 1000 : 0;
+                    float ahead = kind.equals("extended") || kind.equals("ray") ? 1000 : 1;
+                    path.moveTo(x[0] - dx * back, at[0] - dy * back);
+                    path.lineTo(x[0] + dx * ahead, at[0] + dy * ahead);
+                }
+                stroke(path, color, 1.2f);
+            } catch (JSONException e) {
+                // un dibujo que no se entiende no impide pintar los demás
             }
         }
         canvas.restore();

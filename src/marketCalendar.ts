@@ -58,6 +58,9 @@ export function torontoTradingDay(time: number): boolean {
   return day !== 0 && day !== 6 && !holiday;
 }
 
+/** Fecha en Toronto (medianoche UTC) de un instante. */
+export const torontoDay = (time: number): number => Date.parse(TORONTO.format(time));
+
 /** Fecha (medianoche UTC) de la última sesión abierta hace al menos 20 min, el retraso de los datos. */
 export function lastSessionDay(now: number): number {
   // Restar las 9:50 deja en el día anterior todo lo previo a esa hora.

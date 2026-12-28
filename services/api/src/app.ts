@@ -15,7 +15,11 @@ function integer(params: URLSearchParams, name: string, min: number, max: number
   return value;
 }
 
-export function createApp(adapters: readonly Adapter[], alerts?: AlertStore): (request: Request) => Promise<Response> {
+export function createApp(
+  adapters: readonly Adapter[],
+  alerts?: AlertStore,
+  relay?: (url: URL) => Promise<Response>,
+): (request: Request) => Promise<Response> {
   const byId = new Map<string, Adapter>(adapters.map((a) => [a.id, a]));
   // Alpha Vantage y EODHD tienen muy pocas consultas al día: la búsqueda general no las gasta.
   const scarce: readonly Provider[] = ['alphavantage', 'eodhd'];
@@ -96,6 +100,7 @@ export function createApp(adapters: readonly Adapter[], alerts?: AlertStore): (r
       const handled = await alertRoute(request, url.pathname);
       if (handled) return handled;
       if (request.method !== 'GET') throw new ServiceError('not_found', 'Ruta desconocida');
+      if (relay && url.pathname.startsWith('/relay/')) return await relay(url);
       return Response.json(await route(url));
     } catch (error) {
       // Cualquier otro error podría llevar la URL del proveedor con la clave: no se devuelve.

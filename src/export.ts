@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -26,7 +27,7 @@ const toBase64 = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => reject(new Error('No se pudo leer el fichero'));
+    reader.onerror = () => reject(new Error(tr('No se pudo leer el fichero', 'Could not read the file')));
     reader.readAsDataURL(blob);
   });
 
@@ -79,7 +80,7 @@ export function mergeLayers(layers: readonly HTMLCanvasElement[]): HTMLCanvasEle
 export function downloadCanvasPng(canvas: HTMLCanvasElement, fileName: string): Promise<void> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) return reject(new Error('No se pudo generar el PNG'));
+      if (!blob) return reject(new Error(tr('No se pudo generar el PNG', 'Could not create the PNG')));
       downloadBlob(blob, fileName).then(resolve, reject);
     }, 'image/png');
   });

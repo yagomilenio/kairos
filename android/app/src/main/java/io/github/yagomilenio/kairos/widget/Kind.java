@@ -8,7 +8,8 @@ enum Kind {
     CHART(Widgets.Chart.class, 48, 1),
     LIST(Widgets.Watchlist.class, 30, 20),
     QUAD(Widgets.Quad.class, 26, 4),
-    STRIP(Widgets.Strip.class, 0, 4);
+    STRIP(Widgets.Strip.class, 0, 4),
+    VALUATION(Widgets.Valuations.class, 0, 1);
 
     final Class<?> provider;
     final int bars;

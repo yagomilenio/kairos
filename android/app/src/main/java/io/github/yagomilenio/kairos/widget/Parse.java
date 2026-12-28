@@ -29,9 +29,9 @@ final class Parse {
         JSONObject o = new JSONObject(body);
         if ("error".equals(o.optString("status"))) {
             int code = o.optInt("code");
-            if (code == 429) throw new ApiException("Sin cuota de Twelve Data", code);
-            if (code == 401) throw new ApiException("Clave no válida");
-            throw new ApiException("Sin datos", code);
+            if (code == 429) throw new ApiException(L.tr("Sin cuota de Twelve Data", "Twelve Data quota used up"), code);
+            if (code == 401) throw new ApiException(L.tr("Clave no válida", "Invalid key"));
+            throw new ApiException(L.tr("Sin datos", "No data"), code);
         }
         return o;
     }
@@ -39,7 +39,7 @@ final class Parse {
     /** Llegan de la más nueva a la más antigua; se devuelven en orden cronológico. */
     static List<Bar> series(String body) throws JSONException, ApiException {
         JSONArray rows = twelve(body).getJSONArray("values");
-        if (rows.length() == 0) throw new ApiException("Sin precios");
+        if (rows.length() == 0) throw new ApiException(L.tr("Sin precios", "No prices"));
         List<Bar> out = new ArrayList<>(rows.length());
         for (int i = rows.length() - 1; i >= 0; i--) {
             JSONObject r = rows.getJSONObject(i);
@@ -63,7 +63,7 @@ final class Parse {
         try {
             return f.parse(datetime).getTime();
         } catch (ParseException e) {
-            throw new JSONException("Fecha no válida: " + datetime);
+            throw new JSONException(L.tr("Fecha no válida: ", "Invalid date: ") + datetime);
         }
     }
 }

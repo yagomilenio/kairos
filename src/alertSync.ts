@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { ApiError, createClient, type KairosClient, type Provider } from '../packages/contract/src/client';
 import { timeoutSignal } from './abort';
-import { activeAlerts, markFired, type PriceAlert } from './alerts';
+import { activeAlerts, markFired, markServerChecked, type PriceAlert } from './alerts';
 import { apiUrl } from './apiSource';
 import { stockParts } from './stockSymbol';
 import { alertText, type AlertNotice } from './useAlerts';
@@ -56,7 +56,7 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
   let state = loadState(store, url);
   if (!state) {
     // Sin alertas activas no se registra nada en el servidor.
-    if (!activeAlerts(store).length) return [];
+    if (!activeAlerts(store).some((a) => !a.line)) return [];
     state = { url, token: (await connect().registerDevice()).token, ids: {} };
     // Si no se puede guardar el token, falla aquí en vez de crear alertas sin dueño.
     store.setItem(SYNC_KEY, JSON.stringify(state));
@@ -65,7 +65,8 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
   const save = () => store.setItem(SYNC_KEY, JSON.stringify(state));
   try {
     const remote = new Map((await client.listAlerts()).map((a) => [a.id, a]));
-    const active = activeAlerts(store);
+    // las de línea no van al servidor: solo admite un nivel fijo
+    const active = activeAlerts(store).filter((a) => !a.line);
     const fired: PriceAlert[] = [];
     const times: Record<string, number> = {};
     for (const a of active) {
@@ -75,6 +76,12 @@ export async function syncAlerts(store: Store, url: string, connect: (token?: st
       fired.push({ ...a, firedAt: at });
     }
     if (fired.length) markFired(store, times);
+    const checked: Record<string, number> = {};
+    for (const a of active) {
+      const at = remote.get(state.ids[a.id])?.checkedAt;
+      if (at !== undefined) checked[a.id] = at;
+    }
+    markServerChecked(store, checked);
 
     const pending = active.filter((a) => !(a.id in times));
     const ids: Record<string, string> = {};
@@ -117,10 +124,12 @@ export function useServerAlerts() {
     const round = async () => {
       const fired = await syncAlerts(localStorage, url, connect);
       const fresh = fired.filter((a) => !shown.has(a.id));
-      if (stopped || !fresh.length) return;
+      if (stopped) return;
+      // Siempre: hay que releer la hora de la última comprobación.
+      window.dispatchEvent(new Event(ALERTS_FIRED));
+      if (!fresh.length) return;
       for (const a of fresh) shown.add(a.id);
       setNotices((n) => [...n, ...fresh.map((a) => ({ id: a.id, text: alertText(a) }))]);
-      window.dispatchEvent(new Event(ALERTS_FIRED));
       window.dispatchEvent(new Event(ALERTS_SAVED));
     };
     const run = async () => {

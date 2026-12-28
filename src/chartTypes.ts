@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import type { Candle } from './indicators';
 
 /** Formas de representar la serie principal. */
@@ -7,11 +8,11 @@ export type ChartType = (typeof CHART_TYPES)[number];
 export const DEFAULT_CHART_TYPE: ChartType = 'candles';
 
 export const CHART_TYPE_LABELS: Record<ChartType, string> = {
-  candles: 'Velas',
+  candles: tr('Velas', 'Candles'),
   heikin: 'Heikin Ashi',
-  bars: 'Barras',
-  line: 'Línea',
-  area: 'Área',
+  bars: tr('Barras', 'Bars'),
+  line: tr('Línea', 'Line'),
+  area: tr('Área', 'Area'),
   baseline: 'Baseline',
 };
 
@@ -67,7 +68,7 @@ export function baselinePrice(bars: readonly Candle[], window: number = INITIAL_
 /** Indicadores con panel propio bajo el precio, en el orden en que se crean. */
 const SUB_PANES = [
   ['rsi', 'RSI'], ['macd', 'MACD'], ['kdj', 'KDJ'], ['atr', 'ATR'], ['cci', 'CCI'],
-  ['willr', 'Williams %R'], ['momentum', 'Momentum'], ['stoch', 'Estocástico'], ['adx', 'ADX'],
+  ['willr', 'Williams %R'], ['momentum', 'Momentum'], ['stoch', tr('Estocástico', 'Stochastic')], ['adx', 'ADX'],
 ] as const;
 
 export const subPaneLabels = (on: Partial<Record<(typeof SUB_PANES)[number][0], boolean>>): string[] =>
