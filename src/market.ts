@@ -4,11 +4,11 @@ import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { apiCandles, usesApi } from './apiSource';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
-import { apiToken } from './apiTransport';
+import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
 import { CA_STOCK_PREFIX, isStockSymbol } from './stockSymbol';
-import { fetchStockCandles, isStockInterval, PermanentError } from './twelvedata';
+import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
 
 export const STOCK_POLL_MS = 60_000;
 
@@ -23,9 +23,9 @@ export const intervalsFor = (symbol: string): readonly Interval[] => {
 /** La temporalidad pedida o, si la fuente no la tiene (12h en acciones), la diaria. */
 export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
 
-/** Las claves de proveedor las pone el servidor: aquí basta con el token de la API. */
+/** La clave de Twelve Data del usuario, si la tiene. */
 export function stockKey(): string {
-  return apiToken();
+  return getKey(TWELVE_KEY_STORAGE);
 }
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {

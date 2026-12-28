@@ -26,8 +26,9 @@ final class Toronto {
         String base = Store.apiUrl(c);
         if (base.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
         String token = Store.apiToken(c);
-        // al cambiar de servidor o de token, los fallos guardados dejan de contar
-        String key = base + " " + token;
+        String own = Store.keys(c).optString(KEY_NAME);
+        // al cambiar de servidor, token o clave, los fallos guardados dejan de contar
+        String key = base + " " + token + " " + own;
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "eodhd.json"));
         JSONObject state;
         try {
@@ -37,7 +38,8 @@ final class Toronto {
         }
         Eodhd.useKey(state, key);
         // EODHD escribe con guion las clases de acciones: RCI.B es RCI-B.TO
-        String url = Api.relay(base, "eodhd") + "/real-time/" + Uri.encode(ticker.replace('.', '-')) + ".TO?fmt=json";
+        String url = Api.relay(base, "eodhd") + "/real-time/" + Uri.encode(ticker.replace('.', '-')) + ".TO?fmt=json"
+                + (own.isEmpty() ? "" : "&api_token=" + Uri.encode(own));
         Eodhd.Source source = () -> {
             try {
                 return Api.download(url, token);

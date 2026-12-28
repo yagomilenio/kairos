@@ -62,7 +62,8 @@ final class Alpha {
         String base = Store.apiUrl(c);
         if (base.isEmpty()) throw new ApiException(L.tr("Falta el servidor", "Missing server"));
         String token = Store.apiToken(c);
-        String key = base + " " + token;
+        String own = Store.keys(c).optString(KEY_NAME);
+        String key = base + " " + token + " " + own;
         AtomicFile file = new AtomicFile(new File(c.getFilesDir(), "alphavantage.json"));
         JSONObject state;
         try {
@@ -71,7 +72,8 @@ final class Alpha {
             state = new JSONObject();
         }
         String url = Api.relay(base, "alphavantage") + "/query?function=TIME_SERIES_DAILY&symbol="
-                + Uri.encode(ticker.replace('.', '-')) + ".TRT";
+                + Uri.encode(ticker.replace('.', '-')) + ".TRT"
+                + (own.isEmpty() ? "" : "&apikey=" + Uri.encode(own));
         Close close = get(state, ticker, now, key, () -> Api.download(url, token), s -> {
             FileOutputStream stream = file.startWrite();
             try {

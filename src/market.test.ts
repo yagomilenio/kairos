@@ -44,7 +44,7 @@ describe('sondeo de acciones', () => {
     vi.useFakeTimers();
     fetch.mockReset().mockResolvedValue([candle]);
     vi.stubGlobal('document', { hidden: false });
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k.includes('alphavantage') ? null : 'clave') });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k.includes('alphavantage') || k.includes('twelvedata') ? null : 'clave') });
   });
   afterEach(() => {
     vi.useRealTimers();

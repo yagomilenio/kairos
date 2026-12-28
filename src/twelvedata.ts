@@ -2,6 +2,7 @@ import { tr } from './i18n';
 /** Acciones de EE. UU. y de Toronto (TSX) con Twelve Data. La clave la pone cada usuario y solo se guarda en su navegador. */
 import { timeoutSignal } from './abort';
 import { apiFetch, relayUrl } from './apiTransport';
+import { getKey } from './keys';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { limitKind, withLimit } from './rateLimit';
@@ -62,6 +63,8 @@ export function parseStockSearch(body: unknown): StockMatch[] {
 
 export async function searchStocks(query: string, signal?: AbortSignal): Promise<StockMatch[]> {
   const p = new URLSearchParams({ symbol: query, outputsize: '30' });
+  const key = getKey(TWELVE_KEY_STORAGE);
+  if (key) p.set('apikey', key);
   const res = await apiFetch(`${TWELVE_REST}/symbol_search?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Twelve Data ${res.status}`);
   const body = (await res.json()) as { status?: string; message?: string } | null;

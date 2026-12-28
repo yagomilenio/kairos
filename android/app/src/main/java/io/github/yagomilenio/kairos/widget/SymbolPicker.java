@@ -160,8 +160,10 @@ final class SymbolPicker {
         pending = () -> new Thread(() -> {
             List<Search.Hit> found = new ArrayList<>();
             try {
+                String own = Store.twelveKey(activity);
                 JSONArray rows = new JSONObject(Api.download(
-                        Api.relay(Store.apiUrl(activity), "twelvedata") + "/symbol_search?outputsize=30&symbol=" + Uri.encode(q),
+                        Api.relay(Store.apiUrl(activity), "twelvedata") + "/symbol_search?outputsize=30&symbol=" + Uri.encode(q)
+                                + (own.isEmpty() ? "" : "&apikey=" + Uri.encode(own)),
                         Store.apiToken(activity))).getJSONArray("data");
                 List<String> seen = new ArrayList<>();
                 for (int i = 0; i < rows.length(); i++) {

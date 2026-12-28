@@ -4,7 +4,9 @@ import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
-import { PermanentError } from './twelvedata';
+import { PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
+import { usesAlpha } from './alphavantage';
+import { getKey } from './keys';
 import { API_TOKEN_STORAGE, apiToken, apiUrl } from './apiTransport';
 
 const TIMEOUT_MS = 20_000;
@@ -15,7 +17,9 @@ const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restrict
 export { API_TOKEN_STORAGE, apiToken, apiUrl };
 
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
-export const usesApi = (symbol: string): boolean => apiUrl() !== '' && stockParts(symbol) !== null;
+export const usesApi = (symbol: string): boolean =>
+  // con clave propia se va por el relé, que la respeta
+  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol);
 
 function providers(symbol: string, interval: Interval): Provider[] {
   const canada = stockParts(symbol)?.country === 'Canada';

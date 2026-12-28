@@ -1,7 +1,7 @@
 import { syncAvailable } from './google-auth';
 import { lang, setLang, tr, type Lang } from './i18n';
 import { Legal } from './Legal';
-import { ApiTokenForm } from './StockKeyForm';
+import { ApiTokenForm, ProviderKeyForms } from './StockKeyForm';
 import { usePanelFocus } from './usePanelFocus';
 
 interface Props {
@@ -52,6 +52,7 @@ export function SettingsPanel({ onTokenSaved, sync, onSync, signedIn, onSignOut,
       <h3>{tr('Servidor propio', 'Your server')}</h3>
       <div className="settings-block">
         <ApiTokenForm onSaved={onTokenSaved} />
+        <ProviderKeyForms onSaved={onTokenSaved} />
       </div>
       <Legal />
     </section>
