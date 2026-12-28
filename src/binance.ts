@@ -1,8 +1,8 @@
 import { timeoutSignal } from './abort';
+import { apiFetch, apiSocket, relayUrl } from './apiTransport';
 import type { Candle } from './indicators';
 
-export const BINANCE_REST = 'https://data-api.binance.vision';
-export const BINANCE_WS = 'wss://data-stream.binance.vision';
+export const BINANCE_REST = relayUrl('binance');
 
 export const INTERVALS = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d', '1w', '1M', '1y'] as const;
 export type Interval = (typeof INTERVALS)[number];
@@ -71,7 +71,7 @@ export async function fetchKlines(
   endTime?: number,
   signal?: AbortSignal,
 ): Promise<Candle[]> {
-  const res = await fetch(klinesUrl(symbol, interval, limit, endTime), { signal: timeoutSignal(20_000, signal) });
+  const res = await apiFetch(klinesUrl(symbol, interval, limit, endTime), { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Binance ${res.status}: ${await res.text().catch(() => '')}`);
   const rows = (await res.json()) as RawKline[];
   return rows.map(parseKline);
@@ -144,7 +144,7 @@ export interface StreamOptions {
  */
 export function openKlineStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   const silenceMs = opts.silenceMs ?? 60_000;
-  const url = `${BINANCE_WS}/ws/${symbol.toLowerCase()}@kline_${interval}`;
+  const path = `ws/${symbol.toLowerCase()}@kline_${interval}`;
   let ws: WebSocket | null = null;
   let stopped = false;
   let attempt = 0;
@@ -159,7 +159,7 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
   const connect = () => {
     if (stopped) return;
     opts.onStatus?.(attempt === 0 ? 'connecting' : 'reconnecting');
-    ws = new WebSocket(url);
+    ws = apiSocket(path);
     ws.onopen = () => {
       if (stopped) return;
       const recovered = attempt > 0;

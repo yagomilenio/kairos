@@ -1,17 +1,18 @@
-/** Acciones a través del backend opcional (VITE_API_URL). Sin él, o si falla, se usa la clave del usuario (BYOK). */
+/** Acciones a través de la API (VITE_API_URL): las claves de proveedor las pone el servidor. */
 import { ApiError, createClient, type Provider } from '../packages/contract/src/client';
 import { timeoutSignal } from './abort';
 import type { Interval } from './binance';
 import type { Candle } from './indicators';
 import { stockParts } from './stockSymbol';
 import { PermanentError } from './twelvedata';
+import { API_TOKEN_STORAGE, apiToken, apiUrl } from './apiTransport';
 
 const TIMEOUT_MS = 20_000;
 const DAILY_UP: readonly string[] = ['1d', '1w', '1M', '1y'];
 /** Repetir la petición no cambia estas respuestas. */
-const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured'];
+const PERMANENT: readonly string[] = ['bad_request', 'not_found', 'plan_restricted', 'not_configured', 'forbidden'];
 
-export const apiUrl = (): string => import.meta.env.VITE_API_URL ?? '';
+export { API_TOKEN_STORAGE, apiToken, apiUrl };
 
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
 export const usesApi = (symbol: string): boolean => apiUrl() !== '' && stockParts(symbol) !== null;
@@ -35,7 +36,7 @@ async function firstOf<T>(list: Provider[], call: (provider: Provider) => Promis
   throw failure;
 }
 
-const client = () => createClient({ baseUrl: apiUrl() });
+const client = () => createClient({ baseUrl: apiUrl(), apiToken: apiToken() });
 
 export function apiCandles(symbol: string, interval: Interval, limit: number, before?: number, signal?: AbortSignal): Promise<Candle[]> {
   return firstOf(
@@ -49,20 +50,10 @@ export function apiCandles(symbol: string, interval: Interval, limit: number, be
   );
 }
 
-export function apiQuote(symbol: string, signal?: AbortSignal) {
+export function apiQuote(symbol: string, signal?: AbortSignal, only?: Provider) {
   return firstOf(
-    providers(symbol, '1d'),
+    only ? [only] : providers(symbol, '1d'),
     async (provider) => ({ ...(await client().quote({ provider, symbol }, timeoutSignal(TIMEOUT_MS, signal))), provider }),
     signal,
   );
-}
-
-/** La API primero; si falla y hay clave propia, se usa esa. */
-export async function withFallback<T>(api: () => Promise<T>, own: (() => Promise<T>) | null, signal?: AbortSignal): Promise<T> {
-  try {
-    return await api();
-  } catch (e) {
-    if (signal?.aborted || !own) throw e;
-    return own();
-  }
 }

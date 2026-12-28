@@ -2,13 +2,15 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { ALERT_QUERIES, DEFAULT_LIMITS, createAlertStore, startAlertChecks } from './alerts';
 import { createApp } from './app';
 import { createProviderFetch } from './budget';
-import { corsOrigins, createHandler, positiveInt } from './http';
+import { accessToken, corsOrigins, createHandler, positiveInt } from './http';
 import { createLimiter } from './limit';
 import { createAlphaVantage } from './providers/alphavantage';
 import { createBinance } from './providers/binance';
 import { createCoinGecko } from './providers/coingecko';
 import { createEodhd } from './providers/eodhd';
 import { createTwelveData } from './providers/twelvedata';
+import { createRelay } from './relay';
+import { createStreamTunnel } from './stream';
 
 const env = process.env;
 
@@ -23,13 +25,20 @@ const keys = {
   alphavantage: env.ALPHAVANTAGE_API_KEY,
 };
 
+const fetches = {
+  binance: upstream('BINANCE', 100_000, 5),
+  coingecko: upstream('COINGECKO', 300, 60),
+  twelvedata: upstream('TWELVEDATA', 700, 60),
+  eodhd: upstream('EODHD', 18, 900),
+  alphavantage: upstream('ALPHAVANTAGE', 23, 3_600),
+};
+
 const adapters = [
-  createBinance({ fetch: upstream('BINANCE', 100_000, 5) }),
-  createCoinGecko({ key: keys.coingecko, fetch: upstream('COINGECKO', 300, 60) }),
-  createTwelveData({ key: keys.twelvedata, fetch: upstream('TWELVEDATA', 700, 60) }),
-  createEodhd({ key: keys.eodhd, fetch: upstream('EODHD', 18, 900) }),
-  // El adaptador ya guarda sus respuestas durante horas.
-  createAlphaVantage({ key: keys.alphavantage, fetch: upstream('ALPHAVANTAGE', 23, 0) }),
+  createBinance({ fetch: fetches.binance }),
+  createCoinGecko({ key: keys.coingecko, fetch: fetches.coingecko }),
+  createTwelveData({ key: keys.twelvedata, fetch: fetches.twelvedata }),
+  createEodhd({ key: keys.eodhd, fetch: fetches.eodhd }),
+  createAlphaVantage({ key: keys.alphavantage, fetch: fetches.alphavantage }),
 ];
 const alerts = createAlertStore({
   file: env.ALERTS_FILE,
@@ -42,12 +51,23 @@ const alerts = createAlertStore({
     Object.entries(ALERT_QUERIES).map(([id, q]) => [id, positiveInt(env, `ALERTS_DAILY_${id.toUpperCase()}`, q.perDay)]),
   ),
 });
-const app = createApp(adapters, alerts);
+const relay = createRelay({
+  binance: { fetch: fetches.binance },
+  coingecko: { fetch: fetches.coingecko, key: keys.coingecko },
+  twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
+  eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
+  alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
+});
+const app = createApp(adapters, alerts, relay);
 startAlertChecks(alerts, new Map(adapters.map((a) => [a.id, a])), positiveInt(env, 'ALERTS_CHECK_SECONDS', 0));
 
+// Solo local salvo que se pida otra cosa con HOST.
+const host = env.HOST ?? '127.0.0.1';
+const token = accessToken(env, Object.values(keys).some(Boolean), host);
 const handle = createHandler({
+  token,
   app,
-  allow: createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 60)),
+  allow: createLimiter(positiveInt(env, 'RATE_LIMIT_PER_MINUTE', 600)),
   origins: corsOrigins(env, Object.values(keys).some(Boolean)),
   proxyHops: positiveInt(env, 'TRUSTED_PROXY_HOPS', 0),
 });
@@ -68,6 +88,7 @@ const server = createServer((req, res) => {
     .then((body) => handle({
     body,
     authorization: req.headers.authorization,
+    apiToken: req.headers['x-api-token']?.toString(),
     method: req.method ?? 'GET',
     path: req.url ?? '/',
     remoteAddress: req.socket.remoteAddress ?? '',
@@ -83,7 +104,7 @@ const server = createServer((req, res) => {
     });
 });
 
-// Solo local salvo que se pida otra cosa con HOST.
-const host = env.HOST ?? '127.0.0.1';
+server.on('upgrade', createStreamTunnel({ token }));
+
 const port = positiveInt(env, 'PORT', 8787);
 server.listen(port, host, () => console.log(`Kairos API en http://${host}:${port}`));

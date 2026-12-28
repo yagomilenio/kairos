@@ -2,8 +2,10 @@
 import { tr } from './i18n';
 import { timeoutSignal } from './abort';
 import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
-import { apiQuote, usesApi, withFallback } from './apiSource';
+import { apiQuote, usesApi } from './apiSource';
+import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
+import { lastSessionDay, torontoDay } from './marketCalendar';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
@@ -70,25 +72,33 @@ async function alphaQuote(symbol: string): Promise<Quote> {
   return quote;
 }
 
-/** El plan de EODHD va con retraso: más de cuatro días (fin de semana largo) ya es un dato antiguo. */
-const API_STALE_MS = 4 * 86_400_000;
-
 async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
-  const q = await apiQuote(symbol, signal);
+  const first = await apiQuote(symbol, signal);
+  const delayed = readApiQuote(first);
+  if (first.provider !== 'eodhd' || !delayed.stale) return delayed;
+  // EODHD atrasado: el cierre de Alpha Vantage solo lo sustituye si es posterior
+  const close = await apiQuote(symbol, signal, 'alphavantage').then(readApiQuote).catch(() => null);
+  return close && close.time! > delayed.time! ? close : delayed;
+}
+
+function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
   if (q.changePercent === undefined) throw new Error(tr('La API no da la variación de este valor', 'The API has no price change for this symbol'));
   const quote: Quote = { price: q.price, changePct: q.changePercent };
   if (q.provider === 'eodhd' || q.provider === 'alphavantage') {
     quote.source = q.provider === 'eodhd' ? 'eodhd' : 'alpha';
     quote.time = q.time;
-    if (Date.now() - q.time > API_STALE_MS) quote.stale = true;
+    // Alpha Vantage fecha el cierre a medianoche UTC; EODHD da el instante, que se pasa a fecha de Toronto.
+    const day = q.provider === 'eodhd' ? torontoDay(q.time) : q.time;
+    if (day < lastSessionDay(Date.now())) {
+      quote.stale = true;
+      quote.pending = true;
+    }
   }
   return quote;
 }
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
-  if (!usesApi(symbol)) return ownQuote(symbol, key, signal, maxAgeMs);
-  const own = key || usesAlpha(symbol) || usesEodhd(symbol) ? () => ownQuote(symbol, key, signal, maxAgeMs) : null;
-  return withFallback(() => quoteFromApi(symbol, signal), own, signal);
+  return usesApi(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 
 async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {
@@ -122,7 +132,7 @@ async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAge
   const quote = await withLimit<Quote>(
     key,
     async () => {
-      const res = await fetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
+      const res = await apiFetch(`${TWELVE_REST}/quote?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
       // El cuerpo de un 5xx puede ser HTML: se lanza antes de leerlo.
       if (res.status >= 500) throw new Error(`Twelve Data ${res.status}`);
       const body = (await res.json()) as Body | null;

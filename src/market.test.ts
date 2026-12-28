@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchOlderCandles, OLDER_RETRY_MS, openCandleStream, STOCK_POLL_MS } from './market';
-import { fetchStockCandles, parseSeries, PermanentError } from './twelvedata';
+import { apiCandles } from './apiSource';
+import { parseSeries, PermanentError } from './twelvedata';
 
-vi.mock('./twelvedata', async (original) => ({ ...(await original<typeof import('./twelvedata')>()), fetchStockCandles: vi.fn() }));
+vi.mock('./apiSource', async (original) => ({ ...(await original<typeof import('./apiSource')>()), apiCandles: vi.fn() }));
 
 describe('fetchOlderCandles', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -36,7 +37,7 @@ describe('fetchOlderCandles', () => {
 
 describe('sondeo de acciones', () => {
   const candle = { time: 1, open: 1, high: 1, low: 1, close: 1, volume: 1 };
-  const fetch = vi.mocked(fetchStockCandles);
+  const fetch = vi.mocked(apiCandles);
   const open = () => openCandleStream('US:AAPL', '1d', { onEvent: () => {} });
 
   beforeEach(() => {

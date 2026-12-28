@@ -1,0 +1,48 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createRelay, type Upstream } from './relay';
+
+const setup = (key: string | undefined, body = '{}') => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
+  const upstream: Upstream = { fetch, key };
+  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream });
+  return { fetch, call: (path: string) => relay(new URL(`http://localhost/relay/${path}`)) };
+};
+
+describe('relé', () => {
+  it('cambia la clave del cliente por la del servidor', async () => {
+    const { fetch, call } = setup('secreta');
+    await call('twelvedata/quote?symbol=AAPL&apikey=ajena');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.twelvedata.com/quote?symbol=AAPL&apikey=secreta');
+  });
+
+  it('deja pasar el último precio de Binance', async () => {
+    const { fetch, call } = setup(undefined);
+    await call('binance/api/v3/ticker/price?symbol=BTCUSDT');
+    expect(fetch.mock.calls[0][0]).toBe('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT');
+  });
+
+  it('no devuelve la clave aunque el proveedor la repita', async () => {
+    const { call } = setup('secreta', '{"Information":"your key secreta"}');
+    const res = await call('alphavantage/query?function=TIME_SERIES_DAILY&symbol=SHOP.TRT');
+    expect(await res.text()).toBe('{"Information":"your key ***"}');
+  });
+
+  it.each([
+    'otro/quote',
+    'constructor/quote',
+    'binance/api/v3/account',
+    'twelvedata/earnings?symbol=AAPL',
+    'twelvedata/quote?symbol=AAPL,MSFT',
+    'alphavantage/query?function=OVERVIEW',
+    'eodhd/real-time/AAPL.US',
+  ])('rechaza %s sin llamar al proveedor', async (path) => {
+    const { fetch, call } = setup('secreta');
+    await expect(call(path)).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sin clave en el servidor responde not_configured', async () => {
+    const { call } = setup(undefined);
+    await expect(call('twelvedata/quote?symbol=AAPL')).rejects.toMatchObject({ code: 'not_configured' });
+  });
+});

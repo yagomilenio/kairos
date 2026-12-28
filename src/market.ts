@@ -1,30 +1,31 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
-import { apiCandles, usesApi, withFallback } from './apiSource';
+import { apiCandles, usesApi } from './apiSource';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
-import { getKey } from './keys';
+import { apiToken } from './apiTransport';
 import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
 import { CA_STOCK_PREFIX, isStockSymbol } from './stockSymbol';
-import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
+import { fetchStockCandles, isStockInterval, PermanentError } from './twelvedata';
 
 export const STOCK_POLL_MS = 60_000;
 
 /** Temporalidades que ofrece la fuente del símbolo. */
 export const intervalsFor = (symbol: string): readonly Interval[] => {
   if (usesAlpha(symbol)) return ALPHA_INTERVALS;
-  // Por la API, Toronto sin clave propia solo tiene diario o superior.
-  if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX) && !stockKey()) return ALPHA_INTERVALS;
+  // Por la API, Toronto solo tiene diario o superior.
+  if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX)) return ALPHA_INTERVALS;
   return isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS;
 };
 
 /** La temporalidad pedida o, si la fuente no la tiene (12h en acciones), la diaria. */
 export const fitInterval = (symbol: string, interval: Interval): Interval => (intervalsFor(symbol).includes(interval) ? interval : '1d');
 
+/** Las claves de proveedor las pone el servidor: aquí basta con el token de la API. */
 export function stockKey(): string {
-  return getKey(TWELVE_KEY_STORAGE);
+  return apiToken();
 }
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {
@@ -37,9 +38,7 @@ function directCandles(symbol: string, interval: Interval, limit: number, signal
 }
 
 export function fetchCandles(symbol: string, interval: Interval, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
-  if (!usesApi(symbol)) return directCandles(symbol, interval, limit, signal);
-  const own = usesAlpha(symbol) || stockKey() ? () => directCandles(symbol, interval, limit, signal) : null;
-  return withFallback(() => apiCandles(symbol, interval, limit, undefined, signal), own, signal);
+  return usesApi(symbol) ? apiCandles(symbol, interval, limit, undefined, signal) : directCandles(symbol, interval, limit, signal);
 }
 
 /** Espera antes de volver a pedir un tramo que falló. */
@@ -56,12 +55,7 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
   const id = JSON.stringify([symbol, interval, firstTime, isStockSymbol(symbol) ? stockKey() : '']);
   let rows = olderCache.get(id);
   if (!rows) {
-    rows = usesApi(symbol)
-      ? withFallback(
-          () => apiCandles(symbol, interval, 1000, firstTime),
-          usesAlpha(symbol) || stockKey() ? () => requestOlder(symbol, interval, firstTime) : null,
-        )
-      : requestOlder(symbol, interval, firstTime);
+    rows = usesApi(symbol) ? apiCandles(symbol, interval, 1000, firstTime) : requestOlder(symbol, interval, firstTime);
     olderCache.set(id, rows);
     rows.catch(() => setTimeout(() => olderCache.delete(id), OLDER_RETRY_MS));
   }

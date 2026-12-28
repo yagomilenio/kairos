@@ -1,4 +1,5 @@
 import { timeoutSignal } from './abort';
+import { apiFetch } from './apiTransport';
 import { BINANCE_REST } from './binance';
 
 export interface Market {
@@ -75,7 +76,7 @@ export function parseMarkets(rows: readonly MiniTicker[]): Market[] {
 }
 
 export async function fetchMarkets(signal?: AbortSignal): Promise<Market[]> {
-  const res = await fetch(`${BINANCE_REST}/api/v3/ticker/24hr?type=MINI`, { signal: timeoutSignal(20_000, signal) });
+  const res = await apiFetch(`${BINANCE_REST}/api/v3/ticker/24hr?type=MINI`, { signal: timeoutSignal(20_000, signal) });
   if (!res.ok) throw new Error(`Binance ${res.status}`);
   return parseMarkets((await res.json()) as MiniTicker[]);
 }
