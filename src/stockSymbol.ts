@@ -33,6 +33,8 @@ export interface StockMatch {
   symbol: string;
   ticker: string;
   name: string;
+  /** Bolsa donde cotiza; la entrada genérica no la conoce. */
+  exchange?: string;
   /** Sin indicar, es una acción. */
   kind?: 'ETF' | 'Fondo';
 }

@@ -155,6 +155,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
           {results.map((m, i) => (
             <li
               key={m.symbol}
+              className={'ticker' in m ? 'stock' : undefined}
               id={`search-${m.symbol}`}
               role="option"
               aria-selected={i === active}
@@ -171,8 +172,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
                     <strong>{m.ticker}</strong>
                   </span>
                   <span className="muted name">{m.name}</span>
-                  <span />
-                  <span className="muted num">{(m.kind === 'Fondo' ? tr('Fondo', 'Fund') : (m.kind ?? tr('Acción', 'Stock'))) + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : '')}</span>
+                  <span className="muted num">{(m.kind === 'Fondo' ? tr('Fondo', 'Fund') : (m.kind ?? tr('Acción', 'Stock'))) + (m.symbol.startsWith(CA_STOCK_PREFIX) ? ' · Toronto' : m.exchange ? ` · ${m.exchange}` : '')}</span>
                 </>
               ) : (
                 <>

@@ -131,11 +131,17 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .search-results li { display: grid; grid-template-columns: 110px 1fr 90px 70px; gap: 8px; padding: 9px 14px; cursor: pointer; }
 .search-results li[aria-selected='true'] { background: var(--selected); }
 .search-results li.empty { display: block; cursor: default; }
+.search-results li.stock { grid-template-columns: 110px 1fr auto; }
 .search-results .num { text-align: right; font-variant-numeric: tabular-nums; }
 .search-results .muted { color: var(--muted); }
 .search-results .pos { color: var(--up); }
 .search-results .neg { color: var(--down); }
-@media (max-width: 480px) { .search-results .name { display: none; } .search-results li { grid-template-columns: 1fr 90px 70px; } }
+@media (max-width: 480px) {
+  .search-results .name { display: none; }
+  .search-results li { grid-template-columns: 1fr 90px 70px; }
+  .search-results li.stock { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .search-results li.stock .name { display: block; grid-row: 2; grid-column: 1 / -1; }
+}
 
 /* ---------- pantallas estrechas ---------- */
 @media (max-width: 720px) {

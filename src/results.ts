@@ -3,29 +3,34 @@ import { tr } from './i18n';
 import type { Market } from './search';
 import { CA_STOCK_PREFIX, STOCK_PREFIX, type StockMatch } from './stockSymbol';
 
-const stock = (ticker: string, name: string, prefix = STOCK_PREFIX): StockMatch => ({ symbol: `${prefix}${ticker}`, ticker, name });
-const etf = (ticker: string, name: string): StockMatch => ({ ...stock(ticker, name), kind: 'ETF' });
+const stock = (ticker: string, name: string, exchange?: string, prefix = STOCK_PREFIX): StockMatch => ({
+  symbol: `${prefix}${ticker}`,
+  ticker,
+  name,
+  ...(exchange && { exchange }),
+});
+const etf = (ticker: string, name: string, exchange: string): StockMatch => ({ ...stock(ticker, name, exchange), kind: 'ETF' });
 
 /** Lista fija: sin clave no hay buscador de acciones. Las tres primeras se muestran sin escribir nada. */
 export const STOCKS: StockMatch[] = [
-  stock('AAPL', 'Apple'),
-  stock('MSFT', 'Microsoft'),
-  stock('NVDA', 'NVIDIA'),
-  stock('GOOGL', 'Alphabet (Google)'),
-  stock('AMZN', 'Amazon'),
-  stock('META', 'Meta Platforms'),
-  stock('TSLA', 'Tesla'),
-  stock('AMD', 'Advanced Micro Devices'),
-  stock('PLTR', 'Palantir'),
-  stock('NFLX', 'Netflix'),
-  stock('INTC', 'Intel'),
-  stock('JPM', 'JPMorgan Chase'),
-  stock('V', 'Visa'),
-  stock('KO', 'Coca-Cola'),
-  stock('DIS', 'Walt Disney'),
-  etf('SPY', 'SPDR S&P 500 ETF'),
-  etf('QQQ', 'Invesco QQQ (Nasdaq 100)'),
-  stock('FFH', 'Fairfax Financial Holdings (Toronto)', CA_STOCK_PREFIX),
+  stock('AAPL', 'Apple', 'NASDAQ'),
+  stock('MSFT', 'Microsoft', 'NASDAQ'),
+  stock('NVDA', 'NVIDIA', 'NASDAQ'),
+  stock('GOOGL', 'Alphabet (Google)', 'NASDAQ'),
+  stock('AMZN', 'Amazon', 'NASDAQ'),
+  stock('META', 'Meta Platforms', 'NASDAQ'),
+  stock('TSLA', 'Tesla', 'NASDAQ'),
+  stock('AMD', 'Advanced Micro Devices', 'NASDAQ'),
+  stock('PLTR', 'Palantir', 'NASDAQ'),
+  stock('NFLX', 'Netflix', 'NASDAQ'),
+  stock('INTC', 'Intel', 'NASDAQ'),
+  stock('JPM', 'JPMorgan Chase', 'NYSE'),
+  stock('V', 'Visa', 'NYSE'),
+  stock('KO', 'Coca-Cola', 'NYSE'),
+  stock('DIS', 'Walt Disney', 'NYSE'),
+  etf('SPY', 'SPDR S&P 500 ETF', 'NYSE'),
+  etf('QQQ', 'Invesco QQQ (Nasdaq 100)', 'NASDAQ'),
+  stock('FFH', 'Fairfax Financial Holdings (Toronto)', 'TSX', CA_STOCK_PREFIX),
 ];
 
 export const POPULAR_STOCKS = STOCKS.slice(0, 3);
