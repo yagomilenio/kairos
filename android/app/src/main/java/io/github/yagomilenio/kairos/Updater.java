@@ -1,5 +1,6 @@
 package io.github.yagomilenio.kairos;
 
+import io.github.yagomilenio.kairos.widget.L;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -43,7 +44,7 @@ public class Updater extends Plugin {
             result.put("versionCode", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode);
             call.resolve(result);
         } catch (Exception e) {
-            call.reject("No se pudo leer la versión instalada", e);
+            call.reject(L.tr("No se pudo leer la versión instalada", "Could not read the installed version"), e);
         }
     }
 
@@ -51,7 +52,7 @@ public class Updater extends Plugin {
     public void install(PluginCall call) {
         String url = call.getString("url");
         if (!UpdateUrl.isAllowed(url)) {
-            call.reject("URL de descarga no válida");
+            call.reject(L.tr("URL de descarga no válida", "Invalid download URL"));
             return;
         }
         // Desde Android 8 cada app necesita permiso para instalar otras. La primera vez
@@ -63,7 +64,7 @@ public class Updater extends Plugin {
             );
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(settings);
-            call.reject("Falta el permiso para instalar actualizaciones", "PERMISSION");
+            call.reject(L.tr("Falta el permiso para instalar actualizaciones", "Permission to install updates is missing"), "PERMISSION");
             return;
         }
         Download job = new Download();
@@ -76,17 +77,17 @@ public class Updater extends Plugin {
                 intent.setDataAndType(uri, "application/vnd.android.package-archive");
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (job.unlessCancelled(() -> getContext().startActivity(intent))) call.resolve();
-                else call.reject("Descarga cancelada", "CANCELLED");
+                else call.reject(L.tr("Descarga cancelada", "Download cancelled"), "CANCELLED");
             } catch (Exception e) {
-                if (job.isCancelled()) call.reject("Descarga cancelada", "CANCELLED");
-                else call.reject("No se pudo descargar la actualización", e);
+                if (job.isCancelled()) call.reject(L.tr("Descarga cancelada", "Download cancelled"), "CANCELLED");
+                else call.reject(L.tr("No se pudo descargar la actualización", "Could not download the update"), e);
             }
         }).start();
     }
 
     private File download(String url, Download job) throws Exception {
         File dir = new File(getContext().getCacheDir(), "updates");
-        if (!dir.exists() && !dir.mkdirs()) throw new Exception("Sin carpeta de descarga");
+        if (!dir.exists() && !dir.mkdirs()) throw new Exception(L.tr("Sin carpeta de descarga", "No download folder"));
         File apk = new File(dir, "kairos.apk");
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setInstanceFollowRedirects(true);
@@ -96,7 +97,7 @@ public class Updater extends Plugin {
         int expected;
         try {
             int status = conn.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK) throw new Exception("Respuesta HTTP " + status);
+            if (status != HttpURLConnection.HTTP_OK) throw new Exception(L.tr("Respuesta HTTP ", "HTTP response ") + status);
             expected = conn.getContentLength(); // -1 si el servidor no lo indica
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
                 job.copy(in, out);
@@ -104,8 +105,8 @@ public class Updater extends Plugin {
         } finally {
             conn.disconnect();
         }
-        if (apk.length() == 0) throw new Exception("Descarga vacía");
-        if (expected >= 0 && apk.length() != expected) throw new Exception("Descarga incompleta");
+        if (apk.length() == 0) throw new Exception(L.tr("Descarga vacía", "Empty download"));
+        if (expected >= 0 && apk.length() != expected) throw new Exception(L.tr("Descarga incompleta", "Incomplete download"));
         return apk;
     }
 }

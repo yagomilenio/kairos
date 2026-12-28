@@ -1,4 +1,5 @@
 /** Animación de entrada: una gráfica cae, se compra, sube y tres de sus velas forman la K. */
+import { tr } from './i18n';
 import { useEffect, type RefObject } from 'react';
 
 // velas de la gráfica que se desvanecen: [x, arriba, abajo, sube, segundos en que aparece]
@@ -63,7 +64,7 @@ export function Intro() {
               <g className="order">
                 <path d="M-20 30.5H52" strokeWidth="0.3" strokeDasharray="1.5 1" />
                 <text x="9" y="35.5">
-                  ▲ COMPRA
+                  {tr('▲ COMPRA', '▲ BUY')}
                 </text>
               </g>
             </g>
@@ -78,8 +79,8 @@ export function Intro() {
           </svg>
           <span>airos</span>
         </div>
-        <p className="intro-tag">Gráficas de cripto y acciones, con dibujo, indicadores y alertas.</p>
-        <div className="intro-hint">Desliza ↓</div>
+        <p className="intro-tag">{tr('Gráficas de cripto y acciones, con dibujo, indicadores y alertas.', 'Crypto and stock charts, with drawing tools, indicators and alerts.')}</p>
+        <div className="intro-hint">{tr('Desliza ↓', 'Scroll ↓')}</div>
       </div>
     </div>
   );

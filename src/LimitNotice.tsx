@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { stockKey } from './market';
 import { DAILY_QUOTA, usedToday, WARN_AT } from './quota';
@@ -20,12 +21,12 @@ export function LimitNotice() {
     return () => clearInterval(id);
   }, [limit]);
 
-  if (!limit || limit.kind !== 'day' || !limitVisible(limit, stockKey(), now)) {
+  if (!limit || limit.kind === 'minute' || !limitVisible(limit, stockKey(), now)) {
     const used = usedToday(localStorage, now);
     if (used < WARN_AT) return null;
     return (
       <div className="error limit" role="status">
-        Llevas {used} de las {DAILY_QUOTA} consultas de acciones de hoy. El cupo se renueva a las 00:00 UTC.
+        {tr(`Llevas ${used} de las ${DAILY_QUOTA} consultas de acciones de hoy. El cupo se renueva a las 00:00 UTC.`, `You have used ${used} of today's ${DAILY_QUOTA} stock requests. The quota resets at 00:00 UTC.`)}
       </div>
     );
   }

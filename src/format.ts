@@ -1,5 +1,7 @@
-/** Formato numérico único de la interfaz (es-ES). La exportación CSV no lo usa: necesita punto decimal. */
-export const LOCALE = 'es-ES';
+import { lang, type Lang } from './i18n';
+
+/** Formato numérico único de la interfaz, según el idioma. La exportación CSV no lo usa: necesita punto decimal. */
+export const LOCALE = lang === 'en' ? 'en-GB' : 'es-ES';
 
 const cache = new Map<string, Intl.NumberFormat>();
 
@@ -56,12 +58,12 @@ export function exact(v: number): string {
 }
 
 /**
- * Lee lo que escribe el usuario: «50.000», «50.000,5», «0,5» o «0.5».
- * El punto es de millares si agrupa de tres en tres, como en el resto de la app. Devuelve NaN si no es un número.
+ * Lee lo que escribe el usuario con la convención de su idioma: «50.000,5» en español, «50,000.5» en inglés.
+ * El separador de millares solo lo es si agrupa de tres en tres. Devuelve NaN si no es un número.
  */
-export function parseNumber(text: string): number {
+export function parseNumber(text: string, language: Lang = lang): number {
   const t = text.trim();
   if (t === '') return NaN;
-  const grouped = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(t);
-  return Number((grouped ? t.replaceAll('.', '') : t).replace(',', '.'));
+  const grouped = (language === 'en' ? /^-?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/ : /^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/).test(t);
+  return Number((grouped ? t.replaceAll(language === 'en' ? ',' : '.', '') : t).replace(',', '.'));
 }

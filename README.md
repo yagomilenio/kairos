@@ -108,7 +108,7 @@ npm run e2e      # tests de navegador (Playwright)
 
 ## Sincronización con Google Drive (opcional)
 
-Sin configurar nada, la app funciona igual: en «Ajustes», el apartado «Cuenta de Google» indica que falta `VITE_GOOGLE_CLIENT_ID` y no ofrece el acceso. Para activarlo:
+Sin configurar nada, la app funciona igual: en «Ajustes», el apartado «Cuenta de Google» indica que la sincronización no está disponible y no ofrece el acceso. Para activarlo:
 
 1. En Google Cloud, crea un ID de cliente OAuth de tipo "Aplicación web" y habilita la API de Google Drive.
 2. Añade en "Orígenes de JavaScript autorizados" cada origen desde el que se sirva la app (por ejemplo `http://localhost:5173` y tu dominio de despliegue).
@@ -179,4 +179,4 @@ Cómo funciona:
 
 ## Backend opcional
 
-Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario. Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. La web también copia sus alertas activas al servidor (`/v1/alerts`) y recoge los disparos; la evaluación local sigue funcionando si la API falla.
+Con `VITE_API_URL` al compilar, las acciones se piden primero al backend (`services/api`) y, si falla, se usa la clave propia del usuario (BYOK). La API no pide token; limita las peticiones [por IP](services/api/README.md#acceso-y-límites). Alojar el backend no da derecho a redistribuir datos: mira las [claves y licencias](services/api/README.md#claves-de-proveedor-y-licencias). Cripto va siempre directa a Binance. En Android, la URL pasa a los widgets y a las alertas nativas, que la usan para las acciones de EE. UU. con la misma reserva; las acciones de Toronto siguen yendo directas desde el móvil. Para la APK la URL tiene que ser HTTPS. La web también copia sus alertas activas al servidor (`/v1/alerts`) y recoge los disparos; la evaluación local sigue funcionando si la API falla.

@@ -28,6 +28,8 @@ export interface HandlerOptions {
   origins: ReadonlySet<string>;
   /** Proxies propios delante del servidor. Con 0 se ignora X-Forwarded-For. */
   proxyHops?: number;
+  /** Límite aparte para registrar dispositivos: hay pocas plazas y son de todos. */
+  allowDevice?: (client: string) => boolean;
 }
 
 export interface Incoming {
@@ -40,14 +42,24 @@ export interface Incoming {
   body?: string;
 }
 
-/** Solo cuentan las entradas que añadieron los proxies propios: las de la izquierda las escribe el cliente. */
-function clientAddress({ remoteAddress, forwardedFor }: Incoming, hops: number): string {
-  if (hops < 1) return remoteAddress;
-  const chain = (forwardedFor ?? '').split(',').map((a) => a.trim()).filter(Boolean);
-  return chain[chain.length - hops] ?? remoteAddress;
+/** En IPv6 un cliente suele tener un /64 entero: contar cada dirección no lo limitaría. */
+function network(address: string): string {
+  if (!address.includes(':')) return address;
+  if (address.includes('.')) return address.slice(address.lastIndexOf(':') + 1);
+  const [head = '', tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(8 - left.length - right.length, 0)).fill('0'), ...right];
+  return `${groups.slice(0, 4).join(':')}::/64`;
 }
 
-export function createHandler({ app, allow, origins, proxyHops = 0 }: HandlerOptions): (incoming: Incoming) => Promise<Response> {
+/** Solo cuentan las entradas que añadieron los proxies propios: las de la izquierda las escribe el cliente. */
+export function clientAddress({ remoteAddress, forwardedFor }: Pick<Incoming, 'remoteAddress' | 'forwardedFor'>, hops: number): string {
+  const chain = (forwardedFor ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+  return network((hops > 0 ? chain[chain.length - hops] : undefined) ?? remoteAddress);
+}
+
+export function createHandler({ app, allow, allowDevice = () => true, origins, proxyHops = 0 }: HandlerOptions): (incoming: Incoming) => Promise<Response> {
   return async (incoming) => {
     const { method, path, origin } = incoming;
     const url = new URL(`http://localhost${path}`);
@@ -55,9 +67,11 @@ export function createHandler({ app, allow, origins, proxyHops = 0 }: HandlerOpt
     if (method === 'OPTIONS') {
       response = new Response(null, {
         status: 204,
-        headers: { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type' },
+        // x-api-token ya no se usa, pero las apps instaladas aún pueden enviarlo
+        headers: { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type, x-api-token' },
       });
     } else if (url.pathname !== '/health' && !allow(clientAddress(incoming, proxyHops))) response = limited();
+    else if (method === 'POST' && url.pathname === '/v1/devices' && !allowDevice(clientAddress(incoming, proxyHops))) response = limited();
     else {
       const headers: Record<string, string> = incoming.authorization ? { authorization: incoming.authorization } : {};
       response = await app(new Request(url, { method, headers, body: method === 'POST' ? incoming.body : undefined }));

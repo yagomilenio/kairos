@@ -14,43 +14,32 @@ describe('parseQuote', () => {
   });
 });
 
-describe('fetchStockQuote', () => {
-  it('no repite la consulta mientras la caché es válida', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ close: '10', percent_change: '1' })));
+describe('fetchStockQuote por la API', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const answer = (time: number) => vi.fn(async (_url: string) => new Response(JSON.stringify({ price: 10, changePercent: 1, time, currency: 'CAD' })));
+  const ask = (symbol: string) => fetchStockQuote(symbol, '', new AbortController().signal);
+
+  it('pide la cotización a la API, no al proveedor', async () => {
+    const fetcher = answer(Date.now());
     vi.stubGlobal('fetch', fetcher);
-    const { signal } = new AbortController();
-    await fetchStockQuote('US:AAPL', 'k', signal);
-    await fetchStockQuote('US:AAPL', 'k', signal);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await ask('US:AAPL')).toEqual({ price: 10, changePct: 1 });
+    expect(fetcher.mock.calls[0]![0]).toBe('https://api.test/v1/quote?provider=twelvedata&symbol=US%3AAAPL');
   });
 
-  it('vuelve a consultar si se pide un dato más reciente que la caché', async () => {
+  it.each([
+    ['2026-12-23T20:00:00Z', undefined],
+    ['2026-12-22T20:00:00Z', true],
+  ])('Toronto con precio de %s: antiguo = %s', async (time, stale) => {
     vi.useFakeTimers();
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ close: '10', percent_change: '1' })));
-    vi.stubGlobal('fetch', fetcher);
-    const { signal } = new AbortController();
-    await fetchStockQuote('US:MSFT', 'k', signal);
-    vi.advanceTimersByTime(61_000);
-    await fetchStockQuote('US:MSFT', 'k', signal, 60_000);
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
+    vi.setSystemTime(new Date('2026-12-23T23:00:00Z'));
+    vi.stubGlobal('fetch', answer(Date.parse(time)));
+    const q = await ask('CA:FFH');
+    expect([q.source, q.stale, q.pending]).toEqual(['eodhd', stale, stale]);
   });
 
-  it('pide la cotización de FFH a Toronto', async () => {
-    const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ close: '2951', percent_change: '1' })));
-    vi.stubGlobal('fetch', fetcher);
-    const { signal } = new AbortController();
-    await fetchStockQuote('CA:FFH', 'k', signal);
-    const url = new URL(fetcher.mock.calls[0][0]);
-    expect(url.searchParams.get('symbol')).toBe('FFH');
-    expect(url.searchParams.get('country')).toBe('Canada');
-    expect(url.searchParams.get('exchange')).toBe('TSX');
-  });
-});
-
-describe('fetchStockQuote con un 5xx', () => {
   it('da un error legible aunque el cuerpo sea HTML', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502 })));
-    await expect(fetchStockQuote('US:NVDA', 'k5xx', new AbortController().signal)).rejects.toThrow('Twelve Data 502');
+    await expect(ask('US:NVDA')).rejects.toThrow('502');
   });
 });

@@ -1,3 +1,4 @@
+import { LOCALE } from './format';
 import { Capacitor } from '@capacitor/core';
 import { Logo } from './Logo';
 import { ExportMenu } from './ExportMenu';
@@ -5,24 +6,24 @@ import { useEffect, useRef, useState, type CSSProperties, useSyncExternalStore }
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './chartTypes';
 import { AlertsPanel } from './Alerts';
+import { AlertSheet } from './AlertSheet';
+import { AlertNotices } from './AlertNotices';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
 import { useServerAlerts } from './alertSync';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
-import { stockKey, fitInterval, intervalsFor } from './market';
-import { usesApi } from './apiSource';
-import { usesAlpha } from './alphavantage';
+import { fitInterval, intervalsFor } from './market';
 import { SettingsPanel } from './SettingsPanel';
-import { StockKeyForm, TorontoNotice } from './StockKeyForm';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
-import { isStockSymbol, isUsStockSymbol, stockParts } from './stockSymbol';
+import { isStockSymbol, isUsStockSymbol } from './stockSymbol';
 import { onSaveFailedChange, onSnapshotApplied, saveDrawingsTracked, saveFailed, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
+import { LINE_KINDS } from './alerts';
 import { drawingsKey, History, loadDrawings, type Drawing } from './drawings';
 import { getToken, invalidateToken, isSignedIn, preloadGis, signIn, signOut } from './google-auth';
 import {
@@ -56,6 +57,7 @@ import { Favorites } from './Favorites';
 import { SymbolSearch } from './SymbolSearch';
 import { QuoteSelect } from './QuoteSelect';
 import { errMsg } from './errMsg';
+import { tr } from './i18n';
 import { onOpenSymbol } from './openSymbol';
 import { Menu } from './Menu';
 import { useBackClose } from './native-back';
@@ -63,28 +65,28 @@ import { focusAfterRemove } from './focusAfterRemove';
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
   ['cursor', 'Cursor'],
-  ['trend', 'Tendencia'],
-  ['ray', 'Rayo'],
-  ['extended', 'Línea ext.'],
-  ['arrow', 'Flecha'],
-  ['measure', 'Medir'],
-  ['hline', 'Línea H'],
-  ['vline', 'Línea V'],
-  ['rect', 'Rectángulo'],
+  ['trend', tr('Tendencia', 'Trend')],
+  ['ray', tr('Rayo', 'Ray')],
+  ['extended', tr('Línea ext.', 'Ext. line')],
+  ['arrow', tr('Flecha', 'Arrow')],
+  ['measure', tr('Medir', 'Measure')],
+  ['hline', tr('Línea H', 'H line')],
+  ['vline', tr('Línea V', 'V line')],
+  ['rect', tr('Rectángulo', 'Rectangle')],
   ['fib', 'Fibonacci'],
-  ['text', 'Texto'],
+  ['text', tr('Texto', 'Text')],
 ];
 
 const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] = [
   ['sma20', 'SMA 20'],
   ['ema50', 'EMA 50'],
   ['boll', 'Bollinger'],
-  ['volume', 'Volumen'],
+  ['volume', tr('Volumen', 'Volume')],
   ['rsi', 'RSI'],
   ['macd', 'MACD'],
   ['kdj', 'KDJ'],
   ['atr', 'ATR'],
-  ['stoch', 'Estocástico'],
+  ['stoch', tr('Estocástico', 'Stochastic')],
   ['cci', 'CCI'],
   ['willr', 'Williams %R'],
   ['momentum', 'Momentum'],
@@ -92,11 +94,15 @@ const INDICATOR_LABELS: readonly (readonly [keyof IndicatorToggles, string])[] =
 ];
 
 const STATUS_LABELS: Record<string, string> = {
-  connecting: 'conectando',
-  open: 'en vivo',
-  reconnecting: 'reconectando',
-  closed: 'sin conexión',
+  connecting: tr('conectando', 'connecting'),
+  open: tr('en vivo', 'live'),
+  reconnecting: tr('reconectando', 'reconnecting'),
+  closed: tr('sin conexión', 'offline'),
 };
+
+// En UTC, como el eje del gráfico.
+const replayDate = (ms: number) =>
+  `${new Date(ms).toLocaleString(LOCALE, { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' })} UTC`;
 
 export function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
@@ -115,24 +121,14 @@ export function App() {
     onCandle: (c) => setReplay((r) => pushLive(r, c)),
   });
   const alertsApi = useAlerts(settings.symbol, settings.interval, live);
+  const [alertSheet, setAlertSheet] = useState(false);
   const watched = useWatchAlerts(settings.watchlist, settings.symbol);
   const synced = useServerAlerts();
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
-  const [hasKey, setHasKey] = useState(() => stockKey() !== '');
-  const onKeySaved = () => {
-    setHasKey(true);
-    setKeyVersion((v) => v + 1);
-  };
+  const onKeysSaved = () => setKeyVersion((v) => v + 1);
   const [showSettings, setShowSettings] = useState(false);
-  /** Hay una clave que sirve para el valor abierto. */
-  const stockReady = hasKey || usesApi(settings.symbol) || usesAlpha(settings.symbol);
-  const onAlphaSaved = () => {
-    // Alpha Vantage no tiene intradía: se ajustan las temporalidades abiertas.
-    changeSymbol(settings.symbol);
-    setKeyVersion((v) => v + 1);
-  };
   useBackClose(Capacitor.isNativePlatform() && !home, () => setHome(true));
   useBackClose(showScreener, () => setShowScreener(false));
   useBackClose(showSettings, () => setShowSettings(false));
@@ -200,6 +196,7 @@ export function App() {
     history.remember(drawings, key);
     setDrawings(next);
     saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
+    alertsApi.relink(next);
   };
 
   const onCreate = (d: Drawing) => {
@@ -219,11 +216,15 @@ export function App() {
     }
   };
 
+  const selectedLine = drawings.find((d) => d.id === selected && LINE_KINDS.includes(d.kind));
+  const lineArmed = alertsApi.alerts.some((a) => a.line?.drawing === selected && a.firedAt === null);
+
   const undo = () => {
     const prev = history.undo(drawings);
     if (prev) {
       setDrawings(prev);
       saveDrawingsTracked(localStorage, settings.symbol, prev, Date.now());
+      alertsApi.relink(prev);
     }
   };
 
@@ -232,6 +233,7 @@ export function App() {
     if (next) {
       setDrawings(next);
       saveDrawingsTracked(localStorage, settings.symbol, next, Date.now());
+      alertsApi.relink(next);
     }
   };
 
@@ -328,11 +330,11 @@ export function App() {
     try {
       if (!isSignedIn()) await signIn();
       await syncWithDrive(localStorage, createDriveClient(getToken), Date.now());
-      setSync({ busy: false, msg: 'Sincronizado' });
+      setSync({ busy: false, msg: tr('Sincronizado', 'Synced') });
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
         invalidateToken();
-        setSync({ busy: false, msg: 'La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.' });
+        setSync({ busy: false, msg: tr('La sesión de Google ha caducado. Pulsa de nuevo para volver a entrar.', 'Your Google session has expired. Sign in again to continue.') });
         return;
       }
       setSync({ busy: false, msg: errMsg(e) });
@@ -341,7 +343,7 @@ export function App() {
 
   const doSignOut = () => {
     signOut();
-    setSync({ busy: false, msg: 'Sesión cerrada. Tus datos siguen en este dispositivo.' });
+    setSync({ busy: false, msg: tr('Sesión cerrada. Tus datos siguen en este dispositivo.', 'Signed out. Your data is still on this device.') });
   };
 
   // En replay se ocultan: con datos en vivo enseñarían lo que pasa después del corte.
@@ -351,7 +353,7 @@ export function App() {
   const inWatch = settings.watchlist.includes(settings.symbol);
 
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
-  const exportFailed = (e: unknown) => window.alert(`No se pudo exportar: ${errMsg(e)}`);
+  const exportFailed = (e: unknown) => window.alert(`${tr('No se pudo exportar', 'Export failed')}: ${errMsg(e)}`);
   const exportCsv = () => {
     downloadCsv(bars, exportFileName(eur ? `${settings.symbol}-EUR` : settings.symbol, settings.interval, 'csv')).catch(exportFailed);
   };
@@ -365,11 +367,11 @@ export function App() {
     <div className={showScreener ? 'app screener-open' : home ? 'app home-open' : 'app'}>
       <header className="bar">
         {Capacitor.isNativePlatform() ? (
-          <button className="home-button" aria-label="Inicio" onClick={() => setHome(true)}>
+          <button className="home-button" aria-label={tr('Inicio', 'Home')} onClick={() => setHome(true)}>
             <Logo />
           </button>
         ) : (
-          <a className="home-link" href="#/" title="Ir a la página principal">
+          <a className="home-link" href="#/" title={tr('Ir a la página principal', 'Go to the home page')}>
             <Logo />
           </a>
         )}
@@ -377,7 +379,7 @@ export function App() {
         <QuoteSelect symbol={settings.symbol} onSelect={changeSymbol} />
         {isUsStockSymbol(settings.symbol) && (
           <select
-            aria-label="Moneda de la acción"
+            aria-label={tr('Moneda de la acción', 'Stock currency')}
             value={settings.stockCurrency}
             onChange={(e) => {
               const stockCurrency = e.target.value === 'EUR' ? 'EUR' : 'USD';
@@ -390,7 +392,7 @@ export function App() {
             <option>EUR</option>
           </select>
         )}
-        {eur && <span className="sync-msg">Dibujos y alertas, solo en USD</span>}
+        {eur && <span className="sync-msg">{tr('Dibujos y alertas, solo en USD', 'Drawings and alerts, USD only')}</span>}
         <div className="group intervals">
           {intervalsFor(settings.symbol).map((iv) => (
             <button
@@ -408,11 +410,11 @@ export function App() {
             disabled={settings.extraIntervals.length >= MAX_EXTRA_PANES}
             onClick={() => setExtras([...settings.extraIntervals, settings.interval === '1d' ? '1h' : '1d'])}
           >
-            + Gráfica
+            {tr('+ Gráfica', '+ Chart')}
           </button>
         )}
         <select
-          aria-label="Tipo de gráfico"
+          aria-label={tr('Tipo de gráfico', 'Chart type')}
           value={settings.chartType}
           onChange={(e) => {
             const v = e.target.value;
@@ -425,7 +427,7 @@ export function App() {
             </option>
           ))}
         </select>
-        <Menu label="Indicadores">
+        <Menu label={tr('Indicadores', 'Indicators')}>
           {() =>
             INDICATOR_LABELS.map(([k, label]) => (
               <label key={k} className="chk">
@@ -439,21 +441,25 @@ export function App() {
         {/* En la app, Ajustes está en la pantalla de inicio. */}
         {!Capacitor.isNativePlatform() && (
           <button className={showSettings ? 'on' : ''} aria-expanded={showSettings} onClick={() => setShowSettings((v) => !v)}>
-            Ajustes
+            {tr('Ajustes', 'Settings')}
           </button>
         )}
         <button onClick={() => setShowScreener(true)}>
           Screener
         </button>
-        {(!isStock || stockReady) && status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>}
+        {replay.active ? (
+          <span className="status replaying">replay · {replayDate(replay.full[replay.cut]?.time ?? 0)}</span>
+        ) : (
+          status !== 'polling' && <span className={`status ${status}`}>{STATUS_LABELS[status] ?? status}</span>
+        )}
       </header>
       {showSettings && (
-        <SettingsPanel hasKey={hasKey} onKeySaved={onKeySaved} onAlphaSaved={onAlphaSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
+        <SettingsPanel onKeysSaved={onKeysSaved} sync={sync} onSync={doSync} signedIn={isSignedIn()} onSignOut={doSignOut} onClose={() => setShowSettings(false)} />
       )}
 
       <main className="main">
-        <h1 className="sr-only">Gráfica de {settings.symbol}</h1>
-        <aside className="tools" aria-label="Herramientas de dibujo">
+        <h1 className="sr-only">{tr('Gráfica de', 'Chart of')} {settings.symbol}</h1>
+        <aside className="tools" aria-label={tr('Herramientas de dibujo', 'Drawing tools')}>
           {TOOLS.map(([t, label]) => (
             <button key={t} className={t === tool ? 'on' : ''} aria-pressed={t === tool} disabled={eur && t !== 'cursor'} onClick={() => setTool(t)}>
               {label}
@@ -461,46 +467,48 @@ export function App() {
           ))}
           <hr />
           <button onClick={undo} disabled={eur || !history.canUndo()}>
-            Deshacer
+            {tr('Deshacer', 'Undo')}
           </button>
           <button onClick={redo} disabled={eur || !history.canRedo()}>
-            Rehacer
+            {tr('Rehacer', 'Redo')}
+          </button>
+          <button
+            className={lineArmed ? 'on' : ''}
+            aria-pressed={lineArmed}
+            disabled={eur || !selectedLine}
+            title={tr('Avisar cuando el precio cruce la línea seleccionada', 'Alert when the price crosses the selected line')}
+            onClick={() => selectedLine && void alertsApi.toggleLine(selectedLine)}
+          >
+            {tr('Avisar', 'Alert')}
           </button>
           <button onClick={deleteSelected} disabled={!selected}>
-            Borrar
+            {tr('Borrar', 'Delete')}
           </button>
         </aside>
 
-        <section className="chart" aria-label="Gráfico" style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
+        <section className="chart" aria-label={tr('Gráfico', 'Chart')} style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
+          {!eur && (
+            <button className="alert-open" disabled={alertsApi.price === null} onClick={() => setAlertSheet(true)}>
+              + {tr('Alerta', 'Alert')}
+            </button>
+          )}
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
-              {isStock && (!stockReady || (!usesAlpha(settings.symbol) && error?.includes('Clave de Twelve Data no válida'))) ? (
-                <>
-                  {error && <div className="error" role="alert">{error}</div>}
-                  <StockKeyForm onSaved={onKeySaved} replace={hasKey} symbol={settings.symbol} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
-                </>
-              ) : (
-                error && (
-                  <div className="error" role="alert">
-                    {error}
-                    {stockParts(settings.symbol)?.country === 'Canada' && /\bplan\b/i.test(error) && (
-                      <div>
-                        <TorontoNotice ticker={stockParts(settings.symbol)!.ticker} onOpen={changeSymbol} onAlphaSaved={onAlphaSaved} />
-                      </div>
-                    )}
-                  </div>
-                )
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+                </div>
               )}
               {fx.error && <div className="error" role="alert">{fx.error}</div>}
               {unsaved && (
                 <div className="error" role="alert">
-                  No se han podido guardar los últimos cambios: el almacenamiento está lleno o bloqueado.
+                  {tr('No se han podido guardar los últimos cambios: el almacenamiento está lleno o bloqueado.', 'The latest changes could not be saved: storage is full or blocked.')}
                 </div>
               )}
-              {isStock && !usesAlpha(settings.symbol) && <LimitNotice />}
-              {!error && !fx.error && (!isStock || stockReady) && (
-                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock && !usesAlpha(settings.symbol)} />
+              {isStock && <LimitNotice />}
+              {!error && !fx.error && (
+                <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
               )}
               <Chart
                 bars={bars}
@@ -537,7 +545,7 @@ export function App() {
             </div>
         </section>
 
-        <aside className="watch" aria-label="Lista de seguimiento">
+        <aside className="watch" aria-label={tr('Lista de seguimiento', 'Watchlist')}>
           <h2>Watchlist</h2>
           <button
             onClick={() =>
@@ -547,7 +555,7 @@ export function App() {
               }))
             }
           >
-            {inWatch ? 'Quitar actual' : 'Añadir actual'}
+            {inWatch ? tr('Quitar actual', 'Remove current') : tr('Añadir actual', 'Add current')}
           </button>
           <ul>
             {settings.watchlist.map((s) => (
@@ -557,7 +565,7 @@ export function App() {
                 </button>
                 <button
                   className="x"
-                  aria-label={`Quitar ${s}`}
+                  aria-label={`${tr('Quitar', 'Remove')} ${s}`}
                   onClick={(e) => {
                     focusAfterRemove(e.currentTarget, ':scope > button');
                     setSettings((v) => ({ ...v, watchlist: removeFromWatchlist(v.watchlist, s) }));
@@ -568,20 +576,20 @@ export function App() {
               </li>
             ))}
           </ul>
-          <AlertsPanel
-            api={{
-              ...alertsApi,
-              notices: [...alertsApi.notices, ...watched.notices, ...synced.notices],
-              dismiss: (id) => {
-                alertsApi.dismiss(id);
-                watched.dismiss(id);
-                synced.dismiss(id);
-              },
-            }}
-            readOnly={eur}
-          />
+          <AlertsPanel api={alertsApi} readOnly={eur} />
         </aside>
       </main>
+
+      {alertSheet && <AlertSheet api={alertsApi} symbol={settings.symbol} onClose={() => setAlertSheet(false)} />}
+
+      <AlertNotices
+        notices={[...alertsApi.notices, ...watched.notices, ...synced.notices]}
+        dismiss={(id) => {
+          alertsApi.dismiss(id);
+          watched.dismiss(id);
+          synced.dismiss(id);
+        }}
+      />
 
       {home && !showScreener && (
         <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />
@@ -604,25 +612,25 @@ export function App() {
 
       <footer className="replay">
         {!replay.active ? (
-          <button ref={replayButton} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
+          <button ref={replayButton} disabled={live.length < 2} onClick={() => setReplay(startReplay(live, Math.max(live.length - 100, 0), replay.speedIdx))}>
             Replay
           </button>
         ) : (
           <>
-            <button aria-label="Vela anterior" onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
-            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? 'Pausa' : 'Reproducir'}</button>
-            <button aria-label="Vela siguiente" onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
-            <button aria-label={`Velocidad ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
+            <button aria-label={tr('Vela anterior', 'Previous candle')} onClick={() => setReplay((r) => stepReplay(r, -1))}>◀</button>
+            <button ref={replayButton} onClick={() => setReplay((r) => togglePlay(r))}>{replay.playing ? tr('Pausa', 'Pause') : tr('Reproducir', 'Play')}</button>
+            <button aria-label={tr('Vela siguiente', 'Next candle')} onClick={() => setReplay((r) => stepReplay(r, 1))}>▶</button>
+            <button aria-label={`${tr('Velocidad', 'Speed')} ${REPLAY_SPEEDS[replay.speedIdx]}x`} onClick={() => setReplay((r) => cycleSpeed(r))}>{REPLAY_SPEEDS[replay.speedIdx]}x</button>
             <input
               type="range"
-              aria-label="Posición de la reproducción"
-              aria-valuetext={new Date(replay.full[replay.cut]?.time ?? 0).toLocaleString('es-ES')}
+              aria-label={tr('Posición de la reproducción', 'Replay position')}
+              aria-valuetext={replayDate(replay.full[replay.cut]?.time ?? 0)}
               min={0}
               max={Math.max(replay.full.length - 2, 0)}
               value={Math.min(replay.cut, Math.max(replay.full.length - 2, 0))}
               onChange={(e) => setReplay((r) => setCut(r, Number(e.target.value)))}
             />
-            <button onClick={() => setReplay(exitReplay())}>Salir</button>
+            <button onClick={() => setReplay(exitReplay())}>{tr('Salir', 'Exit')}</button>
           </>
         )}
         {/* Aviso del archivo NOTICE de lightweight-charts: su licencia pide mostrarlo. */}

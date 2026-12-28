@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAlerts, newAlert, saveAlerts } from './alerts';
-import { ALPHA_KEY_STORAGE } from './alphavantage';
 import type { KV } from './drawings';
 import { saveFailed } from './backup';
-import { checkWatched, hasActiveAlerts, pollableStocks, pollStocks, stockAlertPrice } from './watchAlerts';
-import { lastSessionDay } from './marketCalendar';
+import { checkWatched, hasActiveAlerts, pollableStocks, pollStocks } from './watchAlerts';
 import { POLLS_KEY, resetAlertPolls } from './quota';
 
 const memStore = (): KV => {
@@ -15,14 +13,8 @@ const memStore = (): KV => {
 describe('alertas de la watchlist', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('consulta Toronto con la clave de Alpha Vantage aunque falte la de Twelve Data', () => {
-    const store = memStore();
-    vi.stubGlobal('localStorage', store);
-    const symbols = ['BTCUSDT', 'US:AAPL', 'CA:FFH'];
-    expect(pollableStocks(symbols, '')).toEqual([]);
-    expect(pollableStocks(symbols, 'td')).toEqual(['US:AAPL', 'CA:FFH']);
-    store.setItem(ALPHA_KEY_STORAGE, 'av');
-    expect(pollableStocks(symbols, '')).toEqual(['CA:FFH']);
+  it('consulta las acciones sin claves de proveedor: las pone el servidor', () => {
+    expect(pollableStocks(['BTCUSDT', 'US:AAPL', 'CA:FFH'], '')).toEqual(['US:AAPL', 'CA:FFH']);
   });
 
   it('dispara una vez las de cualquier símbolo vigilado', () => {
@@ -34,25 +26,6 @@ describe('alertas de la watchlist', () => {
     expect(loadAlerts(store, 'ETHUSDT')[0].firedAt).toBe(2);
     expect(hasActiveAlerts(store, 'BTCUSDT')).toBe(false);
     expect(checkWatched(store, { BTCUSDT: 90 }, 3)).toEqual([]);
-  });
-});
-
-describe('cierres caducados de Alpha Vantage', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  const row = (close: number) => ({ time: lastSessionDay(Date.now()), open: close, high: close, low: close, close, volume: 1 });
-
-  it.each([
-    ['CA:NUEVA', 0, 11],
-    ['CA:ANTIGUA', 6 * 3_600_000, { price: null, pending: true }],
-  ])('%s: solo se evalúa una descarga reciente', async (symbol, age, expected) => {
-    const store = memStore();
-    vi.stubGlobal('localStorage', store);
-    store.setItem(ALPHA_KEY_STORAGE, 'av');
-    const id = `kairos:alphavantage:cache:${symbol.slice(3)}:1d`;
-    store.setItem(id, JSON.stringify({ at: Date.now() - age, rows: [row(10), row(11)] }));
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
-    expect(await stockAlertPrice(symbol, '', new AbortController().signal)).toEqual(expected);
   });
 });
 
@@ -228,40 +201,5 @@ describe('sondeo cancelado', () => {
     await pollStocks(store, ['CA:FFH'], async () => null, () => {}, new AbortController().signal);
     expect(JSON.parse(store.getItem(POLLS_KEY)!)['CA:FFH'].pending).toBe(false);
     vi.useRealTimers();
-  });
-});
-
-describe('cierre del día solo con Alpha Vantage', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  it('lo sigue pidiendo hasta que llega, sin gastar cupo mientras vale la caché', async () => {
-    vi.useFakeTimers();
-    const store = memStore();
-    vi.stubGlobal('localStorage', store);
-    store.setItem(ALPHA_KEY_STORAGE, 'av');
-    const row = (close: number) => ({ '1. open': close, '2. high': close, '3. low': close, '4. close': close });
-    let published = false;
-    const fetch = vi.fn(async () => {
-      const series = { '2026-12-21': row(10), '2026-12-22': row(11), ...(published ? { '2026-12-23': row(12) } : {}) };
-      return new Response(JSON.stringify({ 'Time Series (Daily)': series }));
-    });
-    vi.stubGlobal('fetch', fetch);
-    const signal = new AbortController().signal;
-    const shown: number[] = [];
-    const round = async (iso: string) => {
-      vi.setSystemTime(new Date(iso));
-      await pollStocks(store, ['CA:CIERRE'], (s) => stockAlertPrice(s, '', signal), (p) => shown.push(...Object.values(p)), signal);
-    };
-    await round('2026-12-23T20:00:00Z');
-    published = true;
-    await round('2026-12-23T21:25:00Z');
-    await round('2026-12-23T23:00:00Z');
-    expect(fetch).toHaveBeenCalledTimes(1);
-    await round('2026-12-24T02:05:00Z');
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(shown).toEqual([12]);
   });
 });

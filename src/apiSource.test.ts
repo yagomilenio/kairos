@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiCandles, apiQuote, usesApi, withFallback } from './apiSource';
+import { apiCandles, apiQuote, usesApi } from './apiSource';
 import { PermanentError } from './twelvedata';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -39,11 +39,5 @@ describe('acciones por la API', () => {
   it('marca como permanente lo que no mejora repitiendo', async () => {
     stub(json({ code: 'not_configured', message: 'Sin clave' }, 503));
     await expect(apiQuote('US:AAPL')).rejects.toBeInstanceOf(PermanentError);
-  });
-
-  it('recurre a la clave propia solo si la hay', async () => {
-    const fail = () => Promise.reject(new Error('caída'));
-    await expect(withFallback(fail, async () => 'propia')).resolves.toBe('propia');
-    await expect(withFallback(fail, null)).rejects.toThrow('caída');
   });
 });

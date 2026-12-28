@@ -10,6 +10,7 @@ describe('adaptador Twelve Data', () => {
     const candles = await createTwelveData({ key: 'k', fetch }).candles({ symbol: 'CA:FFH', interval: '1d', limit: 2 });
     expect(candles.map((c) => c.close)).toEqual([1, 2]);
     expect(String(fetch.mock.calls[0]![0])).toContain('exchange=TSX');
+    expect(String(fetch.mock.calls[0]![0])).toMatch(/^https:\/\/api\.twelvedata\.com\/time_series\?/);
   });
 
   it('construye 1y desde las velas mensuales', async () => {

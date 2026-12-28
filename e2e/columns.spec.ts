@@ -24,3 +24,23 @@ test('el editor busca, reordena, persiste y restaura las columnas', async ({ pag
   await expect(headers.nth(1)).toHaveText(/^Cierre \S+$/);
   await expect(headers).toHaveCount(8);
 });
+
+test('en móvil la columna del símbolo sigue visible al desplazar la tabla', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Screener', exact: true }).click();
+  const row = page.locator('.screener tbody tr', { hasText: 'ETHUSDT' });
+  const cell = row.locator('td').first();
+  await expect(cell).toBeVisible();
+  const before = (await cell.boundingBox())!.x;
+  const moved = await page.locator('.screener-scroll').evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    return el.scrollLeft;
+  });
+  expect(moved).toBeGreaterThan(0);
+  expect((await cell.boundingBox())!.x).toBeCloseTo(before, 0);
+  await row.hover();
+  const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+  expect(await cell.evaluate(bg)).toBe(await row.evaluate(bg));
+  expect(await cell.evaluate(bg)).not.toBe('rgba(0, 0, 0, 0)');
+});

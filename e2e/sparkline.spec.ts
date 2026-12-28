@@ -4,15 +4,16 @@ import { mockBinance } from './fixtures';
 test.use({ viewport: { width: 360, height: 740 } });
 
 test('los favoritos de la app nativa llevan el mini gráfico de 24 h sin desbordar', async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { androidBridge: { postMessage() {} } }));
+  await page.addInitScript(() => {
+    Object.assign(window, { androidBridge: { postMessage() {} } });
+    localStorage.setItem('kairos.welcomed', '1');
+  });
   const mock = await mockBinance(page);
   await page.route('**/api/v3/ticker/24hr*', (route) => {
     const rows = [['BTCUSDT', '58156.12', '-1.24'], ['ETHUSDT', '2456.78', '2.31'], ['SOLUSDT', '142.05', '0.00'], ['BNBUSDT', '587.4', '-0.45']];
     return route.fulfill({ json: rows.map(([symbol, lastPrice, priceChangePercent]) => ({ symbol, lastPrice, priceChangePercent })) });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Empezar' }).click();
-  await page.getByRole('button', { name: 'Ahora no' }).click();
   const splash = page.locator('.splash');
   if (await splash.isVisible()) await splash.click();
   await expect(splash).toHaveCount(0);

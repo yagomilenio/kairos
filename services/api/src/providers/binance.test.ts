@@ -27,6 +27,14 @@ describe('adaptador de Binance', () => {
     await expect(api.quote('BTCUSDT')).rejects.toMatchObject({ code });
   });
 
+  it('llama a Binance con una URL completa', async () => {
+    const fetch = json([month(2024, 0, '20')]);
+
+    await createBinance({ fetch }).candles({ symbol: 'BTCUSDT', interval: '1d', limit: 1 });
+
+    expect(String(fetch.mock.calls[0][0])).toMatch(/^https:\/\/data-api\.binance\.vision\/api\/v3\/klines\?/);
+  });
+
   it('rechaza un símbolo no válido sin llamar a Binance', async () => {
     const fetch = json([]);
 

@@ -15,6 +15,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 800 },
+    // Las pruebas leen los textos en español.
+    locale: 'es-ES',
+    // Las pruebas parten de alguien que ya pasó la bienvenida.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'kairos.welcomed', value: '1' }] }] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -26,6 +30,6 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Client ID ficticio: sin él no se muestra la sincronización con Google. Los tests no llaman a Google.
-    env: { VITE_GOOGLE_CLIENT_ID: 'e2e-client-id' },
+    env: { VITE_GOOGLE_CLIENT_ID: 'e2e-client-id', VITE_API_URL: 'https://api.test' },
   },
 });
