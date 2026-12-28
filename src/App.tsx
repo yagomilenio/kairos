@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, useSyncExternalStore }
 import { Chart, type Tool } from './Chart';
 import { CHART_TYPES, CHART_TYPE_LABELS, isChartType, subPaneLabels } from './chartTypes';
 import { AlertsPanel } from './Alerts';
+import { AlertSheet } from './AlertSheet';
 import { AlertNotices } from './AlertNotices';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
@@ -120,6 +121,7 @@ export function App() {
     onCandle: (c) => setReplay((r) => pushLive(r, c)),
   });
   const alertsApi = useAlerts(settings.symbol, settings.interval, live);
+  const [alertSheet, setAlertSheet] = useState(false);
   const watched = useWatchAlerts(settings.watchlist, settings.symbol);
   const synced = useServerAlerts();
   const history = useRef(new History()).current;
@@ -485,6 +487,11 @@ export function App() {
         </aside>
 
         <section className="chart" aria-label={tr('Gráfico', 'Chart')} style={{ '--subpanes': subPaneLabels(settings.indicators).length } as CSSProperties}>
+          {!eur && (
+            <button className="alert-open" disabled={alertsApi.price === null} onClick={() => setAlertSheet(true)}>
+              + {tr('Alerta', 'Alert')}
+            </button>
+          )}
             <div className={`panes n${extras.length + 1}`}>
               <div className="pane">
                 <div className="pane-plot">
@@ -572,6 +579,8 @@ export function App() {
           <AlertsPanel api={alertsApi} readOnly={eur} />
         </aside>
       </main>
+
+      {alertSheet && <AlertSheet api={alertsApi} symbol={settings.symbol} onClose={() => setAlertSheet(false)} />}
 
       <AlertNotices
         notices={[...alertsApi.notices, ...watched.notices, ...synced.notices]}
