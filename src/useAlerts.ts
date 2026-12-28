@@ -49,11 +49,14 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const [notices, setNotices] = useState<AlertNotice[]>([]);
   const track = useRef({ symbol, armed: price === null });
 
+  /** Símbolo cuyo último guardado falló: releer borraría lo que solo está en memoria. */
+  const unsaved = useRef<string | null>(null);
+
   const commit = useCallback(
     (next: PriceAlert[]) => {
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
-      saveAlertsTracked(localStorage, symbol, next);
+      unsaved.current = saveAlertsTracked(localStorage, symbol, next) ? null : symbol;
       window.dispatchEvent(new Event(ALERTS_SAVED));
     },
     [symbol],
@@ -61,6 +64,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
 
   useEffect(() => {
     const reload = () => {
+      if (unsaved.current === symbol) return;
       const next = loadAlerts(localStorage, symbol);
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
@@ -95,7 +99,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
       // Solo la marca de comprobación: sin avisar de un cambio que dispare otra sincronización.
       alertsRef.current = next;
       setSt({ symbol, alerts: next });
-      if (next.length) saveAlertsTracked(localStorage, symbol, next);
+      if (next.length) unsaved.current = saveAlertsTracked(localStorage, symbol, next) ? null : symbol;
       return;
     }
     commit(next);

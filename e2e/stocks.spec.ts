@@ -25,7 +25,7 @@ test('una acción en el gráfico carga sin pedir nada', async ({ page, mock: _mo
   const search = page.getByRole('combobox', { name: 'Símbolo' });
   await search.fill('AAPL');
   await search.press('Enter');
-  await expect(search).toHaveValue('US:AAPL');
+  await expect(search).toHaveValue('AAPL');
 
   await expect(page.getByLabel('Token de la API')).toHaveCount(0);
   await expect(page.locator('.loader')).toHaveCount(0);
@@ -117,7 +117,7 @@ test('FFH se busca y carga como acción de Toronto', async ({ page, mock: _mock 
   await search.fill('FFH');
   await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
   await search.press('Enter');
-  await expect(search).toHaveValue('CA:FFH');
+  await expect(search).toHaveValue('FFH.TO');
   await expect.poll(() => urls.length).toBeGreaterThan(0);
   expect(urls[0].searchParams.get('symbol')).toBe('CA:FFH');
   expect(urls[0].searchParams.get('provider')).toBe('eodhd');
@@ -138,7 +138,7 @@ async function openFairfax(page: Page) {
   await search.fill('FFH');
   await expect(page.getByRole('option', { name: /Fairfax/ })).toHaveCount(1);
   await search.press('Enter');
-  await expect(search).toHaveValue('CA:FFH');
+  await expect(search).toHaveValue('FFH.TO');
 }
 
 test('al volver de 1y a 1d el gráfico se vuelve a encuadrar', async ({ page, mock: _mock }, info) => {

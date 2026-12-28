@@ -239,10 +239,10 @@ test('desde un desplegable Supr no borra, pero Ctrl+Z y Ctrl+Y sí actúan', asy
   await expect.poll(async () => (await storedDrawings(page)).length).toBe(0);
 });
 
-test('al entrar en replay el foco pasa a Play', async ({ page, mock }) => {
+test('al entrar en replay el foco pasa a Reproducir', async ({ page, mock }) => {
   await ready(page, mock);
   await page.getByRole('button', { name: 'Replay', exact: true }).press('Enter');
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeFocused();
 });
 
 test('Espacio elige la fila del screener igual que Intro', async ({ page, mock }) => {
