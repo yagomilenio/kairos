@@ -44,16 +44,26 @@ public class WidgetBridge extends Plugin {
     @PluginMethod
     public void sync(PluginCall call) {
         String api = call.getString("api", "");
-        boolean moved = !api.equals(Store.apiUrl(getContext()));
+        String lang = call.getString("lang", "");
+        boolean moved = !api.equals(Store.apiUrl(getContext()))
+                || !lang.equals(Store.prefs(getContext()).getString("lang", ""));
         Store.prefs(getContext()).edit()
                 .putString("appSymbols", call.getString("symbols", ""))
                 .putString("apiUrl", api)
+                .putString("lang", lang)
                 .apply();
+        L.init(getContext());
         if (moved) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
+        String drawings = call.getString("drawings", "{}");
+        if (!drawings.equals(Store.prefs(getContext()).getString("drawings", "{}"))) {
+            Store.prefs(getContext()).edit().putString("drawings", drawings).apply();
+            // solo repinta: no gasta consultas
+            for (int id : Widgets.allIds(getContext())) Widgets.render(getContext(), id);
+        }
         try {
             call.resolve(new JSObject().put("fired", AlertWorker.sync(getContext(), call.getString("alerts", "[]"))));
         } catch (JSONException e) {
-            call.reject("Alertas no válidas", e);
+            call.reject(L.tr("Alertas no válidas", "Invalid alerts"), e);
             return;
         }
         Context context = getContext().getApplicationContext();
@@ -68,13 +78,31 @@ public class WidgetBridge extends Plugin {
         }).start();
     }
 
+    /** Recibe lo gastado hoy por la app y devuelve lo reservado para widgets y alertas. */
+    @PluginMethod
+    public void reserve(PluginCall call) {
+        Reserve.saveAppUsed(getContext(), call.getInt("used", 0));
+        call.resolve(new JSObject().put("calls", Reserve.total(getContext())));
+    }
+
+    @PluginMethod
+    public void fitsAlert(PluginCall call) {
+        String symbol = call.getString("symbol");
+        if (symbol == null) {
+            call.reject(L.tr("Falta el símbolo", "Missing symbol"));
+            return;
+        }
+        Reserve.saveAppUsed(getContext(), call.getInt("used", 0));
+        call.resolve(new JSObject().put("fits", Reserve.fitsAlert(getContext(), symbol)));
+    }
+
     @PluginMethod
     public void loadKeys(PluginCall call) {
         Store.twelveKey(getContext()); // mueve la de versiones anteriores
         try {
             call.resolve(JSObject.fromJSONObject(Store.keys(getContext())));
         } catch (JSONException e) {
-            call.reject("No se pudieron leer las claves", e);
+            call.reject(L.tr("No se pudieron leer las claves", "Could not read the keys"), e);
         }
     }
 
@@ -83,7 +111,7 @@ public class WidgetBridge extends Plugin {
         String name = call.getString("name");
         String value = call.getString("value");
         if (name == null || value == null) {
-            call.reject("Falta la clave");
+            call.reject(L.tr("Falta la clave", "Missing key"));
             return;
         }
         try {
@@ -96,7 +124,7 @@ public class WidgetBridge extends Plugin {
             if (changed) for (int id : Widgets.allIds(getContext())) UpdateWorker.now(getContext(), id);
             call.resolve();
         } catch (IOException | JSONException e) {
-            call.reject("No se pudo guardar la clave", e);
+            call.reject(L.tr("No se pudo guardar la clave", "Could not save the key"), e);
         }
     }
 
@@ -104,7 +132,7 @@ public class WidgetBridge extends Plugin {
     public void torontoQuote(PluginCall call) {
         String ticker = call.getString("ticker");
         if (ticker == null) {
-            call.reject("Falta el símbolo");
+            call.reject(L.tr("Falta el símbolo", "Missing symbol"));
             return;
         }
         // fuera del hilo de los plugins: la red puede tardar y bloquearía las demás llamadas
@@ -125,7 +153,7 @@ public class WidgetBridge extends Plugin {
                 call.reject(e.getMessage());
             } catch (IOException | JSONException e) {
                 // sin el mensaje original, que puede llevar la URL con la clave
-                call.reject("No se pudo consultar EODHD");
+                call.reject(L.tr("No se pudo consultar EODHD", "Could not query EODHD"));
             }
         }).start();
     }
@@ -135,7 +163,7 @@ public class WidgetBridge extends Plugin {
     public void alphaDaily(PluginCall call) {
         String ticker = call.getString("ticker");
         if (ticker == null) {
-            call.reject("Falta el símbolo");
+            call.reject(L.tr("Falta el símbolo", "Missing symbol"));
             return;
         }
         new Thread(() -> {
@@ -146,9 +174,9 @@ public class WidgetBridge extends Plugin {
                 call.reject(e.getMessage(), e.temporary ? "temporary" : null);
             } catch (IOException e) {
                 // sin el mensaje original, que puede llevar la URL con la clave
-                call.reject("No se pudo consultar Alpha Vantage", "temporary");
+                call.reject(L.tr("No se pudo consultar Alpha Vantage", "Could not query Alpha Vantage"), "temporary");
             } catch (JSONException e) {
-                call.reject("Respuesta no válida de Alpha Vantage");
+                call.reject(L.tr("Respuesta no válida de Alpha Vantage", "Invalid response from Alpha Vantage"));
             }
         }).start();
     }

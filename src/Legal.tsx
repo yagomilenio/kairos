@@ -1,3 +1,4 @@
+import { lang, tr } from './i18n';
 import { useState } from 'react';
 
 /** Privacidad y condiciones. El mismo contenido está en PRIVACY.md: cambiar los dos a la vez. */
@@ -8,7 +9,51 @@ export function Legal() {
     void fetch('./licencias.txt')
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
       .then(setLicenses)
-      .catch(() => setLicenses('No se han podido cargar las licencias.'));
+      .catch(() => setLicenses(tr('No se han podido cargar las licencias.', 'Could not load the licences.')));
+  if (lang === 'en')
+    return (
+      <details className="legal">
+        <summary>Privacy and terms</summary>
+        <h4>Privacy</h4>
+        <p>
+          Kairos has no accounts, advertising or analytics, and works without a server of its own. If the version you use was built with an optional backend, active alerts (symbol, direction and price) are sent to that server with a random device identifier, and stock data is requested from it. The watchlist, settings, drawings, alerts and
+          keys are stored on this device. On Android, the system backup may include them, except the keys,
+          which are stored separately and left out. A key saved with an earlier version may still be included until the app
+          manages to move it.
+        </p>
+        <p>To work, the app connects directly to these third parties, which receive your IP address and the data listed below:</p>
+        <ul>
+          <li>Binance and CoinGecko: the crypto data you look up.</li>
+          <li>Twelve Data and Alpha Vantage: the symbols you look up and your key, only if you save it.</li>
+          <li>EODHD (Android app only): the Toronto symbols you look up and your key, only if you save it.</li>
+          <li>TradingView: the Spanish stock screener, embedded from its website, with its own cookies and terms.</li>
+          <li>GitHub: the Android app checks for a new version and downloads the update from there.</li>
+          <li>
+            Google: only if sync is set up. Settings and drawings are saved in a private app folder in your
+            Drive; keys are not uploaded.
+          </li>
+        </ul>
+        <p>Whoever hosts the website may log visits under their own terms.</p>
+        <p>To delete your data, clear the site or app data. The Drive copy is removed from Google Drive settings.</p>
+        <details onToggle={(e) => e.currentTarget.open && load()}>
+          <summary>Third-party library licences</summary>
+          <pre>{licenses || 'Loading…'}</pre>
+        </details>
+        <h4>Terms</h4>
+        <p>
+          Data, indicators and alerts are for guidance only, may contain errors or delays and are not investment
+          advice. Alerts may not arrive. The app is provided as is, without warranty. Each provider has its own
+          terms and limits, and its keys are personal.
+        </p>
+        <p>
+          Questions or problems:{' '}
+          <a href="https://github.com/yagomilenio/kairos/issues" target="_blank" rel="noreferrer">
+            Project on GitHub
+          </a>
+          . Do not post keys or personal data there.
+        </p>
+      </details>
+    );
   return (
     <details className="legal">
       <summary>Privacidad y condiciones</summary>

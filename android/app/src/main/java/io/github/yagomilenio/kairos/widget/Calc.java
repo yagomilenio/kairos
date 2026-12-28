@@ -63,6 +63,22 @@ final class Calc {
         return toronto ? !torontoHoliday(c) : !usHoliday(c);
     }
 
+    /**
+     * Tiempo de mercado entre «from» y «t», en medias horas (negativo si t es anterior). La gráfica no deja hueco
+     * por noches ni festivos, así que una línea inclinada de una acción avanza solo con la bolsa abierta.
+     */
+    static double tradingPosition(String symbol, long from, long t) {
+        if (!Config.isStock(symbol)) return t - from;
+        if (t < from) return -tradingPosition(symbol, t, from);
+        long slot = 1_800_000L;
+        double open = 0;
+        for (long at = from; at < t; at += slot) {
+            long len = Math.min(slot, t - at);
+            if (marketOpen(symbol, at + len / 2)) open += (double) len / slot;
+        }
+        return open;
+    }
+
     static boolean anyMarketOpen(Iterable<String> symbols, long now) {
         for (String symbol : symbols) {
             if (Config.isStock(symbol) && marketOpen(symbol, now)) return true;
@@ -145,12 +161,18 @@ final class Calc {
         return stocksDue || pending || (refreshMin < 15 && marketOpen(symbol, now));
     }
 
+    static final int DAILY_QUOTA = 800;
+
     /**
-     * Consultas a Twelve Data en una sesión de 390 min de un widget que refresca cada menos de 15 min: una
-     * por acción y vuelta. Con 15 o más, o a mano, devuelve 0: no hay consultas extra de precio.
+     * Consultas a Twelve Data en un día de bolsa de un widget, por lo alto: vueltas completas como mucho cada
+     * 15 min en la sesión de 390 min y tres con la bolsa cerrada; por debajo de 15 min, además, una por acción
+     * en cada vuelta intermedia. A mano devuelve 0.
      */
-    static int quickStockCalls(int stocks, int refreshMin) {
-        return refreshMin > 0 && refreshMin < 15 ? stocks * (390 / refreshMin) : 0;
+    static int dailyStockCalls(int stocks, int refreshMin, boolean chart, Period period) {
+        if (refreshMin <= 0) return 0;
+        int full = 390 / Math.max(15, refreshMin) + 1 + 3;
+        int quick = refreshMin < 15 ? 390 / refreshMin - 390 / 15 : 0;
+        return stocks * (full * (chart && period != Period.CHART ? 2 : 1) + quick);
     }
 
     /** Alertas de acciones: en sesión siempre; cerrada, hasta recoger el cierre y después cada 6 h. */
@@ -256,16 +278,17 @@ final class Calc {
         return out;
     }
 
-    private static DecimalFormat spanish(String pattern) {
-        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(new Locale("es", "ES")));
+    private static DecimalFormat localized(String pattern) {
+        Locale locale = Locale.forLanguageTag(L.tr("es-ES", "en-GB"));
+        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(locale));
     }
 
     static String price(double p) {
         double a = Math.abs(p);
-        if (a >= 1000) return spanish("#,##0").format(p);
-        if (a >= 10) return spanish("0.00").format(p);
-        if (a >= 1) return spanish("0.0000").format(p);
-        return spanish("0.##############").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
+        if (a >= 1000) return localized("#,##0").format(p);
+        if (a >= 10) return localized("0.00").format(p);
+        if (a >= 1) return localized("0.0000").format(p);
+        return localized("0.##############").format(new java.math.BigDecimal(p).round(new java.math.MathContext(4)));
     }
 
     /** Signo de una variación tal como se enseña: 0 si con dos decimales se queda en cero. */
@@ -275,6 +298,6 @@ final class Calc {
 
     static String pct(double v) {
         int sign = sign(v);
-        return (sign > 0 ? "+" : "") + spanish("0.00").format(sign == 0 ? 0 : v) + "%";
+        return (sign > 0 ? "+" : "") + localized("0.00").format(sign == 0 ? 0 : v) + "%";
     }
 }

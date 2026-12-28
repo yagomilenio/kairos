@@ -166,15 +166,73 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   return { version: SNAPSHOT_VERSION, settings, drawings };
 }
 
+const BASE_KEY = 'kairos:sync-base';
+
+/** Guarda los ajustes que se acaban de subir: la base para saber qué cambió cada lado. */
+export function saveSyncBase(store: KV, file: string, settings: Stamped<Settings>): void {
+  try {
+    store.setItem(BASE_KEY, JSON.stringify({ file, ...settings }));
+  } catch {
+    /* sin base se fusiona como la primera vez */
+  }
+}
+
+/** La base solo vale para el fichero del que salió (otra cuenta de Google tiene otro). */
+function loadSyncBase(store: KV, file: string | null): Stamped<Settings> | undefined {
+  try {
+    const p = JSON.parse(store.getItem(BASE_KEY) ?? 'null') as { file?: unknown; updatedAt?: unknown; value?: unknown } | null;
+    return p && p.file === file && isTime(p.updatedAt) ? { updatedAt: p.updatedAt, value: sanitize(p.value) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Altas y bajas de los dos lados respecto a la base, con el orden del más reciente. */
+function mergeList(base: string[], newer: string[], older: string[]): string[] {
+  const keep = (x: string) => (base.includes(x) ? newer.includes(x) && older.includes(x) : true);
+  return [...new Set([...newer, ...older])].filter(keep);
+}
+
+/** Fusión de ajustes campo a campo. Sin base solo se unen las listas; el resto, gana el más reciente. */
+function mergeSettings(base: Stamped<Settings> | undefined, local: Stamped<Settings>, remote: Stamped<Settings>, now: number): Stamped<Settings> {
+  // Unos ajustes sin tocar (marca 0) no aportan nada.
+  if (local.updatedAt === 0 || remote.updatedAt === 0) return remote.updatedAt > local.updatedAt ? remote : local;
+  // Una copia anterior a lo último subido es que alguien la pisó: lo que le falta no son bajas.
+  if (base && remote.updatedAt < base.updatedAt) return local;
+  const [newer, older] = remote.updatedAt > local.updatedAt ? [remote, local] : [local, remote];
+  const pick = <T>(b: T | undefined, n: T, o: T): T => (b !== undefined && JSON.stringify(n) === JSON.stringify(b) ? o : n);
+  const b = base?.value;
+  const n = newer.value;
+  const o = older.value;
+  const indicators = { ...n.indicators };
+  for (const k of Object.keys(indicators) as (keyof Settings['indicators'])[]) {
+    indicators[k] = pick(b?.indicators[k], n.indicators[k], o.indicators[k]);
+  }
+  const value = sanitize({
+    ...n,
+    indicators,
+    watchlist: mergeList(b?.watchlist ?? [], n.watchlist, o.watchlist),
+    chartType: pick(b?.chartType, n.chartType, o.chartType),
+    stockCurrency: pick(b?.stockCurrency, n.stockCurrency, o.stockCurrency),
+    screenerColumns: pick(b?.screenerColumns, n.screenerColumns, o.screenerColumns),
+  });
+  // Si la fusión no coincide con el más reciente, es una edición nueva.
+  return { updatedAt: edited(value) === edited(n) ? newer.updatedAt : Math.max(now, newer.updatedAt), value };
+}
+
 /**
  * Fusiona lo local con las copias remotas. Una lista local sin marca no se sabe si es más
  * nueva o más vieja que la remota: en vez de elegir una, se unen por id (en empate, la local).
  */
-export function mergeWithRemote(store: KV, now: number, copies: Snapshot[]): Snapshot {
+export function mergeWithRemote(store: KV, now: number, copies: Snapshot[], file: string | null = null): Snapshot {
   // Las marcas se leen antes: buildSnapshot fecha lo que no la tiene.
   const stamped = loadMeta(store).drawings;
   const local = buildSnapshot(store, now, copies.flatMap((c) => Object.keys(c.drawings)));
   const merged = copies.reduce(mergeSnapshots, local);
+  if (copies.length) {
+    const remoteSettings = copies.reduce(mergeSnapshots).settings;
+    merged.settings = mergeSettings(loadSyncBase(store, file), local.settings, remoteSettings, now);
+  }
   for (const [sym, l] of Object.entries(local.drawings)) {
     if (stamped[sym] !== undefined) continue;
     const [first, ...rest] = copies.filter((c) => c.drawings[sym]);

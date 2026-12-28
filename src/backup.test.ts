@@ -3,7 +3,7 @@ import {
   applySnapshot,
   buildSnapshot,
   mergeSnapshots,
-  mergeWithRemote,
+  mergeWithRemote, saveSyncBase,
   onSnapshotApplied,
   saveFailed,
   parseSnapshot,
@@ -312,14 +312,28 @@ describe('backup: escritura local fallida', () => {
     const { kv, fill } = flaky();
     saveDrawingsTracked(kv, 'BTCUSDT', [line()], 100);
     saveSettingsTracked(kv, { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] }, 100);
+    saveSyncBase(kv, 'f', { updatedAt: 100, value: { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] } });
     const remote = snap({
       settings: { updatedAt: 200, value: { ...DEFAULT_SETTINGS, watchlist: ['SOLUSDT'] } },
       drawings: { BTCUSDT: { updatedAt: 200, value: [line()] } },
     });
     fill();
     applySnapshot(kv, remote);
-    const merged = mergeWithRemote(kv, 900, [remote]);
+    const merged = mergeWithRemote(kv, 900, [remote], 'f');
     expect(merged.drawings.BTCUSDT).toEqual(remote.drawings.BTCUSDT);
     expect(merged.settings.value.watchlist).toEqual(['SOLUSDT']);
+  });
+
+  it('sin una sincronización previa las listas se unen, sin perder ninguna', () => {
+    const { kv } = flaky();
+    saveDrawingsTracked(kv, 'BTCUSDT', [line()], 100);
+    saveSettingsTracked(kv, { ...DEFAULT_SETTINGS, watchlist: ['ETHUSDT'] }, 100);
+    const remote = snap({
+      settings: { updatedAt: 200, value: { ...DEFAULT_SETTINGS, watchlist: ['SOLUSDT'] } },
+      drawings: { BTCUSDT: { updatedAt: 200, value: [line()] } },
+    });
+    const merged = mergeWithRemote(kv, 900, [remote]);
+    expect(merged.drawings.BTCUSDT).toEqual(remote.drawings.BTCUSDT);
+    expect(merged.settings.value.watchlist).toEqual(['SOLUSDT', 'ETHUSDT']);
   });
 });

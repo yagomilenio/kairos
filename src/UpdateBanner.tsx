@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 /** Aviso de actualización de la app Android: comprueba al abrir y al volver, y descarga el APK de la release. */
 import { useEffect, useState } from 'react';
 import { cancelUpdate, installUpdate, watchUpdates, type Update } from './update';
@@ -43,15 +44,15 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <span>
         {state === 'permission'
-          ? 'Permite que Kairos instale aplicaciones en los ajustes de Android y pulsa Actualizar otra vez.'
+          ? tr('Permite que Kairos instale aplicaciones en los ajustes de Android y pulsa Actualizar otra vez.', 'Allow Kairos to install apps in Android settings, then tap Update again.')
           : state === 'error'
-            ? 'No se pudo descargar la actualización. Vuelve a intentarlo.'
-            : `Hay una versión nueva de Kairos: ${update.version}.`}
+            ? tr('No se pudo descargar la actualización. Vuelve a intentarlo.', 'Could not download the update. Try again.')
+            : tr(`Hay una versión nueva de Kairos: ${update.version}.`, `A new version of Kairos is available: ${update.version}.`)}
       </span>
       <button className="on" disabled={state === 'downloading'} onClick={install}>
-        {state === 'downloading' ? 'Descargando…' : 'Actualizar'}
+        {state === 'downloading' ? tr('Descargando…', 'Downloading…') : tr('Actualizar', 'Update')}
       </button>
-      <button onClick={dismiss}>{state === 'downloading' ? 'Cancelar' : 'Ahora no'}</button>
+      <button onClick={dismiss}>{state === 'downloading' ? tr('Cancelar', 'Cancel') : tr('Ahora no', 'Not now')}</button>
     </div>
   );
 }

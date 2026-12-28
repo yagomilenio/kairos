@@ -1,5 +1,6 @@
+import { tr } from './i18n';
 import { timeoutSignal } from './abort';
-import { applySnapshot, mergeWithRemote, parseSnapshot, type Snapshot } from './backup';
+import { applySnapshot, mergeWithRemote, parseSnapshot, saveFailed, saveSyncBase, type Snapshot } from './backup';
 import type { KV } from './drawings';
 
 /**
@@ -26,7 +27,7 @@ export class DriveError extends Error {
 /** El fichero remoto existe pero no es un snapshot válido: no se sobrescribe. */
 export class InvalidBackupError extends Error {
   constructor() {
-    super('El backup de Drive no tiene un formato válido; no se sobrescribe.');
+    super(tr('El backup de Drive no tiene un formato válido; no se sobrescribe.', 'The Drive backup is not in a valid format; it will not be overwritten.'));
     this.name = 'InvalidBackupError';
   }
 }
@@ -53,7 +54,7 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
       signal: timeoutSignal(DRIVE_TIMEOUT_MS),
       headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${getToken()}` },
     });
-    if (!res.ok) throw new DriveError(`Drive respondió ${res.status}`, res.status);
+    if (!res.ok) throw new DriveError(tr(`Drive respondió ${res.status}`, `Drive responded ${res.status}`), res.status);
     return res;
   };
 
@@ -107,7 +108,7 @@ export function createDriveClient(getToken: () => string, fetchFn: typeof fetch 
         body,
       });
       const created = (await res.json()) as { id?: unknown };
-      if (typeof created.id !== 'string') throw new DriveError('Drive no devolvió el id del fichero creado', res.status);
+      if (typeof created.id !== 'string') throw new DriveError(tr('Drive no devolvió el id del fichero creado', 'Drive did not return the id of the new file'), res.status);
       return created.id;
     },
   };
@@ -143,10 +144,12 @@ export async function syncWithDrive(
     if (target === null) throw new InvalidBackupError();
   }
   // Los símbolos remotos entran en la foto local: así un dibujo sin marca no se pierde.
-  const merged = mergeWithRemote(store, now, copies);
+  const merged = mergeWithRemote(store, now, copies, target);
   // Antes de subir: si la subida falla o se edita mientras tanto, la interfaz ya parte de la fusión.
   applySnapshot(store, merged);
-  await client.write(target, merged);
+  const written = await client.write(target, merged);
+  // Con algo sin guardar en local, la próxima vez parecería una baja hecha aquí.
+  if (!saveFailed()) saveSyncBase(store, written, merged.settings);
   // Solo tras subir la fusión. Si un borrado falla, la siguiente sincronización lo reintenta.
   await Promise.all(duplicates.map((id) => client.remove(id).catch(() => undefined)));
   return merged;

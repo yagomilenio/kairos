@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { stockKey } from './market';
 import { getLimit, limitVisible, subscribeLimit } from './rateLimit';
@@ -25,7 +26,7 @@ export function ChartLoader({ empty, isStock }: Props) {
 
   const active = isStock && limit && limitVisible(limit, stockKey(), now) ? limit.kind : null;
   // Con el límite diario no hay nada en curso: de eso avisa LimitNotice.
-  const loading = empty && active !== 'day';
+  const loading = empty && active !== 'day' && active !== 'widgets';
 
   useEffect(() => {
     if (!loading) return;
@@ -39,8 +40,8 @@ export function ChartLoader({ empty, isStock }: Props) {
   if (!loading) return null;
   return (
     <div className="loader" role="status">
-      <span className="spinner" aria-label="Cargando" role="img" />
-      {slow && <p>Ten paciencia, está tardando más de lo normal.</p>}
+      <span className="spinner" aria-label={tr('Cargando', 'Loading')} role="img" />
+      {slow && <p>{tr('Ten paciencia, está tardando más de lo normal.', 'Please wait, this is taking longer than usual.')}</p>}
     </div>
   );
 }

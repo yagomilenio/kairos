@@ -13,12 +13,37 @@ import org.junit.Test;
 
 public class AlertRuleTest {
     @Test
+    public void elNivelDeUnaLineaSigueLaPendiente() {
+        assertEquals(150, AlertRule.lineLevel("trend", 0, 100, 10, 200, 5), 1e-9);
+        assertEquals(300, AlertRule.lineLevel("ray", 0, 100, 10, 200, 20), 1e-9);
+        assertTrue(Double.isNaN(AlertRule.lineLevel("trend", 0, 100, 10, 200, 20)));
+        assertFalse(AlertRule.reached("below", Double.NaN, 1));
+    }
+
+    @Test
     public void avisaAlAlcanzarElNivel() {
         assertTrue(AlertRule.reached("above", 100, 100));
         assertTrue(AlertRule.reached("above", 100, 101));
         assertTrue(AlertRule.reached("below", 100, 99));
         assertFalse(AlertRule.reached("above", 100, 99));
         assertFalse(AlertRule.reached("below", 100, 101));
+    }
+
+    @Test
+    public void veElToqueEntreDosComprobaciones() {
+        List<Bar> bars = Arrays.asList(new Bar(60_000, 100, 111, 89, 100, 1));
+        assertTrue(AlertRule.touched("above", 110, 60_000, bars));
+        assertTrue(AlertRule.touched("below", 90, 60_000, bars));
+        assertFalse(AlertRule.touched("above", 112, 60_000, bars));
+        // la vela abrió antes de crear la alerta
+        assertFalse(AlertRule.touched("above", 110, 60_001, bars));
+    }
+
+    @Test
+    public void pideLasVelasQueFaltanConTope() {
+        assertEquals(6, AlertRule.barsNeeded(60_000, 360_000));
+        assertEquals(1, AlertRule.barsNeeded(360_000, 60_000));
+        assertEquals(1000, AlertRule.barsNeeded(0, 999_999_999));
     }
 
     @Test

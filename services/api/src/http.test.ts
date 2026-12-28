@@ -46,3 +46,21 @@ describe('variables numéricas', () => {
     expect(() => positiveInt({ A: '10k' }, 'A', 5)).toThrow();
   });
 });
+
+describe('límites sin token', () => {
+  it('limita aparte el registro de dispositivos', async () => {
+    const handle = handler({ allowDevice: () => false });
+    expect((await handle({ ...base, method: 'POST', path: '/v1/devices' })).status).toBe(429);
+    expect((await handle(base)).status).toBe(200);
+  });
+
+  it.each([
+    ['2001:db8:1:2:aaaa::1', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::ffff:10.0.0.7', '10.0.0.7'],
+  ])('cuenta %s como %s', async (remoteAddress, expected) => {
+    const allow = vi.fn(() => true);
+    await handler({ allow })({ ...base, remoteAddress });
+    expect(allow).toHaveBeenCalledWith(expected);
+  });
+});

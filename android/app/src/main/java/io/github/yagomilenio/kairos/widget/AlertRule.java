@@ -36,6 +36,29 @@ final class AlertRule {
         return fired.containsAll(ids);
     }
 
+    /** Velas de 1 minuto desde «since», como mucho las que da una petición. */
+    static int barsNeeded(long since, long now) {
+        return (int) Math.max(1, Math.min(now / 60_000 - since / 60_000 + 1, 1000));
+    }
+
+    /** ¿Se tocó el nivel en alguna vela abierta después de crear la alerta? Misma regla que en la web. */
+    static boolean touched(String dir, double level, long createdAt, List<Bar> bars) {
+        for (Bar bar : bars) {
+            if (bar.t >= createdAt && reached(dir, level, "above".equals(dir) ? bar.h : bar.l)) return true;
+        }
+        return false;
+    }
+
+    /** Igual que lineLevel en la web; x0, x1 y x son posiciones en el eje del tiempo. NaN si el trazo no llega. */
+    static double lineLevel(String kind, double x0, double p0, double x1, double p1, double x) {
+        if ("hline".equals(kind)) return p0;
+        if (x1 == x0) return Double.NaN;
+        double k = (x - x0) / (x1 - x0);
+        if (!"extended".equals(kind) && k < 0) return Double.NaN;
+        if (("trend".equals(kind) || "arrow".equals(kind)) && k > 1) return Double.NaN;
+        return p0 + k * (p1 - p0);
+    }
+
     /** «dir» es «above» o «below», como la guarda la web al crear la alerta. */
     static boolean reached(String dir, double level, double price) {
         if (!(level > 0) || !(price > 0) || Double.isInfinite(price)) return false;

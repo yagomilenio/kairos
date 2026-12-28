@@ -23,7 +23,7 @@ export interface ProviderFetchOptions {
 export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.now }: ProviderFetchOptions): typeof fetch {
   const cache = new Map<string, { until: number; value: Promise<Stored> }>();
   let day = 0;
-  let used = 0;
+  const used = new Map<string, number>();
 
   const reply = ({ status, body }: Stored) => new Response(body, { status, headers: { 'content-type': 'application/json' } });
 
@@ -35,11 +35,14 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     const today = Math.floor(now() / DAY_MS);
     if (today !== day) {
       day = today;
-      used = 0;
+      used.clear();
     }
     // getJson traduce el 429 a `quota_exceeded`.
-    if (used >= perDay) return reply({ status: 429, body: '{}' });
-    used++;
+    // cada clave tiene su cupo: la de un usuario no gasta el de los demás
+    const owner = /[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '';
+    const spent = used.get(owner) ?? 0;
+    if (spent >= perDay) return reply({ status: 429, body: '{}' });
+    used.set(owner, spent + 1);
 
     const value = (inner ?? fetch)(input, init).then(async (res) => ({ status: res.status, body: await res.text() }));
     // Mientras está en vuelo, las peticiones iguales esperan a esta.

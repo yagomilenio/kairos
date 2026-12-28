@@ -80,7 +80,15 @@ jobs:
 
       - run: npm ci
       - run: npm run verify
-      - run: npm run build
+      - name: Compilar la web
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          if [[ "$VITE_API_URL" != https://* ]]; then
+            echo "Falta la variable VITE_API_URL del repo (URL HTTPS de la API)"
+            exit 1
+          fi
+          npm run build
       - run: npx cap sync android
       - name: Tests de Android
         working-directory: android

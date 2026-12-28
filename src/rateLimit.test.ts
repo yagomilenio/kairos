@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getLimit, limitKind, limitMessage, limitVisible, RateLimitError, resetAt, setLimit, withLimit } from './rateLimit';
+import { getLimit, limitKind, limitMessage, limitVisible, RateLimitError, resetAt, setLimit, setReserve, withLimit } from './rateLimit';
 import { fetchStockCandles } from './twelvedata';
 
 const NOW = Date.UTC(2026, 11, 22, 10, 0, 30);
@@ -110,5 +110,20 @@ describe('limitVisible', () => {
     expect(limitVisible(limit, 'a', 999)).toBe(true);
     expect(limitVisible(limit, 'a', 1000)).toBe(false);
     expect(limitVisible(limit, 'b', 999)).toBe(false);
+  });
+});
+
+describe('reserva para los widgets', () => {
+  it('no consulta si lo que queda está reservado y vuelve a hacerlo al liberarse', async () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v) });
+    const request = vi.fn(async () => ({ value: 1 }));
+    setReserve(async () => 800);
+    await expect(withLimit('k', request)).rejects.toThrow('widgets');
+    expect(request).not.toHaveBeenCalled();
+    setReserve(async () => 100);
+    await expect(withLimit('k', request)).resolves.toBe(1);
+    setReserve(null);
+    vi.unstubAllGlobals();
   });
 });

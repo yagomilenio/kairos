@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { Menu } from './Menu';
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
 
 export function ExportMenu({ disabled, onCsv, onPng }: Props) {
   return (
-    <Menu label="Exportar" className="export-menu">
+    <Menu label={tr('Exportar', 'Export')} className="export-menu">
       {(close) => {
         const choose = (action: () => void) => {
           action();
