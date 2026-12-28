@@ -2,9 +2,11 @@ package io.github.yagomilenio.kairos.widget;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -61,6 +63,31 @@ final class Calc {
         int close = 16 * 60 + (toronto ? 20 : 0);
         if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < 9 * 60 + 30 || minute > close + 1) return false;
         return toronto ? !torontoHoliday(c) : !usHoliday(c);
+    }
+
+    /** Última apertura hasta «now» de las bolsas de estos símbolos; 0 si no hay acciones. */
+    static long lastOpen(Iterable<String> symbols, long now) {
+        long last = 0;
+        for (String symbol : symbols) {
+            if (!Config.isStock(symbol)) continue;
+            Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"), Locale.ROOT);
+            c.setTimeInMillis(now);
+            c.set(Calendar.HOUR_OF_DAY, 9);
+            c.set(Calendar.MINUTE, 30);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            while (c.getTimeInMillis() > now || !marketOpen(symbol, c.getTimeInMillis())) c.add(Calendar.DAY_OF_MONTH, -1);
+            last = Math.max(last, c.getTimeInMillis());
+        }
+        return last;
+    }
+
+    /** La hora en la zona del móvil, con la fecha delante si no es de hoy. */
+    static String openLabel(long open, long now, TimeZone zone) {
+        boolean today = open >= periodStart(Period.TODAY, now, zone);
+        SimpleDateFormat format = new SimpleDateFormat(today ? "HH:mm" : "dd/MM HH:mm", Locale.ROOT);
+        format.setTimeZone(zone);
+        return L.tr("Apertura ", "Opened ") + format.format(new Date(open));
     }
 
     /**

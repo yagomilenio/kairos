@@ -85,6 +85,7 @@ public final class ConfigActivity extends Activity {
                     check("Bollinger", cfg.bollinger), check(L.tr("Volumen", "Volume"), cfg.volume), check("RSI 14", cfg.rsi)};
         }
         CheckBox lines = kind == Kind.CHART ? check(L.tr("Líneas y marcas de la app", "Lines and marks from the app"), cfg.drawings) : null;
+        CheckBox openTime = check(L.tr("Hora de apertura de la bolsa (acciones)", "Market opening time (stocks)"), cfg.openTime);
         String[] themes = {"light", "dark", "system"};
         Spinner theme = spinner(L.tr("Tema", "Theme"), new String[] {L.tr("Claro", "Light"), L.tr("Oscuro", "Dark"), L.tr("El del sistema", "System")},
                 Arrays.asList(themes).indexOf(cfg.theme));
@@ -157,6 +158,7 @@ public final class ConfigActivity extends Activity {
                 next.rsi = fIndicators[4].isChecked();
             }
             if (lines != null) next.drawings = lines.isChecked();
+            next.openTime = openTime.isChecked();
             next.theme = themes[theme.getSelectedItemPosition()];
             next.refreshMin = every;
             // no se guarda lo que dejaría a los widgets sin cupo; bajar el consumo siempre se puede
