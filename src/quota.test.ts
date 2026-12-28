@@ -60,3 +60,15 @@ describe('cupo de acciones', () => {
     expect(usedToday(store, at('2026-12-24T00:00:00Z'))).toBe(0);
   });
 });
+
+describe('horario de cada mercado', () => {
+  const open = (symbol: string, utc: string) => stockMarketOpen(symbol, Date.parse(utc));
+
+  it('usa la hora local de su bolsa y cierra el fin de semana', () => {
+    expect(open('ES:SAN', '2026-12-29T08:00:00Z')).toBe(true);
+    expect(open('ES:SAN', '2026-12-29T17:00:00Z')).toBe(false);
+    expect(open('JP:7203', '2026-12-29T00:30:00Z')).toBe(true);
+    expect(open('JP:7203', '2026-12-29T15:00:00Z')).toBe(false);
+    expect(open('ES:SAN', '2027-01-02T10:00:00Z')).toBe(false);
+  });
+});

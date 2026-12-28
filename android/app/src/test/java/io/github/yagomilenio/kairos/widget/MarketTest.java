@@ -116,4 +116,12 @@ public class MarketTest {
         org.junit.Assert.assertFalse(Calc.marketOpen("US:AAPL", late));
         org.junit.Assert.assertFalse(Calc.marketOpen("CA:SHOP", late + 7 * 60_000L));
     }
+
+    @org.junit.Test
+    public void otrosMercadosUsanSuHoraLocal() {
+        org.junit.Assert.assertTrue(Calc.marketOpen("ES:SAN", Instant.parse("2026-12-29T08:00:00Z").toEpochMilli()));
+        org.junit.Assert.assertFalse(Calc.marketOpen("ES:SAN", Instant.parse("2026-12-29T17:00:00Z").toEpochMilli()));
+        org.junit.Assert.assertTrue(Calc.marketOpen("JP:7203", Instant.parse("2026-12-29T00:30:00Z").toEpochMilli()));
+        org.junit.Assert.assertEquals("SAN.ES", Config.label("ES:SAN"));
+    }
 }

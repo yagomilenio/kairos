@@ -20,7 +20,7 @@ const SERVER: [RegExp, string][] = [
   [/^Precio no válido$/, 'Invalid price'],
   [/^Id de CoinGecko no válido$/, 'Invalid CoinGecko id'],
   [/^CoinGecko no ofrece velas: usa binance$/, 'CoinGecko has no candles: use binance'],
-  [/^Símbolo de acción no válido: usa US: o CA:$/, 'Invalid stock symbol: use US: or CA:'],
+  [/^Símbolo de acción no válido: usa el prefijo de su mercado, como US: o ES:$/, 'Invalid stock symbol: use its market prefix, such as US: or ES:'],
   [/^Símbolo de cripto no válido$/, 'Invalid crypto symbol'],
   [/^Alpha Vantage solo sirve símbolos CA:$/, 'Alpha Vantage only serves CA: symbols'],
   [/^EODHD: se esperaba un símbolo (.+)$/, 'EODHD: expected a $1 symbol'],

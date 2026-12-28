@@ -21,7 +21,7 @@ export function createTwelveData(options: AdapterOptions): Adapter {
   const key = () => requireKey('Twelve Data', options.key);
   const validate = (symbol: string) => {
     const parts = stockParts(symbol);
-    if (!parts) throw new ServiceError('bad_request', 'Símbolo de acción no válido: usa US: o CA:');
+    if (!parts) throw new ServiceError('bad_request', 'Símbolo de acción no válido: usa el prefijo de su mercado, como US: o ES:');
     return parts;
   };
 

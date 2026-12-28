@@ -4,6 +4,7 @@
  */
 import type { KV } from './drawings';
 import { torontoTradingDay, usTradingDay } from './marketCalendar';
+import { HOURS } from './marketHours';
 
 export const DAILY_QUOTA = 800;
 export const WARN_AT = 640;
@@ -31,44 +32,51 @@ export function countRequest(store: KV, now: number): void {
   }
 }
 
-const NEW_YORK = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-const OPEN_MIN = 9 * 60 + 30;
-const CLOSE_MIN = 16 * 60;
-/** Minuto del cierre; el dato de Toronto (EODHD) llega con 20 min de retraso. */
-const closeMin = (symbol: string): number => CLOSE_MIN + (symbol.startsWith('CA:') ? 20 : 0);
 /** Plazo para repetir una ronda de cierre fallida: acotado para no gastar el cupo con un precio que no llega. */
 const CLOSE_RETRY_MS = 20 * 60_000;
 
-/** Fecha (medianoche UTC) y minuto del día en Nueva York, que comparte horario con Toronto. */
-function newYork(now: number): { date: number; minute: number } {
-  const p = Object.fromEntries(NEW_YORK.formatToParts(now).map((x) => [x.type, Number(x.value)]));
+const minutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/** Sesión de la bolsa del símbolo. El dato de Toronto (EODHD) llega con 20 min de retraso. */
+function session(symbol: string): { zone: string; open: number; close: number; trades: (date: number) => boolean } {
+  const prefix = symbol.slice(0, symbol.indexOf(':'));
+  const hours = HOURS[prefix];
+  if (hours) {
+    const weekday = (date: number) => new Date(date).getUTCDay() % 6 !== 0;
+    return { zone: hours[0], open: minutes(hours[1]), close: minutes(hours[2]), trades: weekday };
+  }
+  const toronto = prefix === 'CA';
+  return { zone: 'America/New_York', open: 9 * 60 + 30, close: 16 * 60 + (toronto ? 20 : 0), trades: toronto ? torontoTradingDay : usTradingDay };
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** Fecha (medianoche UTC) y minuto del día en una zona horaria. */
+function localTime(zone: string, now: number): { date: number; minute: number } {
+  let format = formats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    formats.set(zone, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(now).map((x) => [x.type, Number(x.value)]));
   return { date: Date.UTC(p.year, p.month - 1, p.day), minute: p.hour * 60 + p.minute };
 }
 
-const tradingDay = (symbol: string, date: number): boolean => (symbol.startsWith('CA:') ? torontoTradingDay(date) : usTradingDay(date));
-
 /** Sesión regular de la bolsa del símbolo. */
 export function stockMarketOpen(symbol: string, now: number): boolean {
-  const { date, minute } = newYork(now);
+  const { zone, open, close, trades } = session(symbol);
+  const { date, minute } = localTime(zone, now);
   // Un minuto más al final para recoger el cierre.
-  return tradingDay(symbol, date) && minute >= OPEN_MIN && minute <= closeMin(symbol) + 1;
+  return trades(date) && minute >= open && minute <= close + 1;
 }
 
 /** Hora del último cierre de la bolsa del símbolo. */
 function lastClose(symbol: string, now: number): number {
+  const { zone, close, trades } = session(symbol);
   for (let time = now; ; time -= 86_400_000) {
-    const { date, minute } = newYork(time);
-    const close = time - (time % 60_000) - (minute - closeMin(symbol)) * 60_000;
-    if (close <= now && tradingDay(symbol, date)) return close;
+    const { date, minute } = localTime(zone, time);
+    const at = time - (time % 60_000) - (minute - close) * 60_000;
+    if (at <= now && trades(date)) return at;
   }
 }
 
