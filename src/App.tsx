@@ -641,7 +641,7 @@ export function App() {
           </a>
         </span>
         <span className="muted">
-          <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Condiciones</a>
+          <a href="./privacidad.html">{tr('Privacidad', 'Privacy')}</a> · <a href="./terminos.html">{tr('Condiciones', 'Terms')}</a>
         </span>
       </footer>
     </div>
