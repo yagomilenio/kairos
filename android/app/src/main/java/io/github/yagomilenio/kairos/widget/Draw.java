@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -46,6 +47,12 @@ final class Draw {
             return bitmap;
         }
         Asset first = data.assets.get(0);
+        long now = System.currentTimeMillis();
+        long open = cfg.openTime ? Calc.lastOpen(cfg.symbols, now) : 0;
+        if (open > 0) {
+            d.write(Calc.openLabel(open, now, TimeZone.getDefault()), w / 2, h - 4, 9, d.muted, Paint.Align.CENTER, false);
+            h -= 12;
+        }
         switch (kind) {
             case PRICE:
                 d.price(first, w, h);

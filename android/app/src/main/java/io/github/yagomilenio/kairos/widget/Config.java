@@ -22,6 +22,8 @@ final class Config {
     boolean sma, ema, bollinger, volume, rsi;
     /** Líneas y marcas dibujadas en la app. */
     boolean drawings;
+    /** Hora a la que abrió la bolsa; solo para acciones. */
+    boolean openTime;
     /** No se guarda: se rellena al pintar. */
     org.json.JSONArray marks;
     /** light, dark o system */
@@ -58,6 +60,7 @@ final class Config {
                     .put("volume", volume)
                     .put("rsi", rsi)
                     .put("drawings", drawings)
+                    .put("openTime", openTime)
                     .put("theme", theme)
                     .put("refreshMin", refreshMin)
                     .toString();
@@ -81,6 +84,7 @@ final class Config {
         c.volume = o.optBoolean("volume");
         c.rsi = o.optBoolean("rsi");
         c.drawings = o.optBoolean("drawings");
+        c.openTime = o.optBoolean("openTime");
         c.theme = o.optString("theme", c.theme);
         c.refreshMin = o.optInt("refreshMin", c.refreshMin);
         return c;
