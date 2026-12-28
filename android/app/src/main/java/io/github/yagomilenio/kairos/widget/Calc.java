@@ -52,17 +52,24 @@ final class Calc {
         return p == Period.D7 ? "1h" : p == Period.D30 ? "4h" : "15m";
     }
 
-    /** Sesión regular de la bolsa del símbolo (NYSE o Toronto); no tiene en cuenta los cierres anticipados. */
+    /** Sesión regular de la bolsa del símbolo. Solo NYSE y Toronto tienen festivos; ninguna, cierres anticipados. */
     static boolean marketOpen(String symbol, long now) {
-        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"), Locale.ROOT);
+        Markets.Market market = Markets.of(symbol);
+        Calendar c = Calendar.getInstance(zone(market), Locale.ROOT);
         c.setTimeInMillis(now);
         int day = c.get(Calendar.DAY_OF_WEEK);
         int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
         boolean toronto = symbol.startsWith(Config.CA_STOCK_PREFIX);
+        boolean local = market != null && market.zone != null;
         // EODHD sirve Toronto con 20 min de retraso; un minuto más al final para recoger el cierre
-        int close = 16 * 60 + (toronto ? 20 : 0);
-        if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < 9 * 60 + 30 || minute > close + 1) return false;
-        return toronto ? !torontoHoliday(c) : !usHoliday(c);
+        int open = local ? market.open : 9 * 60 + 30;
+        int close = local ? market.close : 16 * 60 + (toronto ? 20 : 0);
+        if (day == Calendar.SATURDAY || day == Calendar.SUNDAY || minute < open || minute > close + 1) return false;
+        return local || (toronto ? !torontoHoliday(c) : !usHoliday(c));
+    }
+
+    private static TimeZone zone(Markets.Market market) {
+        return TimeZone.getTimeZone(market == null || market.zone == null ? "America/New_York" : market.zone);
     }
 
     /** Última apertura hasta «now» de las bolsas de estos símbolos; 0 si no hay acciones. */
@@ -70,10 +77,12 @@ final class Calc {
         long last = 0;
         for (String symbol : symbols) {
             if (!Config.isStock(symbol)) continue;
-            Calendar c = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"), Locale.ROOT);
+            Markets.Market market = Markets.of(symbol);
+            int open = market.zone == null ? 9 * 60 + 30 : market.open;
+            Calendar c = Calendar.getInstance(zone(market), Locale.ROOT);
             c.setTimeInMillis(now);
-            c.set(Calendar.HOUR_OF_DAY, 9);
-            c.set(Calendar.MINUTE, 30);
+            c.set(Calendar.HOUR_OF_DAY, open / 60);
+            c.set(Calendar.MINUTE, open % 60);
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
             while (c.getTimeInMillis() > now || !marketOpen(symbol, c.getTimeInMillis())) c.add(Calendar.DAY_OF_MONTH, -1);

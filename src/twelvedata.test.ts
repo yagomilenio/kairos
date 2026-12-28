@@ -12,16 +12,27 @@ describe('twelvedata', () => {
     expect(isStockSymbol('CA:')).toBe(false);
   });
 
-  it('se queda con EE. UU. y con Toronto, sin duplicar la línea NEO', () => {
+  it('se queda con las bolsas de la lista, sin duplicar la línea NEO', () => {
     const row = { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'NASDAQ', country: 'United States' };
     const ffh = { symbol: 'FFH', instrument_name: 'Fairfax Financial Holdings Limited', exchange: 'TSX', country: 'Canada' };
     const found = parseStockSearch({
-      data: [row, { ...row, exchange: 'BMV', country: 'Mexico' }, ffh, { ...ffh, exchange: 'NEO' }],
+      data: [row, { ...row, exchange: 'QE', country: 'Qatar' }, ffh, { ...ffh, exchange: 'NEO' }],
     });
     expect(found).toEqual([
       { symbol: 'US:AAPL', ticker: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
       { symbol: 'CA:FFH', ticker: 'FFH', name: 'Fairfax Financial Holdings Limited', exchange: 'TSX' },
     ]);
+  });
+
+  it('pone a cada bolsa su prefijo, también con tickers numéricos', () => {
+    const row = (symbol: string, exchange: string, country: string) => ({ symbol, exchange, country, instrument_name: 'x' });
+    const found = parseStockSearch({
+      data: [row('SAN', 'BME', 'Spain'), row('7203', 'JPX', 'Japan'), row('PETR4', 'Bovespa', 'Brazil'), row('0700', 'FSX', 'Germany')],
+    });
+    expect(found.map((m) => m.symbol)).toEqual(['ES:SAN', 'JP:7203', 'BR:PETR4']);
+    const url = new URL(seriesUrl('ES:SAN', '1d', 'k'));
+    expect(url.searchParams.get('country')).toBe('Spain');
+    expect(url.searchParams.get('exchange')).toBe('BME');
   });
 
   it('distingue fondos y ETF de las acciones', () => {

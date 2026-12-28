@@ -26,6 +26,10 @@ final class Search {
             return new Hit(Config.CA_STOCK_PREFIX + ticker, name, Double.NaN, Double.NaN, 0);
         }
 
+        static Hit listed(String symbol, String name) {
+            return new Hit(symbol, name, Double.NaN, Double.NaN, 0);
+        }
+
         static Hit stock(String ticker, String name) {
             return new Hit(Config.STOCK_PREFIX + ticker, name, Double.NaN, Double.NaN, 0);
         }
