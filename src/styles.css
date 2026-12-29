@@ -280,6 +280,7 @@ summary.home-option::-webkit-details-marker { display: none; }
 .welcome .market small { display: block; color: var(--muted); }
 .welcome-nav { display: flex; gap: 12px; margin-top: auto; }
 .welcome-nav button { flex: 1; }
+.welcome .welcome-nav button.on:disabled { background: var(--border); border-color: var(--border); color: var(--muted); opacity: 1; }
 .welcome .welcome-skip { padding: 8px; font-size: 14px; }
 .welcome .guide { margin: 0; padding-left: 20px; }
 .welcome .guide li { animation: guide-in 0.4s both; }
