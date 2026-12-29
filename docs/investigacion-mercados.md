@@ -47,3 +47,126 @@ Finnhub indica en su página de precios que Londres va con 15 minutos de retraso
 - Massive: descargada, no analizada.
 - Bolsas de EE. UU. en Twelve Data.
 - Tarifas de redistribución de Twelve Data, EODHD y Tiingo.
+
+## Lista de bolsas para ir añadiendo
+
+Consultado el 28-12-2026. Plan: el individual mínimo de Twelve Data (uso personal). La marca de `app` se pondrá al añadir cada una.
+
+| País | Bolsa | MIC | Twelve Data | EODHD | app |
+|---|---|---|---|---|---|
+| Argentina | BCBA | XBUE | Pro | sí | [ ] |
+| Australia | CXA | CXAC | Pro | - | [ ] |
+| Australia | ASX | XASX | Pro | sí | [ ] |
+| Austria | VSE | XWBO | Pro | sí | [ ] |
+| Belgium | Euronext | XBRU | Grow | sí | [ ] |
+| Botswana | BSE | XBOT | Ultra | sí | [ ] |
+| Brazil | Bovespa | BVMF | Grow | sí | [ ] |
+| Canada | NEO | NEOE | Pro | sí | [ ] |
+| Canada | CSE | XCNQ | Grow | - | [ ] |
+| Canada | TSX | XTSE | Grow | sí | [ ] |
+| Canada | TSXV | XTSX | Grow | sí | [ ] |
+| Chile | BVS | XSGO | Pro | sí | [ ] |
+| China | SZSE | XSHE | Pro | sí | [ ] |
+| China | SSE | XSHG | Pro | sí | [ ] |
+| Colombia | BVC | XBOG | Ultra | - | [ ] |
+| Czech Republic | PSE | XPRA | Pro | sí | [ ] |
+| Denmark | OMXC | XCSE | Pro | sí | [ ] |
+| Egypt | EGX | XCAI | Pro | sí | [ ] |
+| Estonia | OMXT | XTAL | Pro | - | [ ] |
+| Finland | OMXH | XHEL | Pro | sí | [ ] |
+| France | Euronext | XPAR | Grow | sí | [ ] |
+| Germany | XBER | XBER | Grow | - | [ ] |
+| Germany | XDUS | XDUS | Grow | sí | [ ] |
+| Germany | XETR | XETR | Grow | sí | [ ] |
+| Germany | FSX | XFRA | Grow | sí | [ ] |
+| Germany | XHAM | XHAM | Grow | sí | [ ] |
+| Germany | XHAN | XHAN | Grow | sí | [ ] |
+| Germany | Munich | XMUN | Grow | sí | [ ] |
+| Germany | XSTU | XSTU | Grow | sí | [ ] |
+| Greece | ASE | ASEX | Pro | sí | [ ] |
+| Hong Kong | HKEX | XHKG | Pro | - | [ ] |
+| Hungary | BSE | XBUD | Pro | sí | [ ] |
+| Iceland | ICEX | XICE | Ultra | - | [ ] |
+| India | BSE | XBOM | Grow | - | [ ] |
+| India | NSE | XNSE | Grow | - | [ ] |
+| Indonesia | IDX | XIDX | Pro | sí | [ ] |
+| Ireland | ISE | XDUB | Grow | sí | [ ] |
+| Ireland | XESM | XESM | Pro | - | [ ] |
+| Ireland | XMSM | XMSM | Pro | - | [ ] |
+| Israel | TASE | XTAE | Pro | - | [ ] |
+| Italy | MTA | XMIL | Pro | - | [ ] |
+| Jamaica | JSE | XJAM | Ultra | - | [ ] |
+| Japan | JPX | XJPX | Pro | - | [ ] |
+| Japan | XSAP | XSAP | Pro | - | [ ] |
+| Kuwait | XKUW | XKUW | Ultra | - | [ ] |
+| Latvia | OMXR | XRIS | Pro | - | [ ] |
+| Lithuania | OMXV | XLIT | Pro | - | [ ] |
+| Malaysia | MYX | XKLS | Pro | sí | [ ] |
+| Mexico | BMV | XMEX | Pro | sí | [ ] |
+| Netherlands | Euronext | XAMS | Grow | sí | [ ] |
+| New Zealand | NZX | XNZE | Pro | - | [ ] |
+| Norway | OSE | XOSL | Pro | sí | [ ] |
+| Pakistan | PSX | XKAR | Pro | sí | [ ] |
+| Peru | BVL | XLIM | Pro | sí | [ ] |
+| Philippines | PSE | XPHS | Ultra | sí | [ ] |
+| Poland | GPW | XWAR | Ultra | sí | [ ] |
+| Portugal | Euronext | XLIS | Grow | sí | [ ] |
+| Qatar | QE | DSMD | Pro | - | [ ] |
+| Romania | BVB | XBSE | Ultra | sí | [ ] |
+| Russia | MOEX | MISX | Pro | - | [ ] |
+| Saudi Arabia | Tadawul | XSAU | Pro | - | [ ] |
+| Singapore | SGX | XSES | Pro | - | [ ] |
+| South Africa | JSE | XJSE | Pro | - | [ ] |
+| South Korea | KONEX | XKON | Pro | - | [ ] |
+| South Korea | KOSDAQ | XKOS | Pro | - | [ ] |
+| South Korea | KRX | XKRX | Pro | sí | [ ] |
+| Spain | BME | XMAD | Pro | sí | [ ] |
+| Sweden | SSME | SSME | Pro | - | [ ] |
+| Sweden | Spotlight Stock Market | XSAT | Pro | - | [ ] |
+| Sweden | OMX | XSTO | Pro | sí | [ ] |
+| Switzerland | SIX | XSWX | Pro | sí | [ ] |
+| Taiwan | TPEX | ROCO | Pro | sí | [ ] |
+| Taiwan | TWSE | XTAI | Pro | sí | [ ] |
+| Thailand | SET | XBKK | Pro | sí | [ ] |
+| Turkey | BIST | XIST | Grow | - | [ ] |
+| United Arab Emirates | ADX | XADS | Pro | - | [ ] |
+| United Arab Emirates | DFM | XDFM | Ultra | - | [ ] |
+| United Kingdom | LSE | AIMX | Grow | - | [ ] |
+| United Kingdom | CBOE | BCXE | Pro | - | [ ] |
+| United Kingdom | LSE | XLON | Grow | - | [ ] |
+| United States | NYSE | ARCX | Basic | - | [ ] |
+| United States | CBOE | BATS | Basic | - | [ ] |
+| United States | OTC | EXPM | Basic | - | [ ] |
+| United States | IEX | IEXG | Basic | - | [ ] |
+| United States | ICE | NYBOT | Basic | - | [ ] |
+| United States | BLUE OCEAN | OCEA | Pro | - | [ ] |
+| United States | OTC | OTCB | Basic | - | [ ] |
+| United States | OTC | OTCM | Grow | sí | [ ] |
+| United States | OTC | OTCQ | Basic | - | [ ] |
+| United States | OTC | PINX | Basic | - | [ ] |
+| United States | OTC | PSGM | Basic | - | [ ] |
+| United States | NYSE | XASE | Basic | - | [ ] |
+| United States | NASDAQ | XNAS | Basic | sí | [ ] |
+| United States | NASDAQ | XNCM | Basic | - | [ ] |
+| United States | NASDAQ | XNGS | Basic | - | [ ] |
+| United States | NASDAQ | XNMS | Basic | - | [ ] |
+| United States | NYSE | XNYS | Basic | sí | [ ] |
+| Venezuela | BVCC | BVCA | Pro | - | [ ] |
+
+Solo en EODHD (MIC): XDAR, XGHA, XLUS, XMSW, RSEX, XMAU, XCBO, XUGA, XSTC, XNSA, XZAG.
+
+## Otros tipos de mercado
+
+| Tipo | Opciones vistas | Nota |
+|---|---|---|
+| Cripto | Binance, Twelve Data, EODHD | |
+| Divisas | Twelve Data, EODHD | |
+| Futuros | Databento, Massive, CME | Databento sin plan gratuito (125 $ de crédito inicial) |
+| Opciones de EE. UU. | Massive, EODHD, Databento | |
+| Materias primas, bonos | Twelve Data (Grow), Alpha Vantage, EODHD | |
+
+## Mostrar datos a terceros
+
+- Twelve Data: plan de empresa Venture, desde 149 $/mes. Los precios de fuera de EE. UU. pueden requerir otra aprobación.
+- EODHD: hay plan comercial desde 499 €/mes, rotulado como uso interno; la redistribución está sin verificar.
+- FMP: exige un acuerdo específico para mostrar datos.
