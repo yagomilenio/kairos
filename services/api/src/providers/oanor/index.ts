@@ -33,8 +33,12 @@ export function createOanor(options: AdapterOptions, markets: readonly OanorMark
     id: 'oanor',
 
     async search(query) {
-      const results = await Promise.all(markets.map((m) => m.search?.(query, get) ?? []));
-      return results.flat();
+      const results = await Promise.allSettled(markets.map(async (m) => (await m.search?.(query, get)) ?? []));
+      const found = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      const failed = results.find((r) => r.status === 'rejected');
+      // Un mercado caído no tapa los demás; sin ningún resultado, se informa del fallo.
+      if (failed && found.length === 0) throw failed.reason;
+      return found;
     },
 
     async quote(symbol) {
