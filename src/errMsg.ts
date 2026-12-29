@@ -17,6 +17,8 @@ const SERVER: [RegExp, string][] = [
   [/^Símbolo de cripto no válido$/, 'Invalid crypto symbol'],
   [/^Alpha Vantage solo sirve símbolos CA:$/, 'Alpha Vantage only serves CA: symbols'],
   [/^EODHD: se esperaba un símbolo (.+)$/, 'EODHD: expected a $1 symbol'],
+  [/^oanor: mercado no disponible$/, 'oanor: market not available'],
+  [/^oanor no ofrece este dato en este mercado$/, 'oanor does not offer this data for this market'],
   [/^El plan gratuito de EODHD no incluye intradía: solo 1d, 1w, 1M y 1y$/, 'The free EODHD plan has no intraday data: only 1d, 1w, 1M and 1y'],
   [/^(.+) no ofrece velas de (\w+)$/, '$1 has no $2 candles'],
   [/^(.+) no responde$/, '$1 is not responding'],

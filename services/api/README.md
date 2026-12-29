@@ -14,6 +14,7 @@ node --env-file=.env services/api/dist/server.js   # con variables en .env (igno
 | --- | --- | --- |
 | `HOST` / `PORT` | `127.0.0.1` / `8787` | Dónde escucha |
 | `TWELVEDATA_API_KEY`, `EODHD_API_KEY`, `ALPHAVANTAGE_API_KEY` | vacías | Sin clave, ese proveedor responde `not_configured` |
+| `OANOR_API_KEY` | vacía | Acciones de Emiratos, Sudáfrica, Hong Kong y Nueva Zelanda. El plan gratuito son 50 llamadas por mercado en total, sin renovación |
 | `COINGECKO_API_KEY` | vacía | Opcional (clave demo) |
 | `CORS_ORIGINS` | vacía | Orígenes web permitidos, separados por comas y sin barra final |
 | `RATE_LIMIT_PER_MINUTE` | `120` | Peticiones y conexiones en directo nuevas por IP y minuto |
@@ -23,6 +24,7 @@ node --env-file=.env services/api/dist/server.js   # con variables en .env (igno
 | `DAILY_LIMIT_TWELVEDATA` | `700` | Igual |
 | `DAILY_LIMIT_EODHD` | `18` | Igual |
 | `DAILY_LIMIT_ALPHAVANTAGE` | `23` | Igual |
+| `DAILY_LIMIT_OANOR` | `10` | Igual, sumando los cuatro mercados |
 
 Los presupuestos dejan margen bajo los planes gratuitos conocidos; revísalos con el plan que contrates. Un `0` desactiva las consultas a ese proveedor.
 

@@ -243,7 +243,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd";
+        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd" | "oanor";
         SymbolMatch: {
             provider: components["schemas"]["Provider"];
             symbol: string;

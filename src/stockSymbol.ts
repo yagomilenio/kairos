@@ -44,6 +44,8 @@ const MARKETS: Record<string, Market> = {
   CL: { country: 'Chile', exchange: 'BVS' },
   CO: { country: 'Colombia', exchange: 'BVC' },
   PE: { country: 'Peru', exchange: 'BVL' },
+  AE: { country: 'United Arab Emirates' },
+  ZA: { country: 'South Africa', exchange: 'JSE' },
 };
 
 export interface StockParts extends Market {

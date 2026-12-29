@@ -445,7 +445,8 @@
           "coingecko",
           "twelvedata",
           "alphavantage",
-          "eodhd"
+          "eodhd",
+          "oanor"
         ]
       },
       "SymbolMatch": {

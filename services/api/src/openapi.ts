@@ -96,7 +96,7 @@ export const openapi = {
     },
     responses: { Error: ok('Error', schema('Error')) },
     schemas: {
-      Provider: { type: 'string', enum: Object.keys(ROUTES) },
+      Provider: { type: 'string', enum: [...Object.keys(ROUTES), 'oanor'] },
       SymbolMatch: object(['provider', 'symbol', 'name'], {
         provider: schema('Provider'),
         symbol: string,

@@ -4,6 +4,7 @@ import { createAlphaVantage } from './providers/alphavantage';
 import { createBinance } from './providers/binance';
 import { createCoinGecko } from './providers/coingecko';
 import { createEodhd } from './providers/eodhd';
+import { createOanor } from './providers/oanor';
 import { createTwelveData } from './providers/twelvedata';
 
 /** Proveedores según las variables de entorno. */
@@ -17,6 +18,7 @@ export function createServices(env: Env) {
     twelvedata: env.TWELVEDATA_API_KEY,
     eodhd: env.EODHD_API_KEY,
     alphavantage: env.ALPHAVANTAGE_API_KEY,
+    oanor: env.OANOR_API_KEY,
   };
 
   const fetches = {
@@ -25,6 +27,7 @@ export function createServices(env: Env) {
     twelvedata: upstream('TWELVEDATA', 700, 60),
     eodhd: upstream('EODHD', 18, 900),
     alphavantage: upstream('ALPHAVANTAGE', 23, 3_600),
+    oanor: upstream('OANOR', 10, 900),
   };
 
   const adapters = [
@@ -33,6 +36,7 @@ export function createServices(env: Env) {
     createTwelveData({ key: keys.twelvedata, fetch: fetches.twelvedata }),
     createEodhd({ key: keys.eodhd, fetch: fetches.eodhd }),
     createAlphaVantage({ key: keys.alphavantage, fetch: fetches.alphavantage }),
+    createOanor({ key: keys.oanor, fetch: fetches.oanor }),
   ];
 
   return { keys, fetches, adapters };
