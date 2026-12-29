@@ -68,54 +68,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/devices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["registerDevice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listAlerts"];
-        put?: never;
-        post: operations["createAlert"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/alerts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteAlert"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/relay/binance/api/v3/klines": {
         parameters: {
             query?: never;
@@ -326,26 +278,6 @@ export interface components {
             close: number;
             volume: number;
         };
-        NewAlert: {
-            provider: components["schemas"]["Provider"];
-            symbol: string;
-            /** @enum {string} */
-            direction: "above" | "below";
-            price: number;
-        };
-        Alert: components["schemas"]["NewAlert"] & {
-            id: string;
-            /**
-             * Format: int64
-             * @description Epoch en milisegundos
-             */
-            triggeredAt?: number;
-            /**
-             * Format: int64
-             * @description Última comprobación del precio en epoch de milisegundos
-             */
-            checkedAt?: number;
-        };
         Error: {
             /** @enum {string} */
             code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "no_data" | "plan_restricted" | "quota_exceeded" | "not_configured" | "upstream_error";
@@ -467,96 +399,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Candle"][];
                 };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    registerDevice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Token del dispositivo, solo se entrega una vez */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        token: string;
-                    };
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    listAlerts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Alertas del dispositivo */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Alert"][];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    createAlert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewAlert"];
-            };
-        };
-        responses: {
-            /** @description Alerta creada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Alert"];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    deleteAlert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Borrada */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             default: components["responses"]["Error"];
         };

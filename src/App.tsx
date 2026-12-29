@@ -10,7 +10,6 @@ import { AlertSheet } from './AlertSheet';
 import { AlertNotices } from './AlertNotices';
 import { useAlerts } from './useAlerts';
 import { useWatchAlerts } from './watchAlerts';
-import { useServerAlerts } from './alertSync';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { fitInterval, intervalsFor } from './market';
@@ -123,7 +122,6 @@ export function App() {
   const alertsApi = useAlerts(settings.symbol, settings.interval, live);
   const [alertSheet, setAlertSheet] = useState(false);
   const watched = useWatchAlerts(settings.watchlist, settings.symbol);
-  const synced = useServerAlerts();
   const history = useRef(new History()).current;
   const ivMs = INTERVAL_MS[settings.interval];
   const isStock = isStockSymbol(settings.symbol);
@@ -583,11 +581,10 @@ export function App() {
       {alertSheet && <AlertSheet api={alertsApi} symbol={settings.symbol} onClose={() => setAlertSheet(false)} />}
 
       <AlertNotices
-        notices={[...alertsApi.notices, ...watched.notices, ...synced.notices]}
+        notices={[...alertsApi.notices, ...watched.notices]}
         dismiss={(id) => {
           alertsApi.dismiss(id);
           watched.dismiss(id);
-          synced.dismiss(id);
         }}
       />
 

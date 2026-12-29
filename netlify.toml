@@ -1,0 +1,4 @@
+# Solo la API: se publica una carpeta casi vacía para no servir el repositorio.
+[build]
+  command = "echo API"
+  publish = "netlify/public"

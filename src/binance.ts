@@ -8,6 +8,7 @@ export const INTERVALS = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d
 export type Interval = (typeof INTERVALS)[number];
 
 export const MAX_KLINES = 1000;
+export const KLINE_POLL_MS = 10_000;
 
 /**
  * Duración de cada intervalo en ms (1w = 7 días). 1M (mes; 1m es minuto) es aproximado, 30 días:
@@ -141,6 +142,7 @@ export interface StreamOptions {
 /**
  * WebSocket de kline con reconexión automática (backoff exponencial, tope 30 s)
  * y vigilancia de silencio. Binance corta cada conexión a las 24 h.
+ * Si nunca llega a abrirse (servidor sin WebSocket), pasa a consultar por REST.
  */
 export function openKlineStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   const silenceMs = opts.silenceMs ?? 60_000;
@@ -150,6 +152,32 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
   let attempt = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
+
+  let opened = false;
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let polling = false;
+  let last: number | undefined;
+
+  const poll = () => {
+    if (polling || globalThis.document?.hidden) return;
+    polling = true;
+    const limit = last === undefined ? 2 : backfillLimit(last, Date.now(), minIntervalMs(interval));
+    fetchKlines(symbol, interval, limit)
+      .then((rows) => {
+        if (stopped) return;
+        for (const candle of rows) {
+          last = candle.time;
+          opts.onEvent({ candle, closed: candleCloseTime(candle.time, interval) <= Date.now() });
+        }
+        opts.onStatus?.('polling');
+      })
+      .catch(() => {
+        if (!stopped) opts.onStatus?.('reconnecting');
+      })
+      .finally(() => {
+        polling = false;
+      });
+  };
 
   const armWatchdog = () => {
     clearTimeout(watchdog);
@@ -163,6 +191,7 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
     ws.onopen = () => {
       if (stopped) return;
       const recovered = attempt > 0;
+      opened = true;
       attempt = 0;
       opts.onStatus?.('open');
       armWatchdog();
@@ -181,6 +210,13 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
     ws.onclose = () => {
       clearTimeout(watchdog);
       if (stopped) return;
+      if (!opened && attempt >= 2) {
+        // Las velas perdidas mientras se intentaba conectar.
+        opts.onReconnect?.();
+        poll();
+        pollTimer = setInterval(poll, KLINE_POLL_MS);
+        return;
+      }
       const delay = Math.min(30_000, 1000 * 2 ** attempt++);
       retry = setTimeout(connect, delay);
     };
@@ -194,6 +230,7 @@ export function openKlineStream(symbol: string, interval: Interval, opts: Stream
       stopped = true;
       clearTimeout(retry);
       clearTimeout(watchdog);
+      clearInterval(pollTimer);
       ws?.close();
       opts.onStatus?.('closed');
     },

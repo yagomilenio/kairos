@@ -76,7 +76,6 @@ public final class AlertWorker extends Worker {
         boolean complete = true;
         int keyChanges = prefs.getInt("alertKeyChanges", 0);
         try {
-            fireFromServer(c);
             JSONArray alerts = new JSONArray(prefs.getString("alerts", "[]"));
             List<String> ids = new ArrayList<>();
             List<String> symbols = new ArrayList<>();
@@ -143,13 +142,6 @@ public final class AlertWorker extends Worker {
             return Result.failure();
         }
         return Result.success();
-    }
-
-    /** Sincroniza con el backend, si lo hay, y avisa de lo que él haya disparado. Usa la red. */
-    static void fireFromServer(Context c) throws JSONException {
-        for (JSONObject alert : AlertSyncDevice.run(c)) {
-            fire(c, alert.getString("id"), alert.getString("symbol"), alert.getString("text"));
-        }
     }
 
     /** Nivel fijo, o el de la línea dibujada en este momento. */
