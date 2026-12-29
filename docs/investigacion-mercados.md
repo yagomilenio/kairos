@@ -170,3 +170,15 @@ Solo en EODHD (MIC): XDAR, XGHA, XLUS, XMSW, RSEX, XMAU, XCBO, XUGA, XSTC, XNSA,
 - Twelve Data: plan de empresa Venture, desde 149 $/mes. Los precios de fuera de EE. UU. pueden requerir otra aprobación.
 - EODHD: hay plan comercial desde 499 €/mes, rotulado como uso interno; la redistribución está sin verificar.
 - FMP: exige un acuerdo específico para mostrar datos.
+
+## Alternativas gratuitas
+
+Consultado el 29-12-2026 en lo que publica cada proveedor. Ninguna probada.
+
+| Mercado | Opción | Límites y condiciones |
+|---|---|---|
+| Europa (UE y Reino Unido) | Sparcero | 50.000/día, sin tarjeta; 15 min de retraso; histórico desde 2025 como pronto, sin ajustar por splits ni dividendos; identifica por ISIN; permite redistribuir si no se cobra, con atribución («Data by Sparcero») |
+| Futuros | Massive Basic | 5/min, datos de cierre |
+| Opciones de EE. UU. | MarketData.app | 100 créditos/día, datos de hace 24 horas |
+
+Descartadas: Stooq (anuncia que deja de ofrecer datos el 1-1-2027) y Yahoo Finance (sin API oficial; sus condiciones prohíben la recogida automática sin permiso).
