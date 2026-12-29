@@ -182,3 +182,13 @@ Consultado el 29-12-2026 en lo que publica cada proveedor. Ninguna probada.
 | Opciones de EE. UU. | MarketData.app | 100 créditos/día, datos de hace 24 horas |
 
 Descartadas: Stooq (anuncia que deja de ofrecer datos el 1-1-2027) y Yahoo Finance (sin API oficial; sus condiciones prohíben la recogida automática sin permiso).
+
+## Plan para completar las opciones gratuitas
+
+- [ ] Qué bolsas incluye el plan gratuito de EODHD.
+- [ ] Asia, Oceanía y Oriente Medio.
+- [ ] Latinoamérica y África.
+- [ ] Suiza, Noruega y resto de Europa fuera de la UE.
+- [ ] Divisas, materias primas y bonos.
+
+Cada entrada llevará límites, retraso y condiciones de uso. Si no se encuentra ninguna, se anotará «sin opción gratuita encontrada».
