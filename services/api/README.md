@@ -53,10 +53,10 @@ Si pones un proxy delante, indica en `TRUSTED_PROXY_HOPS` cuántos hay (normalme
 
 ## Desplegar en Netlify
 
-`netlify/functions/api.ts` sirve la API con Netlify Functions, que entra en el plan gratuito. No mantiene WebSockets: las velas en directo se consultan cada 10 segundos. Con servidor propio (`npm run api:start`) van por WebSocket.
+`netlify.toml` publica la web y `netlify/functions/api.ts` sirve la API en el mismo sitio, con Netlify Functions, que entra en el plan gratuito. No mantiene WebSockets: las velas en directo se consultan cada 10 segundos. Con servidor propio (`npm run api:start`) van por WebSocket.
 
 Las Functions corren por defecto en Ohio. Cada instancia tiene su propia caché y sus propios límites, así que protegen menos los cupos de los proveedores.
 
 1. En el sitio de Netlify define las claves de los proveedores que vayas a usar (opcionales).
 2. Si la web se sirve desde otro dominio, define `CORS_ORIGINS` con sus orígenes, incluido `https://localhost` para la app Android.
-3. Compila la web y la app con `VITE_API_URL` apuntando al sitio.
+3. La web del sitio ya se compila apuntando a su API. Para la app, o una web alojada en otro sitio, compila con `VITE_API_URL` apuntando al sitio.

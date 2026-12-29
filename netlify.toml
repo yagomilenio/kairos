@@ -1,4 +1,7 @@
-# Solo la API: se publica una carpeta casi vacía para no servir el repositorio.
+# Web y API en el mismo sitio. Cada despliegue apunta a su propia API.
 [build]
-  command = "echo API"
-  publish = "netlify/public"
+  command = "VITE_API_URL=$DEPLOY_PRIME_URL npm run build"
+  publish = "dist"
+
+[context.production]
+  command = "VITE_API_URL=$URL VITE_SITE_URL=$URL npm run build"
