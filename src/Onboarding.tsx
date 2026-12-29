@@ -7,7 +7,7 @@ import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
 import { errMsg } from './errMsg';
 import { getToken, isSignedIn, signIn, syncAvailable } from './google-auth';
 import { tr } from './i18n';
-import { getKey } from './keys';
+import { getKey, setKey } from './keys';
 import { storageBlocked } from './storageFallback';
 import { Logo } from './Logo';
 import { useBackClose } from './native-back';
@@ -70,6 +70,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [index, setIndex] = useState(0);
   const [markets, setMarkets] = useState(() => new Set<Market>(['crypto']));
   const [, setSaved] = useState(0);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [google, setGoogle] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
 
   const steps: Step[] = [
@@ -82,8 +85,22 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const step = steps[index] ?? 'intro';
   const last = index === steps.length - 1;
   const refresh = () => setSaved((n) => n + 1);
+  const required =
+    step === 'us'
+      ? { name: 'Twelve Data', storage: TWELVE_KEY_STORAGE, saved: getKey(TWELVE_KEY_STORAGE) }
+      : step === 'ca'
+        ? { name: 'Alpha Vantage', storage: ALPHA_KEY_STORAGE, saved: alphaKey() }
+        : null;
+  const blocked = saving || (required !== null && !required.saved && !draft.trim());
+  // Con un mercado de acciones elegido y sin su clave no se puede saltar.
+  const pending = (markets.has('us') && !getKey(TWELVE_KEY_STORAGE)) || (markets.has('ca') && !alphaKey());
+  const go = (to: number) => {
+    setDraft('');
+    setFailed(false);
+    setIndex(to);
+  };
   // En la web cada paso no ocupa entrada del historial: solo se intercepta el botón de Android.
-  useBackClose(native && index > 0, () => setIndex((i) => i - 1));
+  useBackClose(native && index > 0, () => go(index - 1));
 
   const toggle = (m: Market) => {
     const next = new Set(markets);
@@ -111,6 +128,41 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     }
     onDone();
   };
+
+  const next = async () => {
+    if (blocked) return;
+    if (required && draft.trim()) {
+      setSaving(true);
+      setFailed(false);
+      try {
+        await setKey(required.storage, draft.trim());
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    if (last) finish();
+    else go(index + 1);
+  };
+
+  const keyField = required && (
+    <div>
+      <input
+        type="password"
+        placeholder={tr(`Clave de ${required.name}`, `${required.name} key`)}
+        aria-label={tr(`Clave de ${required.name}`, `${required.name} key`)}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') next();
+        }}
+      />
+      <div aria-live="polite">{required.saved && tr(`Clave guardada (termina en ${required.saved.slice(-4)}).`, `Key saved (ends in ${required.saved.slice(-4)}).`)}</div>
+      {failed && <div role="alert">{tr('No se pudo guardar la clave en este dispositivo.', 'Could not save the key on this device.')}</div>}
+    </div>
+  );
 
   return (
     <main className="welcome">
@@ -160,10 +212,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             steps={[
               tr('Crea una cuenta con el plan Basic.', 'Create an account on the Basic plan.'),
               tr('Copia la clave (API key) de tu panel.', 'Copy the API key from your dashboard.'),
-              tr('Pégala aquí y pulsa Guardar.', 'Paste it here and press Save.'),
+              tr('Pégala aquí.', 'Paste it here.'),
             ]}
           />
-          <KeyForm name="Twelve Data" storage={TWELVE_KEY_STORAGE} saved={getKey(TWELVE_KEY_STORAGE)} onSaved={refresh} />
+          {keyField}
         </>
       )}
 
@@ -177,10 +229,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             steps={[
               tr('Rellena el formulario con tu correo.', 'Fill in the form with your email.'),
               tr('Copia la clave que aparece.', 'Copy the key that appears.'),
-              tr('Pégala aquí y pulsa Guardar.', 'Paste it here and press Save.'),
+              tr('Pégala aquí.', 'Paste it here.'),
             ]}
           />
-          <KeyForm name="Alpha Vantage" storage={ALPHA_KEY_STORAGE} saved={alphaKey()} onSaved={refresh} />
+          {keyField}
           {native && (
             <>
               <p>{tr('Opcional: una clave de EODHD para las acciones de Canadá en Android.', 'Optional: an EODHD key for Canadian stocks on Android.')}</p>
@@ -194,14 +246,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       )}
 
       <div className="welcome-nav">
-        {index > 0 && <button onClick={() => setIndex(index - 1)}>{tr('Atrás', 'Back')}</button>}
-        <button className="on" onClick={last ? finish : () => setIndex(index + 1)}>
+        {index > 0 && <button onClick={() => go(index - 1)}>{tr('Atrás', 'Back')}</button>}
+        <button className="on" onClick={next} disabled={blocked}>
           {last ? tr('Terminar', 'Finish') : tr('Siguiente', 'Next')}
         </button>
       </div>
-      <button className="welcome-skip" onClick={finish}>
-        {tr('Saltar', 'Skip')}
-      </button>
+      {!pending && (
+        <button className="welcome-skip" onClick={finish}>
+          {tr('Saltar', 'Skip')}
+        </button>
+      )}
       <p className="muted">{tr('Puedes cambiar las claves más tarde en Ajustes. Los datos son orientativos, no una recomendación de inversión.', 'You can change keys later in Settings. Data is for guidance only, not investment advice.')}</p>
     </main>
   );

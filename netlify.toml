@@ -5,3 +5,7 @@
 
 [context.production]
   command = "VITE_API_URL=$URL VITE_SITE_URL=$URL npm run build"
+
+# Identificador público de OAuth: activa el acceso con Google en la web.
+[build.environment]
+  VITE_GOOGLE_CLIENT_ID = "881912116119-11ci98gek92lhfraf2mpc07ish17begg.apps.googleusercontent.com"
