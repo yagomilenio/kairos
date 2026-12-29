@@ -17,6 +17,11 @@ describe('alertas de la watchlist', () => {
     expect(pollableStocks(['BTCUSDT', 'US:AAPL', 'CA:FFH'], '')).toEqual(['US:AAPL', 'CA:FFH']);
   });
 
+  it('consulta las de oanor con la clave del usuario', () => {
+    vi.stubGlobal('localStorage', { getItem: (name: string) => (name === 'kairos:oanor:key' ? 'mi-clave' : null) });
+    expect(pollableStocks(['AE:EMAAR', 'NZ:AIR'], '')).toEqual(['AE:EMAAR', 'NZ:AIR']);
+  });
+
   it('dispara una vez las de cualquier símbolo vigilado', () => {
     const store = memStore();
     saveAlerts(store, 'BTCUSDT', [newAlert('BTCUSDT', 'above', 100, 0, 'a')]);

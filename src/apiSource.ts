@@ -7,6 +7,7 @@ import { stockParts } from './stockSymbol';
 import { PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
 import { usesAlpha } from './alphavantage';
 import { getKey } from './keys';
+import { oanorIntervals } from './oanor';
 import { apiUrl } from './apiTransport';
 
 const TIMEOUT_MS = 20_000;
@@ -19,7 +20,7 @@ export { apiUrl };
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
 export const usesApi = (symbol: string): boolean =>
   // con clave propia se va por el relé, que la respeta
-  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol);
+  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol) && !oanorIntervals(symbol);
 
 function providers(symbol: string, interval: Interval): Provider[] {
   const canada = stockParts(symbol)?.country === 'Canada';

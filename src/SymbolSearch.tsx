@@ -4,6 +4,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
+import { typedOanor } from './oanor';
 import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { LOCALE, toneClass } from './format';
 
@@ -52,7 +53,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
     () => {
       const local = findStocks(query, markets.length > 0);
       const found = remote.query === query ? remote.hits : [];
-      return mergeResults(searchMarkets(markets, query, query ? 8 : 5, splitSymbol(value)?.quote), combineStocks(local, found.slice(0, 5)), query);
+      return mergeResults(searchMarkets(markets, query, query ? 8 : 5, splitSymbol(value)?.quote), combineStocks(local, [...typedOanor(query), ...found.slice(0, 5)]), query);
     },
     [markets, query, remote, value],
   );

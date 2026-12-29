@@ -15,11 +15,12 @@ import { Root } from './Root';
 import './styles.css';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { initWidgetSync } from './widgetSync';
+import { OANOR_KEY_STORAGE } from './oanor';
 
 purgeStoredCache(localStorage);
 initNativeBack();
 applyPageMeta(lang);
-void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE]).then(() => {
+void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE, OANOR_KEY_STORAGE]).then(() => {
   initWidgetSync();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

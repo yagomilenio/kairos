@@ -3,6 +3,7 @@ import { barsNeeded, evaluateAlerts, evaluateBars, loadAlerts, markChecked, type
 import { usesAlpha } from './alphavantage';
 import { saveAlertsTracked } from './backup';
 import { usesEodhd } from './eodhd';
+import { usesOanor } from './oanor';
 import type { KV } from './drawings';
 import { stockKey } from './market';
 import { alertPollDue, POLLS_KEY, type Poll } from './quota';
@@ -68,7 +69,7 @@ export async function checkBars(store: KV, symbols: string[], signal: AbortSigna
 
 /** Acciones que se pueden consultar: Toronto va por Alpha Vantage y no necesita la clave de Twelve Data. */
 export const pollableStocks = (symbols: string[], key: string): string[] =>
-  symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesApi(s) || usesAlpha(s) || usesEodhd(s)));
+  symbols.filter((s) => isStockSymbol(s) && (key !== '' || usesApi(s) || usesAlpha(s) || usesEodhd(s) || usesOanor(s)));
 
 /** «pending»: el precio sirve para evaluar, pero falta el cierre. */
 export type AlertPrice = number | null | { price: number | null; pending: true };
