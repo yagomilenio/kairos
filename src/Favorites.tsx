@@ -103,7 +103,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
           return (
             <li key={s}>
               <button onClick={() => onSelect(s)}>
-                <strong>{symbolLabel(s)}</strong>
+                <strong className={isSparceroSymbol(s) ? 'isin' : undefined}>{symbolLabel(s)}</strong>
                 {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
                 <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && pollableStocks([s], key).length === 0 ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)}${tr(' %', '%')}` : ''}</span>

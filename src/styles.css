@@ -323,6 +323,9 @@ summary.home-option::-webkit-details-marker { display: none; }
 .favorites li button { grid-template-columns: subgrid; }
 @supports not (grid-template-columns: subgrid) { .favorites li button { grid-template-columns: minmax(0, 1fr) 64px 10ch 72px; } }
 .favorites li strong { overflow: hidden; text-overflow: ellipsis; }
+/* un ISIN con su bolsa no cabe junto al precio retrasado: va en su propia línea */
+.favorites li strong.isin { grid-column: 1 / -1; }
+.favorites li strong.isin + span { grid-column: 1 / 3; }
 .favorites .num { text-align: right; font-variant-numeric: tabular-nums; }
 .favorites .muted { color: var(--muted); }
 .favorites .pos { color: var(--up); }
