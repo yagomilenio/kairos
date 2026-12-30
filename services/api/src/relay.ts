@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -17,6 +17,8 @@ interface Route {
   keyHeader?: string;
   /** La clave es la del usuario y llega en `Authorization: Bearer`; el servidor no tiene. */
   bearer?: boolean;
+  /** La clave del usuario llega en X-Api-Key, nunca en la URL. */
+  ownHeader?: boolean;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -27,9 +29,10 @@ export const ROUTES: Record<RelayProvider, Route> = {
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
   mansa: { base: 'https://mansaapi.com/api/v1/', paths: /^markets\/search$/, needsKey: true, bearer: true },
   sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'x-api-key' },
+  sparcero: { base: 'https://mifid.sparcero.com/api/1.0/', paths: /^cgi\/(candles|last-prices-pc)\/$/, needsKey: true, keyParam: 'api_key', ownHeader: true },
 };
 
-const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
+const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
 
 const bad = () => new ServiceError('bad_request', 'Parámetros no válidos');
 
@@ -43,10 +46,10 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     const params = new URLSearchParams(url.search);
     const own = route.bearer
       ? /^Bearer (\S+)$/.exec(authorization ?? '')?.[1]
-      : route.keyParam
-        ? params.get(route.keyParam)?.trim()
-        : route.keyHeader === 'x-api-key'
-          ? clientKey?.trim()
+      : route.ownHeader || route.keyHeader === 'x-api-key'
+        ? clientKey?.trim()
+        : route.keyParam
+          ? params.get(route.keyParam)?.trim()
           : undefined;
     for (const name of CLIENT_KEYS) params.delete(name);
     // varios símbolos en una consulta gastan varios créditos del proveedor

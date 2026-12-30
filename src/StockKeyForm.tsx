@@ -3,6 +3,7 @@ import { getKey, setKey as storeKey } from './keys';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
 import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
+import { SPARCERO_KEY_STORAGE, sparceroKey } from './sparcero';
 import { tr } from './i18n';
 import { MANSA_KEY_STORAGE, mansaKey } from './mansa';
 import { SAHMK_KEY_STORAGE, sahmkKey } from './sahmk';
@@ -49,6 +50,7 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="EODHD" storage={EODHD_KEY_STORAGE} saved={eodhdKey()} onSaved={onSaved} />
       <KeyForm name="MansaAPI" storage={MANSA_KEY_STORAGE} saved={mansaKey()} onSaved={onSaved} />
       <KeyForm name="SAHMK" storage={SAHMK_KEY_STORAGE} saved={sahmkKey()} onSaved={onSaved} />
+      <KeyForm name="Sparcero" storage={SPARCERO_KEY_STORAGE} saved={sparceroKey()} onSaved={onSaved} />
     </>
   );
 }

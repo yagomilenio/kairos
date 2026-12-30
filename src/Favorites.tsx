@@ -8,10 +8,8 @@ import { errMsg } from './errMsg';
 import { Logo } from './Logo';
 import { Sparkline } from './Sparkline';
 import { stockKey } from './market';
-import { usesAlpha } from './alphavantage';
-import { usesEodhd } from './eodhd';
-import { usesSahmk } from './sahmk';
-import { usesApi } from './apiSource';
+import { pollableStocks } from './watchAlerts';
+import { isSparceroSymbol, SPARCERO_ATTRIBUTION } from './sparcero';
 import { fetchStockQuote, type Quote, quoteNote } from './quotes';
 import { isStockSymbol, symbolLabel } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
@@ -64,7 +62,7 @@ export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, 
     const loadStocks = async () => {
       // Símbolos que han fallado, agrupados por mensaje.
       const errors = new Map<string, string[]>();
-      for (const s of all.filter((x) => isStockSymbol(x) && (key || usesApi(x) || usesAlpha(x) || usesEodhd(x) || usesSahmk(x)))) {
+      for (const s of pollableStocks(all, key)) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
@@ -108,9 +106,9 @@ export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, 
           return (
             <li key={s}>
               <button onClick={() => onSelect(s)}>
-                <strong>{symbolLabel(s)}</strong>
+                <strong className={isSparceroSymbol(s) ? 'isin' : undefined}>{symbolLabel(s)}</strong>
                 {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
-                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) && !usesSahmk(s) ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && pollableStocks([s], key).length === 0 ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)}${tr(' %', '%')}` : ''}</span>
               </button>
             </li>
@@ -118,6 +116,7 @@ export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, 
         })}
       </ul>
       <AfricanMarkets />
+      {symbols.some(isSparceroSymbol) && <p className="muted">{SPARCERO_ATTRIBUTION}</p>}
     </main>
   );
 }

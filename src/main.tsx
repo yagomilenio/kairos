@@ -9,6 +9,7 @@ import { EODHD_KEY_STORAGE } from './eodhd';
 import { MANSA_KEY_STORAGE } from './mansa';
 import { SAHMK_KEY_STORAGE } from './sahmk';
 import { purgeStoredCache } from './coingecko';
+import { SPARCERO_KEY_STORAGE } from './sparcero';
 import { lang } from './i18n';
 import { initKeys } from './keys';
 import { initNativeBack } from './native-back';
@@ -21,7 +22,7 @@ import { initWidgetSync } from './widgetSync';
 purgeStoredCache(localStorage);
 initNativeBack();
 applyPageMeta(lang);
-void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE, MANSA_KEY_STORAGE, SAHMK_KEY_STORAGE]).then(() => {
+void initKeys([TWELVE_KEY_STORAGE, ALPHA_KEY_STORAGE, EODHD_KEY_STORAGE, MANSA_KEY_STORAGE, SAHMK_KEY_STORAGE, SPARCERO_KEY_STORAGE]).then(() => {
   initWidgetSync();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

@@ -24,6 +24,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   eodhd: ['real-time/{ticker}.TO'],
   mansa: ['markets/search'],
   sahmk: ['quote/{ticker}/', 'companies/'],
+  sparcero: ['cgi/candles/', 'cgi/last-prices-pc/'],
 };
 
 const relayPaths = Object.fromEntries(
@@ -37,7 +38,7 @@ const relayPaths = Object.fromEntries(
           description: `Mismos parámetros y respuesta que el proveedor. ${
             ROUTES[provider].bearer
               ? 'La clave la manda el cliente en Authorization: Bearer.'
-              : ROUTES[provider].keyHeader === 'x-api-key'
+              : ROUTES[provider].keyHeader === 'x-api-key' || ROUTES[provider].ownHeader
                 ? 'La clave la pone el cliente en X-Api-Key.'
                 : 'La clave la pone el servidor.'
           }`,

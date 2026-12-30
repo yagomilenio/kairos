@@ -12,6 +12,7 @@ export function createApiHandler(env: Env) {
     coingecko: { fetch: fetches.coingecko, key: keys.coingecko },
     twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
+    sparcero: { fetch: fetches.sparcero },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
     mansa: { fetch: fetches.mansa },
     sahmk: { fetch: fetches.sahmk },

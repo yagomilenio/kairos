@@ -19,6 +19,7 @@ import { ChartLoader } from './ChartLoader';
 import { useCandles } from './useCandles';
 import { useEur } from './fx';
 import { isStockSymbol, isUsStockSymbol } from './stockSymbol';
+import { isSparceroSymbol, SPARCERO_ATTRIBUTION } from './sparcero';
 import { onSaveFailedChange, onSnapshotApplied, saveDrawingsTracked, saveFailed, saveSettingsTracked } from './backup';
 import { createDriveClient, DriveError, syncWithDrive } from './drive';
 import { downloadCanvasPng, downloadCsv, exportFileName } from './export';
@@ -630,6 +631,7 @@ export function App() {
             <button onClick={() => setReplay(exitReplay())}>{tr('Salir', 'Exit')}</button>
           </>
         )}
+        {isSparceroSymbol(settings.symbol) && <span className="muted">{SPARCERO_ATTRIBUTION}</span>}
         {/* Aviso del archivo NOTICE de lightweight-charts: su licencia pide mostrarlo. */}
         <span className="muted attribution">
           TradingView Lightweight Charts™ · Copyright (с) 2025{' '}

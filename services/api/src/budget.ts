@@ -43,7 +43,7 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     }
     // getJson traduce el 429 a `quota_exceeded`.
     // cada clave tiene su cupo: la de un usuario no gasta el de los demás
-    const owner = header || (/[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '');
+    const owner = header || (/[?&](?:apikey|api_key|api_token)=([^&]*)/.exec(url)?.[1] ?? '');
     const spent = used.get(owner) ?? 0;
     if (spent >= perDay) return reply({ status: 429, body: '{}' });
     used.set(owner, spent + 1);
