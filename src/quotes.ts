@@ -5,6 +5,7 @@ import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { apiQuote, usesApi } from './apiSource';
 import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
+import { fetchIndianQuote, usesIndian } from './indianapi';
 import { lastSessionDay, torontoDay } from './marketCalendar';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
@@ -18,7 +19,7 @@ export interface Quote {
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha';
+  source?: 'eodhd' | 'alpha' | 'indianapi';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -98,6 +99,7 @@ function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
 }
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+  if (usesIndian(symbol)) return fetchIndianQuote(symbol, signal).then((q) => ({ ...q, source: 'indianapi' as const }));
   return usesApi(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 

@@ -3,6 +3,7 @@ import { getKey, setKey as storeKey } from './keys';
 import { TWELVE_KEY_STORAGE } from './twelvedata';
 import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
 import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
+import { INDIAN_KEY_STORAGE, indianKey } from './indianapi';
 import { tr } from './i18n';
 
 export function KeyForm({ name, storage, saved, onSaved }: { name: string; storage: string; saved: string; onSaved: () => void }) {
@@ -45,6 +46,7 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="Twelve Data" storage={TWELVE_KEY_STORAGE} saved={getKey(TWELVE_KEY_STORAGE)} onSaved={onSaved} />
       <KeyForm name="Alpha Vantage" storage={ALPHA_KEY_STORAGE} saved={alphaKey()} onSaved={onSaved} />
       <KeyForm name="EODHD" storage={EODHD_KEY_STORAGE} saved={eodhdKey()} onSaved={onSaved} />
+      <KeyForm name="IndianAPI" storage={INDIAN_KEY_STORAGE} saved={indianKey()} onSaved={onSaved} />
     </>
   );
 }

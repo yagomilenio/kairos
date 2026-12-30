@@ -378,6 +378,28 @@
         }
       }
     },
+    "/relay/indianapi/stock": {
+      "get": {
+        "operationId": "relay_indianapi_stock",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -445,7 +467,8 @@
           "coingecko",
           "twelvedata",
           "alphavantage",
-          "eodhd"
+          "eodhd",
+          "indianapi"
         ]
       },
       "SymbolMatch": {
