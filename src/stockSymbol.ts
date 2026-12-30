@@ -46,6 +46,24 @@ const MARKETS: Record<string, Market> = {
   PE: { country: 'Peru', exchange: 'BVL' },
 };
 
+/** Bolsas de Sparcero: el prefijo es el MIC y el valor se identifica por su ISIN. El país es su clave en «MARKETS». */
+export const SPARCERO_VENUES: Record<string, string> = {
+  XETR: 'DE',
+  XPAR: 'FR',
+  XLON: 'GB',
+  XAMS: 'NL',
+  XBRU: 'BE',
+  XLIS: 'PT',
+  XMIL: 'IT',
+  BMEX: 'ES',
+  XWBO: 'AT',
+  XSTO: 'SE',
+  XCSE: 'DK',
+  XHEL: 'FI',
+};
+
+const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
+
 export interface StockParts extends Market {
   ticker: string;
 }
@@ -53,6 +71,9 @@ export interface StockParts extends Market {
 /** US:AAPL es EE. UU.; CA:FFH es Toronto; ES:SAN es Madrid. */
 export function stockParts(s: string): StockParts | null {
   const [prefix, ticker, ...rest] = s.split(':');
+  if (!rest.length && Object.hasOwn(SPARCERO_VENUES, prefix)) {
+    return ISIN_RE.test(ticker ?? '') ? { ticker, country: MARKETS[SPARCERO_VENUES[prefix]].country, exchange: prefix } : null;
+  }
   if (rest.length || !Object.hasOwn(MARKETS, prefix) || !TICKER_RE.test(ticker ?? '')) return null;
   return { ticker, ...MARKETS[prefix] };
 }
@@ -70,6 +91,7 @@ export function symbolLabel(s: string): string {
   if (!parts) return s;
   const prefix = s.slice(0, s.indexOf(':'));
   if (prefix === 'US') return parts.ticker;
+  if (Object.hasOwn(SPARCERO_VENUES, prefix)) return `${parts.ticker}.${prefix}`;
   return `${parts.ticker}.${prefix === 'CA' ? 'TO' : prefix}`;
 }
 

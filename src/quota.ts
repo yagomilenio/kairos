@@ -5,6 +5,7 @@
 import type { KV } from './drawings';
 import { torontoTradingDay, usTradingDay } from './marketCalendar';
 import { HOURS } from './marketHours';
+import { SPARCERO_VENUES } from './stockSymbol';
 
 export const DAILY_QUOTA = 800;
 export const WARN_AT = 640;
@@ -40,10 +41,12 @@ const minutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number
 /** Sesión de la bolsa del símbolo. El dato de Toronto (EODHD) llega con 20 min de retraso. */
 function session(symbol: string): { zone: string; open: number; close: number; trades: (date: number) => boolean } {
   const prefix = symbol.slice(0, symbol.indexOf(':'));
-  const hours = HOURS[prefix];
+  const venue = Object.hasOwn(SPARCERO_VENUES, prefix) ? SPARCERO_VENUES[prefix] : undefined;
+  const hours = HOURS[venue ?? prefix];
   if (hours) {
     const weekday = (date: number) => new Date(date).getUTCDay() % 6 !== 0;
-    return { zone: hours[0], open: minutes(hours[1]), close: minutes(hours[2]), trades: weekday };
+    // Sparcero llega con 15 min de retraso: se sigue consultando hasta que entra el cierre
+    return { zone: hours[0], open: minutes(hours[1]), close: minutes(hours[2]) + (venue ? 20 : 0), trades: weekday };
   }
   const toronto = prefix === 'CA';
   return { zone: 'America/New_York', open: 9 * 60 + 30, close: 16 * 60 + (toronto ? 20 : 0), trades: toronto ? torontoTradingDay : usTradingDay };

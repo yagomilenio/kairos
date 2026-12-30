@@ -7,6 +7,7 @@ import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { lastSessionDay, torontoDay } from './marketCalendar';
 import { limitKind, withLimit } from './rateLimit';
+import { fetchSparceroQuote, isSparceroSymbol, sparceroKey } from './sparcero';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
 
@@ -17,8 +18,8 @@ export interface Quote {
   stale?: boolean;
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
-  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha';
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, Sparcero) o de cierre (Alpha Vantage). */
+  source?: 'eodhd' | 'alpha' | 'sparcero';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -122,6 +123,14 @@ async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAge
     return close;
   }
   if (usesAlpha(symbol)) return alphaQuote(symbol);
+  if (isSparceroSymbol(symbol)) {
+    const id = `${sparceroKey()}|${symbol}`;
+    const hit = cache.get(id);
+    if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;
+    const quote: Quote = { ...(await fetchSparceroQuote(symbol, signal)), source: 'sparcero' };
+    cache.set(id, { at: Date.now(), quote });
+    return quote;
+  }
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;

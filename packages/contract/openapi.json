@@ -378,6 +378,50 @@
         }
       }
     },
+    "/relay/sparcero/cgi/candles/": {
+      "get": {
+        "operationId": "relay_sparcero_cgi_candles_",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/sparcero/cgi/last-prices-pc/": {
+      "get": {
+        "operationId": "relay_sparcero_cgi_last_prices_pc_",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -445,7 +489,8 @@
           "coingecko",
           "twelvedata",
           "alphavantage",
-          "eodhd"
+          "eodhd",
+          "sparcero"
         ]
       },
       "SymbolMatch": {
