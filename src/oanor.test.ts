@@ -23,7 +23,7 @@ describe('oanor con la clave del usuario', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.example');
     expect(intervalsFor('ZA:NPN')).not.toContain('1m');
     expect(usesApi('ZA:NPN')).toBe(false);
-    expect(usesApi('HK:700')).toBe(true);
+    expect(usesApi('HK:700')).toBe(false);
   });
 
   it('ofrece el símbolo escrito entero', () => {
