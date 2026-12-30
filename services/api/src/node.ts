@@ -14,6 +14,7 @@ export function createApiServer(env: Env) {
       path: req.url ?? '/',
       remoteAddress: req.socket.remoteAddress ?? '',
       origin: req.headers.origin,
+      authorization: req.headers.authorization,
       forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
     })
       .then(async (response) => {

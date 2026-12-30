@@ -378,6 +378,28 @@
         }
       }
     },
+    "/relay/mansa/markets/search": {
+      "get": {
+        "operationId": "relay_mansa_markets_search",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la manda el cliente en Authorization: Bearer.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -445,7 +467,8 @@
           "coingecko",
           "twelvedata",
           "alphavantage",
-          "eodhd"
+          "eodhd",
+          "mansa"
         ]
       },
       "SymbolMatch": {

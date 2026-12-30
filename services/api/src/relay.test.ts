@@ -4,8 +4,8 @@ import { createRelay, type Upstream } from './relay';
 const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
-  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream });
-  return { fetch, call: (path: string) => relay(new URL(`http://localhost/relay/${path}`)) };
+  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch } });
+  return { fetch, call: (path: string, authorization?: string) => relay(new URL(`http://localhost/relay/${path}`), authorization) };
 };
 
 describe('relé', () => {
@@ -56,6 +56,20 @@ describe('relé', () => {
   ])('rechaza %s sin llamar al proveedor', async (path) => {
     const { fetch, call } = setup('secreta');
     await expect(call(path)).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('pasa la clave de MansaAPI del usuario en la cabecera y no la devuelve', async () => {
+    const { fetch, call } = setup(undefined, '{"error":"bad key propia"}');
+    const res = await call('mansa/markets/search?q=mtn', 'Bearer propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://mansaapi.com/api/v1/markets/search?q=mtn');
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ authorization: 'Bearer propia' });
+    expect(await res.text()).toBe('{"error":"bad key ***"}');
+  });
+
+  it('MansaAPI sin clave del usuario no llama al proveedor', async () => {
+    const { fetch, call } = setup('secreta');
+    await expect(call('mansa/markets/search?q=mtn')).rejects.toMatchObject({ code: 'not_configured' });
     expect(fetch).not.toHaveBeenCalled();
   });
 

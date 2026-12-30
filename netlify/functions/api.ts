@@ -10,6 +10,7 @@ export default (request: Request, context: { ip: string }): Promise<Response> =>
     path: url.pathname + url.search,
     remoteAddress: context.ip,
     origin: request.headers.get('origin') ?? undefined,
+    authorization: request.headers.get('authorization') ?? undefined,
   });
 };
 

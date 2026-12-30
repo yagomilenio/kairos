@@ -327,6 +327,8 @@ summary.home-option::-webkit-details-marker { display: none; }
 .favorites .muted { color: var(--muted); }
 .favorites .pos { color: var(--up); }
 .favorites .neg { color: var(--down); }
+.favorites ul.african { display: block; }
+.favorites .african li { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .bar .home-button { background: none; border: 0; padding: 0; text-transform: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

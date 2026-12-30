@@ -13,6 +13,7 @@ export function createApiHandler(env: Env) {
     twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
+    mansa: { fetch: fetches.mansa },
   });
   const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);
