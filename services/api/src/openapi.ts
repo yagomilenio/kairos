@@ -25,6 +25,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   mansa: ['markets/search'],
   sahmk: ['quote/{ticker}/', 'companies/'],
   sparcero: ['cgi/candles/', 'cgi/last-prices-pc/'],
+  indianapi: ['stock'],
 };
 
 const relayPaths = Object.fromEntries(

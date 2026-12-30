@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -30,6 +30,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
   mansa: { base: 'https://mansaapi.com/api/v1/', paths: /^markets\/search$/, needsKey: true, bearer: true },
   sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'x-api-key' },
   sparcero: { base: 'https://mifid.sparcero.com/api/1.0/', paths: /^cgi\/(candles|last-prices-pc)\/$/, needsKey: true, keyParam: 'api_key', ownHeader: true },
+  indianapi: { base: 'https://stock.indianapi.in/', paths: /^stock$/, needsKey: true, keyHeader: 'x-api-key' },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];

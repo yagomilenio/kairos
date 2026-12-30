@@ -306,6 +306,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/relay/indianapi/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key. */
+        get: operations["relay_indianapi_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stream/ws/{stream}": {
         parameters: {
             query?: never;
@@ -328,7 +345,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd" | "mansa" | "sahmk" | "sparcero";
+        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd" | "mansa" | "sahmk" | "sparcero" | "indianapi";
         SymbolMatch: {
             provider: components["schemas"]["Provider"];
             symbol: string;
@@ -766,6 +783,27 @@ export interface operations {
         };
     };
     relay_sparcero_cgi_last_prices_pc_: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Respuesta del proveedor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    relay_indianapi_stock: {
         parameters: {
             query?: never;
             header?: never;

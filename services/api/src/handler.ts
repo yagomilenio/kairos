@@ -16,6 +16,7 @@ export function createApiHandler(env: Env) {
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
     mansa: { fetch: fetches.mansa },
     sahmk: { fetch: fetches.sahmk },
+    indianapi: { fetch: fetches.indianapi },
   });
   const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);

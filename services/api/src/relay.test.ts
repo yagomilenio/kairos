@@ -4,7 +4,7 @@ import { createRelay, type Upstream } from './relay';
 const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
-  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch }, sahmk: upstream, sparcero: { fetch } });
+  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch }, sahmk: upstream, sparcero: { fetch }, indianapi: { fetch } });
   return { fetch, call: (path: string, key?: string) => relay(new URL(`http://localhost/relay/${path}`), key, key) };
 };
 
@@ -102,6 +102,20 @@ describe('relé', () => {
   it('ignora una clave de Sparcero puesta en la URL', async () => {
     const { fetch, call } = setup(undefined);
     await expect(call('sparcero/cgi/candles/?isin=DE0007164600&api_key=propia')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('pasa la clave de IndianAPI solo en la cabecera', async () => {
+    const { fetch, call } = setup(undefined, '{"eco":"propia"}');
+    const res = await call('indianapi/stock?name=TCS', 'propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://stock.indianapi.in/stock?name=TCS');
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ 'x-api-key': 'propia' });
+    expect(await res.text()).toBe('{"eco":"***"}');
+  });
+
+  it('sin clave del usuario no llama a IndianAPI', async () => {
+    const { fetch, call } = setup('secreta');
+    await expect(call('indianapi/stock?name=TCS')).rejects.toMatchObject({ code: 'not_configured' });
     expect(fetch).not.toHaveBeenCalled();
   });
 

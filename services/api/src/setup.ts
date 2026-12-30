@@ -28,6 +28,7 @@ export function createServices(env: Env) {
     mansa: upstream('MANSA', 100, 900),
     sahmk: upstream('SAHMK', 95, 900),
     sparcero: upstream('SPARCERO', 45_000, 60),
+    indianapi: upstream('INDIANAPI', 15, 900),
   };
 
   const adapters = [
