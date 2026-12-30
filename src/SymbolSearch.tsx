@@ -4,6 +4,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
+import { sahmkKey, searchSahmk } from './sahmk';
 import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { LOCALE, toneClass } from './format';
 
@@ -36,8 +37,16 @@ export function SymbolSearch({ value, onSelect }: Props) {
     if (query.length < 2) return;
     const ac = new AbortController();
     const id = setTimeout(() => {
-      searchStocks(query, ac.signal)
-        .then((hits) => setRemote({ query, hits }))
+      const saudi = sahmkKey()
+        ? searchSahmk(query).then(
+            (rows) => rows.map((c): StockMatch => ({ symbol: `SA:${c.ticker}`, ticker: c.ticker, name: c.name, exchange: 'Tadawul', kind: c.etf ? 'ETF' : undefined })),
+            () => [],
+          )
+        : Promise.resolve([]);
+      Promise.all([saudi, searchStocks(query, ac.signal)])
+        .then(([local, hits]) => {
+          if (!ac.signal.aborted) setRemote({ query, hits: [...local, ...hits.filter((h) => !local.some((l) => l.symbol === h.symbol))] });
+        })
         .catch(() => {
           // Una búsqueda cancelada no es un fallo.
           if (!ac.signal.aborted) setRemote({ query, hits: [], error: true });

@@ -42,7 +42,9 @@ function session(symbol: string): { zone: string; open: number; close: number; t
   const prefix = symbol.slice(0, symbol.indexOf(':'));
   const hours = HOURS[prefix];
   if (hours) {
-    const weekday = (date: number) => new Date(date).getUTCDay() % 6 !== 0;
+    // Arabia Saudí abre de domingo a jueves; el resto, de lunes a viernes.
+    const closed = prefix === 'SA' ? [5, 6] : [0, 6];
+    const weekday = (date: number) => !closed.includes(new Date(date).getUTCDay());
     return { zone: hours[0], open: minutes(hours[1]), close: minutes(hours[2]), trades: weekday };
   }
   const toronto = prefix === 'CA';

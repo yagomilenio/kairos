@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'sahmk';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -15,6 +15,8 @@ interface Route {
   needsKey: boolean;
   keyParam?: string;
   keyHeader?: string;
+  /** Parámetro con el que el cliente manda una clave que al proveedor solo llega en la cabecera. */
+  clientParam?: string;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -23,6 +25,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+  sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'X-API-Key', clientParam: 'apikey' },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
@@ -37,7 +40,8 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     if (!route || !route.paths.test(path)) throw new ServiceError('not_found', 'Ruta desconocida');
 
     const params = new URLSearchParams(url.search);
-    const own = route.keyParam ? params.get(route.keyParam)?.trim() : undefined;
+    const ownParam = route.keyParam ?? route.clientParam;
+    const own = ownParam ? params.get(ownParam)?.trim() : undefined;
     for (const name of CLIENT_KEYS) params.delete(name);
     // varios símbolos en una consulta gastan varios créditos del proveedor
     if (provider === 'twelvedata' && params.get('symbol')?.includes(',') && path !== 'symbol_search') throw bad();
@@ -58,7 +62,7 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     let status: number;
     let body: string;
     try {
-      const res = await request(`${route.base}${path}?${params}`, { headers, signal: AbortSignal.timeout(15_000) });
+      const res = await request(`${route.base}${path}${params.size ? `?${params}` : ''}`, { headers, signal: AbortSignal.timeout(15_000) });
       status = res.status;
       body = await res.text();
     } catch {

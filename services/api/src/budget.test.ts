@@ -36,6 +36,15 @@ describe('caché y presupuesto por proveedor', () => {
     expect(inner).toHaveBeenCalledTimes(1);
   });
 
+  it('no comparte caché ni cupo entre claves que van en la cabecera', async () => {
+    const inner = upstream();
+    const get = createProviderFetch({ perDay: 1, ttlMs: 1000, fetch: inner });
+    const as = (key: string) => get('https://p/a', { headers: { 'X-API-Key': key } });
+    expect((await as('una')).status).toBe(200);
+    expect((await as('otra')).status).toBe(200);
+    expect(inner).toHaveBeenCalledTimes(2);
+  });
+
   it('no guarda un fallo de red', async () => {
     const inner = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('caído')).mockResolvedValue(Response.json({}));
     const get = createProviderFetch({ perDay: 10, ttlMs: 1000, fetch: inner });

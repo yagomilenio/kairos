@@ -29,7 +29,7 @@ describe('contrato', () => {
 
   it('las rutas de relé documentadas son las que acepta el servidor', () => {
     for (const [provider, paths] of Object.entries(RELAY_PATHS)) {
-      for (const path of paths) expect(ROUTES[provider as keyof typeof ROUTES].paths.test(path.replace('{ticker}', 'RY'))).toBe(true);
+      for (const path of paths) expect(ROUTES[provider as keyof typeof ROUTES].paths.test(path.replace('{ticker}', provider === 'sahmk' ? '2222' : 'RY'))).toBe(true);
     }
   });
 

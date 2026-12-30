@@ -5,6 +5,7 @@ import { apiUrl } from './apiSource';
 import { drawingsKey, loadDrawings } from './drawings';
 import { LANG_KEY } from './i18n';
 import { deliverSymbol } from './openSymbol';
+import { usesSahmk } from './sahmk';
 import { loadSettings } from './settings';
 import { alertText } from './useAlerts';
 import { widgetBridge as bridge } from './widgetBridge';
@@ -38,8 +39,9 @@ async function sync(): Promise<void> {
     // vacío: Android sigue el idioma del sistema
     lang: localStorage.getItem(LANG_KEY) ?? '',
     drawings: allDrawings(),
-    symbols: loadSettings(localStorage).watchlist.join(','),
-    alerts: JSON.stringify(activeAlerts(localStorage).map((a) => ({ ...a, text: alertText(a) }))),
+    // el widget no consulta SAHMK: sin este filtro pediría los valores saudíes a Binance
+    symbols: loadSettings(localStorage).watchlist.filter((s) => !usesSahmk(s)).join(','),
+    alerts: JSON.stringify(activeAlerts(localStorage).filter((a) => !usesSahmk(a.symbol)).map((a) => ({ ...a, text: alertText(a) }))),
   });
   if (markFired(localStorage, fired)) window.dispatchEvent(new Event(ALERTS_FIRED));
 }
