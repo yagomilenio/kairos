@@ -5,6 +5,7 @@ import { apiUrl } from './apiSource';
 import { drawingsKey, loadDrawings } from './drawings';
 import { LANG_KEY } from './i18n';
 import { deliverSymbol } from './openSymbol';
+import { usesOanor } from './oanor';
 import { usesSahmk } from './sahmk';
 import { loadSettings } from './settings';
 import { alertText } from './useAlerts';
@@ -21,6 +22,9 @@ export const leftToPhone = (): boolean => Capacitor.getPlatform() === 'android' 
 export function askAlertPermission(): void {
   if (Capacitor.getPlatform() === 'android') void bridge.askNotifications();
 }
+
+/** Android no sabe consultar estas fuentes. */
+const webOnly = (symbol: string): boolean => usesSahmk(symbol) || usesOanor(symbol);
 
 /** Dibujos guardados, por símbolo. */
 function allDrawings(): string {
@@ -40,8 +44,8 @@ async function sync(): Promise<void> {
     lang: localStorage.getItem(LANG_KEY) ?? '',
     drawings: allDrawings(),
     // el widget no consulta SAHMK: sin este filtro pediría los valores saudíes a Binance
-    symbols: loadSettings(localStorage).watchlist.filter((s) => !usesSahmk(s)).join(','),
-    alerts: JSON.stringify(activeAlerts(localStorage).filter((a) => !usesSahmk(a.symbol)).map((a) => ({ ...a, text: alertText(a) }))),
+    symbols: loadSettings(localStorage).watchlist.filter((s) => !webOnly(s)).join(','),
+    alerts: JSON.stringify(activeAlerts(localStorage).filter((a) => !webOnly(a.symbol)).map((a) => ({ ...a, text: alertText(a) }))),
   });
   if (markFired(localStorage, fired)) window.dispatchEvent(new Event(ALERTS_FIRED));
 }

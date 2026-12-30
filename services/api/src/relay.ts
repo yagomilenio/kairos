@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi' | 'oanor';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -19,6 +19,8 @@ interface Route {
   bearer?: boolean;
   /** La clave del usuario llega en X-Api-Key, nunca en la URL. */
   ownHeader?: boolean;
+  /** La clave llega en `keyParam` pero al proveedor solo va en la cabecera. */
+  headerOnly?: boolean;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -31,6 +33,14 @@ export const ROUTES: Record<RelayProvider, Route> = {
   sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'x-api-key' },
   sparcero: { base: 'https://mifid.sparcero.com/api/1.0/', paths: /^cgi\/(candles|last-prices-pc)\/$/, needsKey: true, keyParam: 'api_key', ownHeader: true },
   indianapi: { base: 'https://stock.indianapi.in/', paths: /^stock$/, needsKey: true, keyHeader: 'x-api-key' },
+  oanor: {
+    base: 'https://api.oanor.com/',
+    paths: /^(uae-stock-api\/v1\/(screener|quote|history)|jse-api\/v1\/(market\/search|stock\/(quote|intraday|history))|hkex-api\/v1\/quote|newzealand-stock-api\/v1\/(screener|quote))$/,
+    needsKey: true,
+    keyParam: 'apikey',
+    keyHeader: 'x-oanor-key',
+    headerOnly: true,
+  },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
@@ -66,7 +76,7 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
     const key = own || serverKey;
     if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
-    if (key && route.keyParam) params.set(route.keyParam, key);
+    if (key && route.keyParam && !route.headerOnly) params.set(route.keyParam, key);
     const headers = key && route.bearer ? { authorization: `Bearer ${key}` } : key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 
     let status: number;

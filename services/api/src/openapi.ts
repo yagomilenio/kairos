@@ -26,6 +26,18 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   sahmk: ['quote/{ticker}/', 'companies/'],
   sparcero: ['cgi/candles/', 'cgi/last-prices-pc/'],
   indianapi: ['stock'],
+  oanor: [
+    'uae-stock-api/v1/screener',
+    'uae-stock-api/v1/quote',
+    'uae-stock-api/v1/history',
+    'jse-api/v1/market/search',
+    'jse-api/v1/stock/quote',
+    'jse-api/v1/stock/intraday',
+    'jse-api/v1/stock/history',
+    'hkex-api/v1/quote',
+    'newzealand-stock-api/v1/screener',
+    'newzealand-stock-api/v1/quote',
+  ],
 };
 
 const relayPaths = Object.fromEntries(

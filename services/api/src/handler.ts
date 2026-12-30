@@ -17,6 +17,7 @@ export function createApiHandler(env: Env) {
     mansa: { fetch: fetches.mansa },
     sahmk: { fetch: fetches.sahmk },
     indianapi: { fetch: fetches.indianapi },
+    oanor: { fetch: fetches.oanor, key: keys.oanor },
   });
   const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);

@@ -7,6 +7,7 @@ import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { fetchIndianQuote, usesIndian } from './indianapi';
 import { lastSessionDay, torontoDay } from './marketCalendar';
+import { oanorQuote, usesOanor } from './oanor';
 import { limitKind, withLimit } from './rateLimit';
 import { fetchSahmkQuote, usesSahmk } from './sahmk';
 import { fetchSparceroQuote, isSparceroSymbol, sparceroKey } from './sparcero';
@@ -102,6 +103,7 @@ function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
   if (usesIndian(symbol)) return fetchIndianQuote(symbol, signal).then((q) => ({ ...q, source: 'indianapi' as const }));
+  if (usesOanor(symbol)) return oanorQuote(symbol);
   return usesApi(symbol) && !usesEodhd(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 

@@ -45,6 +45,8 @@ const MARKETS: Record<string, Market> = {
   CO: { country: 'Colombia', exchange: 'BVC' },
   PE: { country: 'Peru', exchange: 'BVL' },
   SA: { country: 'Saudi Arabia', exchange: 'Tadawul' },
+  AE: { country: 'United Arab Emirates' },
+  ZA: { country: 'South Africa', exchange: 'JSE' },
 };
 
 /** Bolsas de Sparcero: el prefijo es el MIC y el valor se identifica por su ISIN. El país es su clave en «MARKETS». */

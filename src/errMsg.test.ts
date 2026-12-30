@@ -23,7 +23,7 @@ describe('serverMsg', () => {
 
   it('cubre todos los mensajes del servidor', () => {
     const root = 'services/api/src';
-    const files = [...['app.ts', 'limit.ts'], ...readdirSync(`${root}/providers`).filter((f) => !f.includes('.test.')).map((f) => `providers/${f}`)];
+    const files = [...['app.ts', 'limit.ts'], ...readdirSync(`${root}/providers`, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.includes('.test.')).map((f) => `providers/${f}`)];
     const messages = files.flatMap((f) =>
       [...readFileSync(`${root}/${f}`, 'utf8').matchAll(/(?:ServiceError\('\w+', |\bbad\()(['`])(.*?)\1\)/g)].map((m) => m[2]!.replace(/\$\{[^}]+\}/g, '7')),
     );

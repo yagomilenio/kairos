@@ -31,7 +31,7 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     const url = String(input);
     // una clave en cabecera no se ve en la URL: sin ella en el índice, dos usuarios compartirían respuesta y cupo
     const sent = new Headers(init?.headers);
-    const header = sent.get('authorization') ?? sent.get('x-api-key') ?? '';
+    const header = sent.get('authorization') ?? sent.get('x-api-key') ?? sent.get('x-oanor-key') ?? '';
     const id = header ? `${url}\n${header}` : url;
     const hit = cache.get(id);
     if (hit && now() < hit.until) return reply(await hit.value);

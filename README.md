@@ -53,6 +53,8 @@ La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la
 
 Con una clave de [MansaAPI](https://mansaapi.com) guardada en los ajustes, la pantalla de inicio de Android (en la web, la pestaña de acciones del Screener) permite buscar valores de las bolsas africanas y ver su precio y variación, sin gráficas ni alertas. El plan gratuito da 100 peticiones al día y exige citar la fuente. Las consultas pasan por el relé del [backend](#backend-opcional).
 
+Para Emiratos (`AE:`), Sudáfrica (`ZA:`), Hong Kong (`HK:`) y Nueva Zelanda (`NZ:`) puedes guardar tu clave de [oanor](https://oanor.com). Solo Emiratos y Sudáfrica tienen gráficas. El símbolo se escribe entero (`AE:EMAAR`) para no gastar cupo al buscar. El plan gratuito son 50 llamadas por mercado en total, sin renovación. Las alertas funcionan con la app abierta; las de Android con la app cerrada y los widgets no usan oanor.
+
 ## Tus datos se quedan contigo
 
 Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.
