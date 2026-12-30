@@ -9,7 +9,6 @@ import { fetchIndianQuote, usesIndian } from './indianapi';
 import { fetchJQuantsCandles, usesJQuants } from './jquants';
 import { lastSessionDay, torontoDay } from './marketCalendar';
 import { oanorQuote, usesOanor } from './oanor';
-import { fetchNzxCandles, nzxStale, usesNzx } from './nzxplorer';
 import { limitKind, withLimit } from './rateLimit';
 import { fetchSahmkQuote, usesSahmk } from './sahmk';
 import { fetchSparceroQuote, isSparceroSymbol, sparceroKey } from './sparcero';
@@ -23,8 +22,8 @@ export interface Quote {
   stale?: boolean;
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
-  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, J-Quants, SAHMK, Sparcero) o de cierre (Alpha Vantage, NZXplorer). */
-  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants' | 'nzx';
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, J-Quants, SAHMK, Sparcero) o de cierre (Alpha Vantage). */
+  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -36,7 +35,7 @@ export function quoteNote({ source, time, stale }: Quote): string {
   if (!source || time === undefined) return stale ? tr('antiguo', 'outdated') : '';
   const d = new Date(time);
   // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
-  if (source === 'alpha' || source === 'nzx') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  if (source === 'alpha') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
   if (source === 'jquants') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}, ${tr('12 semanas de retraso', 'delayed 12 weeks')}`;
   const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
   return `${stale ? tr('antiguo', 'outdated') : tr('retrasado', 'delayed')}, ${when}`;
@@ -84,14 +83,6 @@ async function jquantsQuote(symbol: string): Promise<Quote> {
   const [prev, last] = await fetchJQuantsCandles(symbol, '1d', 2);
   if (!last) throw new Error(tr('J-Quants no tiene datos de este valor', 'J-Quants has no data for this symbol'));
   return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'jquants', time: last.time };
-}
-
-async function nzxQuote(symbol: string): Promise<Quote> {
-  const [prev, last] = await fetchNzxCandles(symbol, '1d', 2);
-  if (!last) throw new Error(tr('Sin datos de NZXplorer', 'No data from NZXplorer'));
-  const quote: Quote = { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: nzxStale(symbol), source: 'nzx', time: last.time };
-  if (quote.stale) quote.pending = true;
-  return quote;
 }
 
 async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
@@ -159,7 +150,6 @@ async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAge
     cache.set(id, { at: Date.now(), quote });
     return quote;
   }
-  if (usesNzx(symbol)) return nzxQuote(symbol);
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;

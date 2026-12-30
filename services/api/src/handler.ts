@@ -13,7 +13,6 @@ export function createApiHandler(env: Env) {
     twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
     sparcero: { fetch: fetches.sparcero },
-    nzxplorer: { fetch: fetches.nzxplorer },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
     mansa: { fetch: fetches.mansa },
     sahmk: { fetch: fetches.sahmk },

@@ -11,7 +11,6 @@ Para funcionar, la app se conecta directamente con estos terceros, que reciben t
 - EODHD (solo la app de Android): los símbolos de Toronto consultados y tu clave, solo si la guardas.
 - MansaAPI (bolsas africanas), a través del relé del backend: lo que buscas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.
 - J-Quants (Japón): los símbolos consultados y tu clave, solo si la guardas. No se conecta directamente: pasan por el servidor de la app, que los reenvía a J-Quants sin guardarlos en disco.
-- NZXplorer: los símbolos de Nueva Zelanda consultados y tu clave, solo si la guardas. Las peticiones pasan por el servidor de Kairos, que las reenvía a NZXplorer sin guardar la clave.
 - TradingView: el screener de España, incrustado desde su web, con sus propias cookies y condiciones.
 - GitHub: la app de Android consulta si hay una versión nueva y descarga de ahí la actualización.
 - Google: solo si la sincronización está configurada. Se guardan los ajustes y los dibujos en una carpeta privada de la app en tu Drive; las claves no se suben.

@@ -27,7 +27,6 @@ export function Legal() {
           <li>Twelve Data and Alpha Vantage: the symbols you look up and your key, only if you save it.</li>
           <li>EODHD (Android app only): the Toronto symbols you look up and your key, only if you save it.</li>
           <li>J-Quants (Japan): the symbols you look up and your key, only if you save it. It is not a direct connection: they go through the app server, which forwards them to J-Quants without storing them on disk.</li>
-          <li>NZXplorer: the New Zealand symbols you look up and your key, only if you save it. Requests go through the Kairos server, which forwards them to NZXplorer without storing the key.</li>
           <li>TradingView: the Spanish stock screener, embedded from its website, with its own cookies and terms.</li>
           <li>GitHub: the Android app checks for a new version and downloads the update from there.</li>
           <li>
@@ -72,7 +71,6 @@ export function Legal() {
         <li>Twelve Data y Alpha Vantage: los símbolos consultados y tu clave, solo si la guardas.</li>
         <li>EODHD (solo la app de Android): los símbolos de Toronto consultados y tu clave, solo si la guardas.</li>
         <li>J-Quants (Japón): los símbolos consultados y tu clave, solo si la guardas. No se conecta directamente: pasan por el servidor de la app, que los reenvía a J-Quants sin guardarlos en disco.</li>
-        <li>NZXplorer: los símbolos de Nueva Zelanda consultados y tu clave, solo si la guardas. Las peticiones pasan por el servidor de Kairos, que las reenvía a NZXplorer sin guardar la clave.</li>
         <li>TradingView: el screener de España, incrustado desde su web, con sus propias cookies y condiciones.</li>
         <li>GitHub: la app de Android consulta si hay una versión nueva y descarga de ahí la actualización.</li>
         <li>

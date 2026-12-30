@@ -2,7 +2,6 @@
 import { createOanor } from '../services/api/src/providers/oanor';
 import { ServiceError } from '../services/api/src/providers/common';
 import { apiFetch, relayUrl } from './apiTransport';
-import { usesNzx } from './nzxplorer';
 import type { Interval } from './binance';
 import { tr } from './i18n';
 import { LOCALE } from './format';
@@ -20,10 +19,8 @@ const INTERVALS_BY_MARKET: Record<string, readonly Interval[]> = {
 };
 const market = (symbol: string) => symbol.slice(0, symbol.indexOf(':'));
 
-const coveredByOanor = (symbol: string): boolean => /^(AE|ZA|HK|NZ):/.test(symbol) && stockParts(symbol) !== null && oanorKey() !== '';
+export const usesOanor = (symbol: string): boolean => /^(AE|ZA|HK|NZ):/.test(symbol) && stockParts(symbol) !== null && oanorKey() !== '';
 
-/** NZXplorer manda en Nueva Zelanda: tiene velas y oanor solo el precio. */
-export const usesOanor = (symbol: string): boolean => coveredByOanor(symbol) && !usesNzx(symbol);
 
 /** Temporalidades de oanor, o null si las velas del símbolo salen de otra fuente (Hong Kong y Nueva Zelanda no tienen). */
 export const oanorIntervals = (symbol: string): readonly Interval[] | null => (usesOanor(symbol) ? (INTERVALS_BY_MARKET[market(symbol)] ?? null) : null);
@@ -71,7 +68,7 @@ export function oanorNotice({ price, changePct }: { price: number; changePct: nu
 /** El símbolo escrito entero (AE:EMAAR) se ofrece sin consultar a oanor, para no gastar cupo al teclear. */
 export function typedOanor(query: string): StockMatch[] {
   const symbol = query.trim().toUpperCase();
-  if (!coveredByOanor(symbol)) return [];
+  if (!usesOanor(symbol)) return [];
   const { ticker } = stockParts(symbol)!;
   return [{ symbol, ticker, name: ticker }];
 }

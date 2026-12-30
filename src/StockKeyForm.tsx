@@ -7,7 +7,6 @@ import { SPARCERO_KEY_STORAGE, sparceroKey } from './sparcero';
 import { INDIAN_KEY_STORAGE, indianKey } from './indianapi';
 import { OANOR_KEY_STORAGE, oanorKey } from './oanor';
 import { JQUANTS_KEY_STORAGE, jquantsKey, jquantsNotice } from './jquants';
-import { NZX_KEY_STORAGE, nzxKey } from './nzxplorer';
 import { tr } from './i18n';
 import { MANSA_KEY_STORAGE, mansaKey } from './mansa';
 import { SAHMK_KEY_STORAGE, sahmkKey } from './sahmk';
@@ -59,7 +58,6 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="oanor" storage={OANOR_KEY_STORAGE} saved={oanorKey()} onSaved={onSaved} />
       <KeyForm name="J-Quants" storage={JQUANTS_KEY_STORAGE} saved={jquantsKey()} onSaved={onSaved} />
       <div className="muted note">{`${tr('Japón', 'Japan')}: ${jquantsNotice()}`}</div>
-      <KeyForm name="NZXplorer" storage={NZX_KEY_STORAGE} saved={nzxKey()} onSaved={onSaved} />
     </>
   );
 }
