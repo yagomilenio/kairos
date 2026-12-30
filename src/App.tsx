@@ -98,7 +98,7 @@ const STATUS_LABELS: Record<string, string> = {
   connecting: tr('conectando', 'connecting'),
   open: tr('en vivo', 'live'),
   reconnecting: tr('reconectando', 'reconnecting'),
-  closed: tr('sin conexión', 'offline'),
+  closed: tr('sin actualizar', 'not updating'),
 };
 
 // En UTC, como el eje del gráfico.
