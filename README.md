@@ -51,6 +51,8 @@ Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de 
 
 La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app, el widget y las alertas comparten la caché de la serie diaria de Alpha Vantage; las series semanal y mensual de las gráficas se descargan aparte.
 
+Para Emiratos (`AE:`), Sudáfrica (`ZA:`), Hong Kong (`HK:`) y Nueva Zelanda (`NZ:`) puedes guardar tu clave de [oanor](https://oanor.com). Solo Emiratos y Sudáfrica tienen gráficas. El símbolo se escribe entero (`AE:EMAAR`) para no gastar cupo al buscar. El plan gratuito son 50 llamadas por mercado en total, sin renovación. Las alertas funcionan con la app abierta; las de Android con la app cerrada y los widgets no usan oanor.
+
 ## Tus datos se quedan contigo
 
 Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.

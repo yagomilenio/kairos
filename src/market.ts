@@ -6,6 +6,7 @@ import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
 import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
+import { oanorCandles, oanorIntervals, oanorKey } from './oanor';
 import { RateLimitError } from './rateLimit';
 import { CA_STOCK_PREFIX, isStockSymbol } from './stockSymbol';
 import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
@@ -14,6 +15,8 @@ export const STOCK_POLL_MS = 60_000;
 
 /** Temporalidades que ofrece la fuente del símbolo. */
 export const intervalsFor = (symbol: string): readonly Interval[] => {
+  const oanor = oanorIntervals(symbol);
+  if (oanor) return oanor;
   if (usesAlpha(symbol)) return ALPHA_INTERVALS;
   // Por la API, Toronto solo tiene diario o superior.
   if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX)) return ALPHA_INTERVALS;
@@ -29,6 +32,8 @@ export function stockKey(): string {
 }
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {
+  // el adaptador de oanor ya construye las anuales
+  if (oanorIntervals(symbol)) return oanorCandles(symbol, interval, limit);
   // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
   if (interval === '1y') return directCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
   if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
@@ -52,7 +57,7 @@ const olderCache = new Map<string, Promise<Candle[]>>();
  */
 export function fetchOlderCandles(symbol: string, interval: Interval, firstTime: number): Promise<Candle[]> {
   // Con otra clave de acciones se vuelve a intentar.
-  const id = JSON.stringify([symbol, interval, firstTime, isStockSymbol(symbol) ? stockKey() : '']);
+  const id = JSON.stringify([symbol, interval, firstTime, isStockSymbol(symbol) ? stockKey() : '', oanorIntervals(symbol) ? oanorKey() : '']);
   let rows = olderCache.get(id);
   if (!rows) {
     rows = usesApi(symbol) ? apiCandles(symbol, interval, 1000, firstTime) : requestOlder(symbol, interval, firstTime);
@@ -63,6 +68,7 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
 }
 
 function requestOlder(symbol: string, interval: Interval, firstTime: number): Promise<Candle[]> {
+  if (oanorIntervals(symbol)) return oanorCandles(symbol, interval, 1000, firstTime);
   // La primera carga anual ya trae todos los meses disponibles.
   if (interval === '1y') return Promise.resolve([]);
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
@@ -84,7 +90,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
   let rejected: string | true | null = null;
   const poll = () => {
     if (busy) return;
-    const key = usesApi(symbol) || usesAlpha(symbol) || stockKey();
+    const key = usesApi(symbol) || usesAlpha(symbol) || (oanorIntervals(symbol) ? oanorKey() : stockKey());
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     const now = Date.now();
@@ -112,7 +118,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
         busy = false;
       });
   };
-  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || stockKey() ? 'polling' : 'closed');
+  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || oanorIntervals(symbol) || stockKey() ? 'polling' : 'closed');
   const id = setInterval(poll, STOCK_POLL_MS);
   return {
     close: () => {
