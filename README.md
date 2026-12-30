@@ -51,6 +51,8 @@ Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de 
 
 Para Japón, la app acepta tu clave de [J-Quants](https://jpx-jquants.com). El plan gratuito va con 12 semanas de retraso (la gráfica lo indica), cubre 2 años y admite 5 peticiones por minuto. Solo hay velas diarias, semanales, mensuales y anuales, y no dispara alertas. Las peticiones pasan por el relé de la API, que nunca usa una clave de servidor para este proveedor.
 
+Para Suiza (`CH:`), la app acepta tu clave de [EODHD](https://eodhd.com). El plan gratuito da 20 consultas al día y un año de cierres diarios; las semanas, meses y años se agrupan sin gastar más y cada valor se guarda 12 horas. No hay intradía ni alertas. Las peticiones pasan por el relé de la API, que nunca usa la clave del servidor para este histórico.
+
 La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app, el widget y las alertas comparten la caché de la serie diaria de Alpha Vantage; las series semanal y mensual de las gráficas se descargan aparte.
 
 Con una clave de [MansaAPI](https://mansaapi.com) guardada en los ajustes, la pantalla de inicio de Android (en la web, la pestaña de acciones del Screener) permite buscar valores de las bolsas africanas y ver su precio y variación, sin gráficas ni alertas. El plan gratuito da 100 peticiones al día y exige citar la fuente. Las consultas pasan por el relé del [backend](#backend-opcional).
@@ -77,7 +79,7 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - CoinGecko: datos de mercado del screener.
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
 - Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
-- EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
+- EODHD: cierres diarios de Suiza y cotización de Toronto en Android, solo si guardas su clave, que también es personal.
 - MansaAPI: precios de las bolsas africanas, solo si guardas su clave, que también es personal. Atribución obligatoria: «Data by MansaAPI».
 - J-Quants: velas diarias de Japón, solo con tu propia clave; sus condiciones no permiten enseñar los datos a terceros.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).

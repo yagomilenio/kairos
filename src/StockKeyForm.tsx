@@ -51,6 +51,7 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="Twelve Data" storage={TWELVE_KEY_STORAGE} saved={getKey(TWELVE_KEY_STORAGE)} onSaved={onSaved} />
       <KeyForm name="Alpha Vantage" storage={ALPHA_KEY_STORAGE} saved={alphaKey()} onSaved={onSaved} />
       <KeyForm name="EODHD" storage={EODHD_KEY_STORAGE} saved={eodhdKey()} onSaved={onSaved} />
+      <div className="muted note">{tr('EODHD: Suiza con cierre diario y un año de histórico en el plan gratuito.', 'EODHD: Switzerland with daily closes and one year of history on the free plan.')}</div>
       <KeyForm name="MansaAPI" storage={MANSA_KEY_STORAGE} saved={mansaKey()} onSaved={onSaved} />
       <KeyForm name="SAHMK" storage={SAHMK_KEY_STORAGE} saved={sahmkKey()} onSaved={onSaved} />
       <KeyForm name="Sparcero" storage={SPARCERO_KEY_STORAGE} saved={sparceroKey()} onSaved={onSaved} />

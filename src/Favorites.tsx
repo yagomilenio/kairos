@@ -10,6 +10,7 @@ import { Sparkline } from './Sparkline';
 import { stockKey } from './market';
 import { pollableStocks } from './watchAlerts';
 import { isSparceroSymbol, SPARCERO_ATTRIBUTION } from './sparcero';
+import { usesEodhdHistory } from './eodhdHistory';
 import { usesJQuants } from './jquants';
 import { fetchStockQuote, type Quote, quoteNote } from './quotes';
 import { isStockSymbol, symbolLabel } from './stockSymbol';
@@ -63,7 +64,7 @@ export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, 
     const loadStocks = async () => {
       // Símbolos que han fallado, agrupados por mensaje.
       const errors = new Map<string, string[]>();
-      for (const s of all.filter((x) => usesJQuants(x) || pollableStocks([x], key).length > 0)) {
+      for (const s of all.filter((x) => usesJQuants(x) || usesEodhdHistory(x) || pollableStocks([x], key).length > 0)) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
@@ -109,7 +110,7 @@ export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, 
               <button onClick={() => onSelect(s)}>
                 <strong className={isSparceroSymbol(s) ? 'isin' : undefined}>{symbolLabel(s)}</strong>
                 {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
-                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !usesJQuants(s) && pollableStocks([s], key).length === 0 ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !usesJQuants(s) && !usesEodhdHistory(s) && pollableStocks([s], key).length === 0 ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)}${tr(' %', '%')}` : ''}</span>
               </button>
             </li>
