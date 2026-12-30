@@ -98,7 +98,7 @@ function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
 }
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
-  return usesApi(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
+  return usesApi(symbol) && !usesEodhd(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 
 async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {
