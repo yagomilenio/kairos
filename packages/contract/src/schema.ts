@@ -228,7 +228,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-API-Key. */
         get: operations["relay_nzxplorer_prices_ticker_"];
         put?: never;
         post?: never;

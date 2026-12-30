@@ -5,7 +5,7 @@ const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
   const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, nzxplorer: { fetch } });
-  return { fetch, call: (path: string) => relay(new URL(`http://localhost/relay/${path}`)) };
+  return { fetch, call: (path: string, clientKey?: string) => relay(new URL(`http://localhost/relay/${path}`), clientKey) };
 };
 
 describe('relé', () => {
@@ -61,9 +61,15 @@ describe('relé', () => {
 
   it('manda la clave de NZXplorer en la cabecera y no en la URL', async () => {
     const { fetch, call } = setup(undefined);
-    await call('nzxplorer/prices/AIR?days=5&api_key=propia');
+    await call('nzxplorer/prices/AIR?days=5', 'propia');
     expect(fetch.mock.calls[0][0]).toBe('https://nzxplorer.co.nz/api/v1/prices/AIR?days=5');
     expect(fetch.mock.calls[0][1]?.headers).toEqual({ 'X-API-Key': 'propia' });
+  });
+
+  it('NZXplorer no acepta la clave en la URL', async () => {
+    const { fetch, call } = setup(undefined);
+    await expect(call('nzxplorer/prices/AIR?api_key=propia')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('NZXplorer sin clave del usuario no llama al proveedor', async () => {

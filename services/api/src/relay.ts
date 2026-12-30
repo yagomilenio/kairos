@@ -23,22 +23,22 @@ export const ROUTES: Record<RelayProvider, Route> = {
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
-  nzxplorer: { base: 'https://nzxplorer.co.nz/api/v1/', paths: /^prices\/[A-Z0-9]{1,10}$/, needsKey: true, keyParam: 'api_key', keyHeader: 'X-API-Key' },
+  nzxplorer: { base: 'https://nzxplorer.co.nz/api/v1/', paths: /^prices\/[A-Z0-9]{1,10}$/, needsKey: true, keyHeader: 'X-API-Key' },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
 
 const bad = () => new ServiceError('bad_request', 'Parámetros no válidos');
 
-export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: URL) => Promise<Response> {
-  return async (url) => {
+export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: URL, clientKey?: string) => Promise<Response> {
+  return async (url, clientKey) => {
     const [, , provider = '', ...rest] = url.pathname.split('/');
     const path = rest.join('/');
     const route = Object.hasOwn(ROUTES, provider) ? ROUTES[provider as RelayProvider] : undefined;
     if (!route || !route.paths.test(path)) throw new ServiceError('not_found', 'Ruta desconocida');
 
     const params = new URLSearchParams(url.search);
-    const own = route.keyParam ? params.get(route.keyParam)?.trim() : undefined;
+    const own = route.keyParam ? params.get(route.keyParam)?.trim() : route.keyHeader === 'X-API-Key' ? clientKey?.trim() : undefined;
     for (const name of CLIENT_KEYS) params.delete(name);
     // varios símbolos en una consulta gastan varios créditos del proveedor
     if (provider === 'twelvedata' && params.get('symbol')?.includes(',') && path !== 'symbol_search') throw bad();

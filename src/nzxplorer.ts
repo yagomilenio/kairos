@@ -69,8 +69,8 @@ function statusError(status: number): Error {
 
 async function download(id: string, ticker: string): Promise<Candle[]> {
   const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-  const p = new URLSearchParams({ from, api_key: nzxKey() });
-  const res = await apiFetch(`${relayUrl('nzxplorer')}/prices/${ticker}?${p.toString()}`, { signal: timeoutSignal(20_000) });
+  const p = new URLSearchParams({ from });
+  const res = await apiFetch(`${relayUrl('nzxplorer')}/prices/${ticker}?${p.toString()}`, { headers: { 'X-API-Key': nzxKey() }, signal: timeoutSignal(20_000) });
   if (!res.ok) throw statusError(res.status);
   const rows = parseNzxPrices(await res.json());
   const entry = { at: Date.now(), rows };

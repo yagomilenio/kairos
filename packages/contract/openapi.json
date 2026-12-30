@@ -384,7 +384,7 @@
         "tags": [
           "relay"
         ],
-        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-API-Key.",
         "parameters": [
           {
             "name": "ticker",

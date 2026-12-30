@@ -33,7 +33,10 @@ const relayPaths = Object.fromEntries(
         get: {
           operationId: `relay_${provider}_${route.replace(/\W+/g, '_')}`,
           tags: ['relay'],
-          description: 'Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.',
+          description:
+            provider === 'nzxplorer'
+              ? 'Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-API-Key.'
+              : 'Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.',
           ...(route.includes('{ticker}') && { parameters: [path('ticker')] }),
           responses: { '200': ok('Respuesta del proveedor', {}), default: error },
         },
