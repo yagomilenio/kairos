@@ -51,6 +51,8 @@ Las acciones de Toronto (TSX), como `CA:FFH`, no entran en la clave gratuita de 
 
 La app de Android acepta además una clave de [EODHD](https://eodhd.com) para la cotización de Toronto en favoritos, alertas y widgets. El plan gratuito da 20 consultas al día y los datos llegan con retraso. No da histórico: las gráficas, y los periodos de 7 y 30 días del widget, siguen usando las otras fuentes. Si EODHD falla o su dato ha caducado y también has guardado la clave de Alpha Vantage, se muestra su último cierre, con la fecha, cuando es más reciente. La app, el widget y las alertas comparten la caché de la serie diaria de Alpha Vantage; las series semanal y mensual de las gráficas se descargan aparte.
 
+Con una clave de [MansaAPI](https://mansaapi.com) guardada en los ajustes, la pantalla de inicio de Android (en la web, la pestaña de acciones del Screener) permite buscar valores de las bolsas africanas y ver su precio y variación, sin gráficas ni alertas. El plan gratuito da 100 peticiones al día y exige citar la fuente. Las consultas pasan por el relé del [backend](#backend-opcional).
+
 ## Tus datos se quedan contigo
 
 Kairos es una web estática. La watchlist, los ajustes y los dibujos viven en `localStorage`, y el navegador pide los datos de mercado directamente a cada proveedor. La excepción es una versión compilada con el [backend opcional](#backend-opcional): las acciones y las alertas activas pasan también por él.
@@ -72,6 +74,7 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
 - Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
 - EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
+- MansaAPI: precios de las bolsas africanas, solo si guardas su clave, que también es personal. Atribución obligatoria: «Data by MansaAPI».
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 

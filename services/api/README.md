@@ -23,6 +23,7 @@ node --env-file=.env services/api/dist/server.js   # con variables en .env (igno
 | `DAILY_LIMIT_TWELVEDATA` | `700` | Igual |
 | `DAILY_LIMIT_EODHD` | `18` | Igual |
 | `DAILY_LIMIT_ALPHAVANTAGE` | `23` | Igual |
+| `DAILY_LIMIT_MANSA` | `100` | Igual, contado por clave de usuario; MansaAPI no tiene clave de servidor |
 
 Los presupuestos dejan margen bajo los planes gratuitos conocidos; revísalos con el plan que contrates. Un `0` desactiva las consultas a ese proveedor.
 

@@ -22,6 +22,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   twelvedata: ['time_series', 'quote', 'symbol_search'],
   alphavantage: ['query'],
   eodhd: ['real-time/{ticker}.TO'],
+  mansa: ['markets/search'],
 };
 
 const relayPaths = Object.fromEntries(
@@ -32,7 +33,7 @@ const relayPaths = Object.fromEntries(
         get: {
           operationId: `relay_${provider}_${route.replace(/\W+/g, '_')}`,
           tags: ['relay'],
-          description: 'Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.',
+          description: `Mismos parámetros y respuesta que el proveedor. ${ROUTES[provider].bearer ? 'La clave la manda el cliente en Authorization: Bearer.' : 'La clave la pone el servidor.'}`,
           ...(route.includes('{ticker}') && { parameters: [path('ticker')] }),
           responses: { '200': ok('Respuesta del proveedor', {}), default: error },
         },

@@ -36,6 +36,8 @@ export interface Incoming {
   remoteAddress: string;
   origin?: string;
   forwardedFor?: string;
+  /** La clave del usuario de los proveedores que la piden en cabecera. */
+  authorization?: string;
 }
 
 /** En IPv6 un cliente suele tener un /64 entero: contar cada dirección no lo limitaría. */
@@ -67,7 +69,7 @@ export function createHandler({ app, allow, origins, proxyHops = 0 }: HandlerOpt
         headers: { 'access-control-allow-methods': 'GET', 'access-control-allow-headers': 'authorization, content-type, x-api-token' },
       });
     } else if (url.pathname !== '/health' && !allow(clientAddress(incoming, proxyHops))) response = limited();
-    else response = await app(new Request(url, { method }));
+    else response = await app(new Request(url, { method, headers: incoming.authorization ? { authorization: incoming.authorization } : undefined }));
 
     const headers = new Headers(response.headers);
     headers.set('vary', 'Origin');

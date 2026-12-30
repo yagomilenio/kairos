@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -15,6 +15,8 @@ interface Route {
   needsKey: boolean;
   keyParam?: string;
   keyHeader?: string;
+  /** La clave es la del usuario y llega en `Authorization: Bearer`; el servidor no tiene. */
+  bearer?: boolean;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -23,21 +25,22 @@ export const ROUTES: Record<RelayProvider, Route> = {
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+  mansa: { base: 'https://mansaapi.com/api/v1/', paths: /^markets\/search$/, needsKey: true, bearer: true },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
 
 const bad = () => new ServiceError('bad_request', 'Parámetros no válidos');
 
-export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: URL) => Promise<Response> {
-  return async (url) => {
+export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: URL, authorization?: string | null) => Promise<Response> {
+  return async (url, authorization) => {
     const [, , provider = '', ...rest] = url.pathname.split('/');
     const path = rest.join('/');
     const route = Object.hasOwn(ROUTES, provider) ? ROUTES[provider as RelayProvider] : undefined;
     if (!route || !route.paths.test(path)) throw new ServiceError('not_found', 'Ruta desconocida');
 
     const params = new URLSearchParams(url.search);
-    const own = route.keyParam ? params.get(route.keyParam)?.trim() : undefined;
+    const own = route.bearer ? /^Bearer (\S+)$/.exec(authorization ?? '')?.[1] : route.keyParam ? params.get(route.keyParam)?.trim() : undefined;
     for (const name of CLIENT_KEYS) params.delete(name);
     // varios símbolos en una consulta gastan varios créditos del proveedor
     if (provider === 'twelvedata' && params.get('symbol')?.includes(',') && path !== 'symbol_search') throw bad();
@@ -53,7 +56,7 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     const key = own || serverKey;
     if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
     if (key && route.keyParam) params.set(route.keyParam, key);
-    const headers = key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
+    const headers = key && route.bearer ? { authorization: `Bearer ${key}` } : key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 
     let status: number;
     let body: string;

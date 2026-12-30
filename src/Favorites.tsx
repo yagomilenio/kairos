@@ -1,4 +1,5 @@
 import { tr } from './i18n';
+import { AfricanMarkets } from './AfricanMarkets';
 /** Inicio de la app: buscador, screener y los favoritos (la watchlist) con precio y variación. */
 import { useEffect, useState } from 'react';
 import { formatValue } from './columns';
@@ -113,6 +114,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
           );
         })}
       </ul>
+      <AfricanMarkets />
     </main>
   );
 }

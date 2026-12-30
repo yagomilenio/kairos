@@ -1,4 +1,6 @@
+import { Capacitor } from '@capacitor/core';
 import { useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { AfricanMarkets } from './AfricanMarkets';
 import { Screener } from './Screener';
 import { SCREENER_TABS, tabForKey, type ScreenerTab } from './screenerTabs';
 import { Stocks } from './Stocks';
@@ -64,7 +66,16 @@ export function ScreenerView({ onClose, ...crypto }: Props) {
           className="screener-panel"
           hidden={tab !== id}
         >
-          {visited.includes(id) && (id === 'crypto' ? <Screener {...crypto} /> : <Stocks />)}
+          {visited.includes(id) &&
+            (id === 'crypto' ? (
+              <Screener {...crypto} />
+            ) : (
+              <>
+                {/* la app lo tiene en el inicio; la web no tiene inicio */}
+                {!Capacitor.isNativePlatform() && <AfricanMarkets />}
+                <Stocks />
+              </>
+            ))}
         </div>
       ))}
     </main>
