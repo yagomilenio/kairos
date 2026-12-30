@@ -31,7 +31,7 @@ export function AfricanMarkets() {
   };
 
   return (
-    <section aria-label={tr('Bolsas africanas', 'African markets')}>
+    <section className="african-markets" aria-label={tr('Bolsas africanas', 'African markets')}>
       <h2>{tr('Bolsas africanas', 'African markets')}</h2>
       <input
         aria-label={tr('Buscar en las bolsas africanas', 'Search African markets')}

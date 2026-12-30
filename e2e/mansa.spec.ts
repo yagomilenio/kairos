@@ -35,6 +35,15 @@ test('con clave de MansaAPI se busca al enviar y se muestra la atribución', asy
   expect(auth).toEqual(['Bearer clave-de-prueba']);
 });
 
+test('en la web, el panel está en la pestaña de acciones del Screener', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('kairos:mansa:key', 'clave-de-prueba'));
+  await page.goto('/#/graficas');
+  await page.getByRole('button', { name: 'Screener' }).click();
+  await page.getByRole('tab', { name: 'Acciones' }).click();
+
+  await expect(page.getByRole('region', { name: 'Bolsas africanas' })).toBeVisible();
+});
+
 test('sin clave de MansaAPI no aparece el panel', async ({ page }) => {
   await openHome(page);
 

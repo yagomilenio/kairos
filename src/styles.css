@@ -405,3 +405,8 @@ summary.home-option::-webkit-details-marker { display: none; }
   background: rgba(255, 255, 255, 0.85);
   pointer-events: none;
 }
+.screener .african-markets { flex-shrink: 0; max-height: 40vh; overflow: auto; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.screener .african-markets h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted); }
+.screener .african-markets ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.screener .african-markets li { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.screener .african-markets p { margin: 8px 0 0; }
