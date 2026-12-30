@@ -182,3 +182,31 @@ Consultado el 29-12-2026 en lo que publica cada proveedor. Ninguna probada.
 | Opciones de EE. UU. | MarketData.app | 100 créditos/día, datos de hace 24 horas |
 
 Descartadas: Stooq (anuncia que deja de ofrecer datos el 1-1-2027) y Yahoo Finance (sin API oficial; sus condiciones prohíben la recogida automática sin permiso).
+
+## Resto de mercados
+
+Consultado el 29-12-2026 en buscadores y páginas publicadas. Ninguna opción probada. La última columna indica si los datos se pueden enseñar a terceros, que es lo que hace la app.
+
+| Mercado | Opción gratuita | Límites | ¿Mostrar a terceros? |
+|---|---|---|---|
+| Suiza, Noruega y otras bolsas europeas | EODHD | 20/día, 1 año de histórico | No (uso personal) |
+| Australia, Corea, China, Taiwán, Sudeste asiático, Pakistán | EODHD | 20/día, 1 año de histórico | No (uso personal) |
+| Brasil, México, Argentina, Chile, Perú | EODHD | 20/día, 1 año de histórico | No (uso personal) |
+| África | Mansa | 100/día | Sí, con atribución; las empresas financieras y las plataformas de datos necesitan licencia, y redistribuir los datos requiere otra |
+| Japón | J-Quants | 5/min, 2 años, 12 semanas de retraso | No; solo permite apps donde cada usuario pone su propia clave |
+| India | DalalOS o IndianAPI | 50 créditos/mes (cierre) o 500 créditos | DalalOS: no para precios. IndianAPI: según un tercero sus términos permiten cualquier uso; sin verificar |
+| Arabia Saudí | SAHMK | 100/día, 15 min de retraso | Sin verificar |
+| Nueva Zelanda | NZXplorer | 250/día, 5 empresas al día | Sin verificar |
+| Hong Kong, Singapur, Emiratos y resto del Golfo | Sin opción gratuita encontrada | | |
+| Divisas | Tipos de referencia del BCE (p. ej. vía Frankfurter) | Diarios, no en tiempo real | Sí, con atribución |
+| Bonos del Estado | Tesoro de EE. UU. y curva de la zona euro del BCE | Rendimientos diarios, no precios de bonos concretos | Sí (BCE con atribución) |
+| Materias primas | EIA (energía), FMI (mensual), API Ninjas (petróleo, oro y plata al cierre) | Según fuente | EIA: sí. FMI y API Ninjas: sin verificar |
+
+Sparcero anuncia además bonos, opciones y futuros de plataformas de la UE y Reino Unido.
+
+Pendiente de comprobar:
+
+- Que el plan gratuito de EODHD dé acceso a todas las bolsas de su lista. Su página de precios indica cobertura global.
+- Japón, India, Hong Kong, Singapur, Golfo y Sudáfrica no aparecen en la lista de bolsas de EODHD consultada.
+- En Hong Kong, Emiratos, Sudáfrica y Nueva Zelanda, oanor ofrece 50 consultas en total, no renovables; no se cuenta como opción gratuita.
+- BYMA anuncia un plan de cierre sin coste, pero sus API no están disponibles para particulares.
