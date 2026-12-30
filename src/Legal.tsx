@@ -26,6 +26,11 @@ export function Legal() {
           <li>Binance and CoinGecko: the crypto data you look up.</li>
           <li>Twelve Data and Alpha Vantage: the symbols you look up and your key, only if you save it.</li>
           <li>EODHD (Android app only): the Toronto symbols you look up and your key, only if you save it.</li>
+          <li>MansaAPI (African exchanges), through the backend relay: what you search for and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
+          <li>SAHMK (Saudi Arabia), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
+          <li>Sparcero (EU and UK), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
+          <li>IndianAPI (India), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
+          <li>oanor (United Arab Emirates, South Africa, Hong Kong and New Zealand), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
           <li>J-Quants (Japan): the symbols you look up and your key, only if you save it. It is not a direct connection: they go through the app server, which forwards them to J-Quants without storing them on disk.</li>
           <li>TradingView: the Spanish stock screener, embedded from its website, with its own cookies and terms.</li>
           <li>GitHub: the Android app checks for a new version and downloads the update from there.</li>
@@ -70,6 +75,11 @@ export function Legal() {
         <li>Binance y CoinGecko: los datos de cripto que se consultan.</li>
         <li>Twelve Data y Alpha Vantage: los símbolos consultados y tu clave, solo si la guardas.</li>
         <li>EODHD (solo la app de Android): los símbolos de Toronto consultados y tu clave, solo si la guardas.</li>
+        <li>MansaAPI (bolsas africanas), a través del relé del backend: lo que buscas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
+        <li>SAHMK (Arabia Saudí), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
+        <li>Sparcero (UE y Reino Unido), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
+        <li>IndianAPI (India), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
+        <li>oanor (Emiratos, Sudáfrica, Hong Kong y Nueva Zelanda), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
         <li>J-Quants (Japón): los símbolos consultados y tu clave, solo si la guardas. No se conecta directamente: pasan por el servidor de la app, que los reenvía a J-Quants sin guardarlos en disco.</li>
         <li>TradingView: el screener de España, incrustado desde su web, con sus propias cookies y condiciones.</li>
         <li>GitHub: la app de Android consulta si hay una versión nueva y descarga de ahí la actualización.</li>
