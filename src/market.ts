@@ -11,6 +11,7 @@ import { stockMarketOpen } from './quota';
 import { oanorCandles, oanorIntervals, oanorKey, oanorNotice, oanorQuote, oanorQuoteOnly, usesOanor } from './oanor';
 import { RateLimitError } from './rateLimit';
 import { fetchSahmkQuote, sahmkNotice, usesSahmk } from './sahmk';
+import { fetchIndianQuote, indianNotice, usesIndian } from './indianapi';
 import { fetchSparceroCandles, isSparceroSymbol, SPARCERO_INTERVALS, sparceroKey } from './sparcero';
 import { CA_STOCK_PREFIX, isStockSymbol } from './stockSymbol';
 import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
@@ -51,6 +52,7 @@ function directCandles(symbol: string, interval: Interval, limit: number, signal
   if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
   // sin histórico: el aviso de la gráfica lleva el precio, que en la web no sale en otro sitio
   if (usesSahmk(symbol)) return fetchSahmkQuote(symbol).then((q) => Promise.reject(new PermanentError(sahmkNotice(q))));
+  if (usesIndian(symbol)) return fetchIndianQuote(symbol, signal ?? new AbortController().signal).then((q) => Promise.reject(new PermanentError(indianNotice(q))));
   if (usesJQuants(symbol)) return fetchJQuantsCandles(symbol, interval, limit);
   return isStockSymbol(symbol)
     ? fetchStockCandles(symbol, interval, stockKey(), limit, undefined, signal)
@@ -91,7 +93,7 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
   if (isSparceroSymbol(symbol)) return fetchSparceroCandles(symbol, interval, 1000, firstTime);
   // la primera carga de Alpha Vantage ya trae todo lo que da la clave gratuita
-  if (usesAlpha(symbol) || usesSahmk(symbol) || oanorQuoteOnly(symbol) || usesNzx(symbol)) return Promise.resolve([]);
+  if (usesAlpha(symbol) || usesSahmk(symbol) || usesIndian(symbol) || oanorQuoteOnly(symbol) || usesNzx(symbol)) return Promise.resolve([]);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
 }
@@ -99,7 +101,7 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
 /** Las acciones no tienen stream: se piden las últimas 500 velas (cubre los huecos) cada minuto, solo con la pestaña visible y la bolsa abierta. */
 export function openCandleStream(symbol: string, interval: Interval, opts: StreamOptions): StreamHandle {
   if (!isStockSymbol(symbol)) return interval === '1y' ? openYearStream(symbol, opts) : openKlineStream(symbol, interval, opts);
-  if (usesSahmk(symbol) || oanorQuoteOnly(symbol)) {
+  if (usesSahmk(symbol) || usesIndian(symbol) || oanorQuoteOnly(symbol)) {
     opts.onStatus?.('closed');
     return { close: () => {} };
   }

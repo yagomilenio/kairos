@@ -2,6 +2,7 @@
 import { timeoutSignal } from './abort';
 import { apiFetch, relayUrl } from './apiTransport';
 import { tr } from './i18n';
+import { LOCALE } from './format';
 import { getKey } from './keys';
 import { stockParts } from './stockSymbol';
 
@@ -41,6 +42,18 @@ export function parseIndianQuote(body: unknown, ticker: string, now = Date.now()
   const time = Date.parse(`${data?.date} ${data?.time} GMT+0530`);
   if (!(price > 0) || !Number.isFinite(changePct) || !Number.isFinite(time)) throw new Error(tr('Respuesta no válida de IndianAPI', 'Invalid response from IndianAPI'));
   return { price, changePct, time, stale: now - time > STALE_MS };
+}
+
+/** Lo que se enseña en lugar de la gráfica. */
+export function indianNotice({ price, changePct, time, stale }: IndianQuote): string {
+  const value = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
+  const change = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(changePct);
+  const when = new Date(time).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
+  const old = stale ? tr(' Es un dato antiguo.', ' This is old data.') : '';
+  return tr(
+    `La clave gratuita de IndianAPI no da histórico, así que no hay gráfica. Último precio: ${value} INR (${change} %), ${when}.${old}`,
+    `The free IndianAPI key has no history, so there is no chart. Last price: ${value} INR (${change}%), ${when}.${old}`,
+  );
 }
 
 export async function fetchIndianQuote(symbol: string, signal: AbortSignal): Promise<IndianQuote> {
