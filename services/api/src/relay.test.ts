@@ -4,7 +4,7 @@ import { createRelay, type Upstream } from './relay';
 const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
-  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch }, sahmk: upstream, sparcero: { fetch }, indianapi: { fetch }, oanor: upstream });
+  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch }, sahmk: upstream, sparcero: { fetch }, indianapi: { fetch }, oanor: upstream, jquants: upstream });
   return { fetch, call: (path: string, key?: string) => relay(new URL(`http://localhost/relay/${path}`), key, key) };
 };
 
@@ -116,6 +116,20 @@ describe('relé', () => {
   it('sin clave del usuario no llama a IndianAPI', async () => {
     const { fetch, call } = setup('secreta');
     await expect(call('indianapi/stock?name=TCS')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('manda la clave de J-Quants del usuario en la cabecera y no en la URL', async () => {
+    const { fetch, call } = setup('secreta', '{"message":"propia"}');
+    const res = await call('jquants/equities/bars/daily?code=7203&apikey=propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.jquants.com/v2/equities/bars/daily?code=7203');
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ 'x-api-key': 'propia' });
+    expect(await res.text()).toBe('{"message":"***"}');
+  });
+
+  it('no usa nunca una clave del servidor para J-Quants', async () => {
+    const { fetch, call } = setup('secreta');
+    await expect(call('jquants/equities/bars/daily?code=7203')).rejects.toMatchObject({ code: 'not_configured' });
     expect(fetch).not.toHaveBeenCalled();
   });
 

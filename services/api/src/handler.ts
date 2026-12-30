@@ -18,6 +18,7 @@ export function createApiHandler(env: Env) {
     sahmk: { fetch: fetches.sahmk },
     indianapi: { fetch: fetches.indianapi },
     oanor: { fetch: fetches.oanor, key: keys.oanor },
+    jquants: { fetch: fetches.jquants },
   });
   const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);

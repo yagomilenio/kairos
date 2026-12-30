@@ -26,6 +26,7 @@ node --env-file=.env services/api/dist/server.js   # con variables en .env (igno
 | `DAILY_LIMIT_ALPHAVANTAGE` | `23` | Igual |
 | `DAILY_LIMIT_MANSA` | `100` | Igual, contado por clave de usuario; MansaAPI no tiene clave de servidor |
 | `DAILY_LIMIT_OANOR` | `10` | Igual, sumando los cuatro mercados |
+| `DAILY_LIMIT_JQUANTS` | `7200` | Igual, contado por cada clave de usuario |
 
 Los presupuestos dejan margen bajo los planes gratuitos conocidos; revísalos con el plan que contrates. Un `0` desactiva las consultas a ese proveedor.
 
@@ -40,6 +41,8 @@ La API no pide token: cualquiera que llegue a ella puede usarla. Cada usuario po
 ## Claves de proveedor y licencias
 
 No definas claves de proveedor en un servidor accesible: cualquiera gastaría su cupo. Además, tenerlas **no da derecho a mostrar ni redistribuir datos** a otras personas. Los planes personales de Twelve Data, EODHD y Alpha Vantage no lo permiten: no definas sus claves en un despliegue abierto a otros sin una licencia escrita que lo autorice. Sin clave, el proveedor responde `not_configured` y la app usa la clave propia de cada usuario (BYOK), si la tiene. Detalle y fuentes en la [investigación de mercados](../../docs/investigacion-mercados.md).
+
+J-Quants no tiene variable de clave: el relé solo acepta la de quien pregunta y la envía en la cabecera `x-api-key`.
 
 ## Cuando exista un dominio
 

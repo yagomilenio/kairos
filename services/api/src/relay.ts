@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi' | 'oanor';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi' | 'oanor' | 'jquants';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -21,6 +21,8 @@ interface Route {
   ownHeader?: boolean;
   /** La clave llega en `keyParam` pero al proveedor solo va en la cabecera. */
   headerOnly?: boolean;
+  /** Las condiciones del proveedor solo permiten la clave de quien pregunta: la del servidor no se usa. */
+  ownKeyOnly?: boolean;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -41,6 +43,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
     keyHeader: 'x-oanor-key',
     headerOnly: true,
   },
+  jquants: { base: 'https://api.jquants.com/v2/', paths: /^equities\/bars\/daily$/, needsKey: true, keyParam: 'apikey', keyHeader: 'x-api-key', headerOnly: true, ownKeyOnly: true },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
@@ -57,7 +60,7 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     const params = new URLSearchParams(url.search);
     const own = route.bearer
       ? /^Bearer (\S+)$/.exec(authorization ?? '')?.[1]
-      : route.ownHeader || route.keyHeader === 'x-api-key'
+      : route.ownHeader || (route.keyHeader === 'x-api-key' && !route.headerOnly)
         ? clientKey?.trim()
         : route.keyParam
           ? params.get(route.keyParam)?.trim()
@@ -74,8 +77,8 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     params.sort();
 
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
-    const key = own || serverKey;
-    if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
+    const key = own || (route.ownKeyOnly ? undefined : serverKey);
+    if (route.needsKey && !key) throw new ServiceError('not_configured', route.ownKeyOnly ? 'Este proveedor necesita tu propia clave' : 'El servidor no tiene clave de este proveedor');
     if (key && route.keyParam && !route.headerOnly) params.set(route.keyParam, key);
     const headers = key && route.bearer ? { authorization: `Bearer ${key}` } : key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 

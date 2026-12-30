@@ -32,6 +32,8 @@ export function createServices(env: Env) {
     sparcero: upstream('SPARCERO', 45_000, 60),
     indianapi: upstream('INDIANAPI', 15, 900),
     oanor: upstream('OANOR', 10, 900),
+    // 5 por minuto y por cuenta; solo se usa con la clave de cada usuario
+    jquants: upstream('JQUANTS', 7_200, 3_600),
   };
 
   const adapters = [

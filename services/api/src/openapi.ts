@@ -38,6 +38,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
     'newzealand-stock-api/v1/screener',
     'newzealand-stock-api/v1/quote',
   ],
+  jquants: ['equities/bars/daily'],
 };
 
 const relayPaths = Object.fromEntries(
@@ -48,7 +49,9 @@ const relayPaths = Object.fromEntries(
         get: {
           operationId: `relay_${provider}_${route.replace(/\W+/g, '_')}`,
           tags: ['relay'],
-          description: `Mismos parámetros y respuesta que el proveedor. ${
+          description: ROUTES[provider].ownKeyOnly
+            ? 'Mismos parámetros y respuesta que el proveedor. Solo con la clave propia, en `apikey`.'
+            : `Mismos parámetros y respuesta que el proveedor. ${
             ROUTES[provider].bearer
               ? 'La clave la manda el cliente en Authorization: Bearer.'
               : ROUTES[provider].keyHeader === 'x-api-key' || ROUTES[provider].ownHeader

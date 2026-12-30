@@ -54,6 +54,7 @@ hr { width: 100%; border: 0; border-top: 1px solid var(--border); }
 .status.reconnecting, .status.replaying { color: #8a5a00; }
 .error { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; padding: 6px 10px; background: #fff; color: var(--down); border: 1px solid var(--down); }
 .limit { display: flex; align-items: center; gap: 8px; }
+.delay-note { position: absolute; z-index: 3; top: 48px; left: 8px; max-width: calc(100% - 90px); padding: 2px 6px; background: var(--bg); color: var(--muted); font-size: 12px; pointer-events: none; }
 .update-banner { position: fixed; z-index: 20; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 18%); }
 .update-banner span { flex: 1; }
 .limit svg { flex: none; }

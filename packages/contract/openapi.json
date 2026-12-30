@@ -740,6 +740,28 @@
         }
       }
     },
+    "/relay/jquants/equities/bars/daily": {
+      "get": {
+        "operationId": "relay_jquants_equities_bars_daily",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. Solo con la clave propia, en `apikey`.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -812,7 +834,8 @@
           "sahmk",
           "sparcero",
           "indianapi",
-          "oanor"
+          "oanor",
+          "jquants"
         ]
       },
       "SymbolMatch": {

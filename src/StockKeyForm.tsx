@@ -6,6 +6,7 @@ import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
 import { SPARCERO_KEY_STORAGE, sparceroKey } from './sparcero';
 import { INDIAN_KEY_STORAGE, indianKey } from './indianapi';
 import { OANOR_KEY_STORAGE, oanorKey } from './oanor';
+import { JQUANTS_KEY_STORAGE, jquantsKey, jquantsNotice } from './jquants';
 import { tr } from './i18n';
 import { MANSA_KEY_STORAGE, mansaKey } from './mansa';
 import { SAHMK_KEY_STORAGE, sahmkKey } from './sahmk';
@@ -55,6 +56,8 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="Sparcero" storage={SPARCERO_KEY_STORAGE} saved={sparceroKey()} onSaved={onSaved} />
       <KeyForm name="IndianAPI" storage={INDIAN_KEY_STORAGE} saved={indianKey()} onSaved={onSaved} />
       <KeyForm name="oanor" storage={OANOR_KEY_STORAGE} saved={oanorKey()} onSaved={onSaved} />
+      <KeyForm name="J-Quants" storage={JQUANTS_KEY_STORAGE} saved={jquantsKey()} onSaved={onSaved} />
+      <div className="muted note">{`${tr('Japón', 'Japan')}: ${jquantsNotice()}`}</div>
     </>
   );
 }
