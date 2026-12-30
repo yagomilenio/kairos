@@ -2,6 +2,7 @@
   "appId": "io.github.yagomilenio.kairos",
   "appName": "Kairos",
   "webDir": "dist",
+  "loggingBehavior": "none",
   "android": {
     "adjustMarginsForEdgeToEdge": "auto"
   }

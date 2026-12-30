@@ -106,3 +106,14 @@ test('SAHMK: al guardar la clave, los favoritos se actualizan sin recargar', asy
 
   await expect(favorite).toContainText('25,5');
 });
+
+test('SAHMK: en móvil la nota de retraso no tapa el nombre del favorito', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route('**/relay/sahmk/**', (route) => apiReply(route, { price: 26.26, change_percent: 0.08, updated_at: new Date().toISOString() }));
+  await openHome(page, 'clave-de-prueba');
+  const favorite = page.getByRole('button', { name: /^2222/ });
+  await expect(favorite).toContainText('26,26');
+
+  const name = favorite.locator('strong');
+  expect(await name.evaluate((e) => e.scrollWidth > 0 && e.clientWidth >= e.scrollWidth)).toBe(true);
+});
