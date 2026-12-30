@@ -228,7 +228,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key. */
         get: operations["relay_sahmk_quote_ticker_"];
         put?: never;
         post?: never;
@@ -245,7 +245,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key. */
         get: operations["relay_sahmk_companies_"];
         put?: never;
         post?: never;

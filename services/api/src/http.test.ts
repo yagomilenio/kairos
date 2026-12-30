@@ -15,6 +15,15 @@ describe('CORS', () => {
     expect(other.headers.get('vary')).toBe('Origin');
   });
 
+  it('admite x-api-key en el preflight y la pasa a la app', async () => {
+    const app = vi.fn<HandlerOptions['app']>(async () => Response.json({}));
+    const handle = handler({ app });
+    const preflight = await handle({ ...base, method: 'OPTIONS', origin: 'https://web.example' });
+    expect(preflight.headers.get('access-control-allow-headers')).toContain('x-api-key');
+    await handle({ ...base, apiKey: 'propia' });
+    expect(app.mock.calls[0]![0].headers.get('x-api-key')).toBe('propia');
+  });
+
   it('no admite * con claves ni orígenes mal escritos', () => {
     expect(corsOrigins({}, true).size).toBe(0);
     expect(() => corsOrigins({ CORS_ORIGINS: '*' }, true)).toThrow();

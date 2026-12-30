@@ -16,7 +16,7 @@ function integer(params: URLSearchParams, name: string, min: number, max: number
 
 export function createApp(
   adapters: readonly Adapter[],
-  relay?: (url: URL) => Promise<Response>,
+  relay?: (url: URL, clientKey?: string) => Promise<Response>,
 ): (request: Request) => Promise<Response> {
   const byId = new Map<string, Adapter>(adapters.map((a) => [a.id, a]));
   // Alpha Vantage y EODHD tienen muy pocas consultas al día: la búsqueda general no las gasta.
@@ -68,7 +68,7 @@ export function createApp(
     try {
       const url = new URL(request.url);
       if (request.method !== 'GET') throw new ServiceError('not_found', 'Ruta desconocida');
-      if (relay && url.pathname.startsWith('/relay/')) return await relay(url);
+      if (relay && url.pathname.startsWith('/relay/')) return await relay(url, request.headers.get('x-api-key') ?? undefined);
       return Response.json(await route(url));
     } catch (error) {
       // Cualquier otro error podría llevar la URL del proveedor con la clave: no se devuelve.

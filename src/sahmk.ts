@@ -47,9 +47,7 @@ function statusError(status: number): Error {
 }
 
 async function get(path: string): Promise<unknown> {
-  // El relé recibe la clave como en los demás proveedores y la pasa a la cabecera X-API-Key.
-  const sep = path.includes('?') ? '&' : '?';
-  const res = await apiFetch(`${relayUrl('sahmk')}/${path}${sep}${new URLSearchParams({ apikey: sahmkKey() })}`, { signal: timeoutSignal(20_000) });
+  const res = await apiFetch(`${relayUrl('sahmk')}/${path}`, { headers: { 'X-Api-Key': sahmkKey() }, signal: timeoutSignal(20_000) });
   if (!res.ok) throw statusError(res.status);
   return res.json();
 }
