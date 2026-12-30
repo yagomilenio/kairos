@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { isSparceroSymbol, parseSparceroCandles } from './sparcero';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isSparceroSymbol, parseSparceroCandles, SPARCERO_KEY_STORAGE, sparceroGet } from './sparcero';
 
 describe('Sparcero', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('manda la clave en la cabecera y no en la URL', async () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === SPARCERO_KEY_STORAGE ? 'propia' : null) });
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    await sparceroGet('candles', { isin: 'DE0007164600' });
+    expect(String(fetch.mock.calls[0][0])).not.toContain('propia');
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ 'X-Api-Key': 'propia' });
+  });
+
   it('reconoce los símbolos de sus bolsas', () => {
     expect(isSparceroSymbol('XETR:DE0007164600')).toBe(true);
     expect(isSparceroSymbol('US:AAPL')).toBe(false);

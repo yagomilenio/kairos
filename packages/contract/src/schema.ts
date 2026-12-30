@@ -228,7 +228,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key. */
         get: operations["relay_sparcero_cgi_candles_"];
         put?: never;
         post?: never;
@@ -245,7 +245,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key. */
         get: operations["relay_sparcero_cgi_last_prices_pc_"];
         put?: never;
         post?: never;

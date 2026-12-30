@@ -80,8 +80,8 @@ function httpError(status: number): Error {
 export async function sparceroGet(path: 'candles' | 'last-prices-pc', params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   const key = sparceroKey();
   if (!key) throw new PermanentError(tr('Falta la clave de Sparcero', 'Missing Sparcero key'));
-  const p = new URLSearchParams({ ...params, api_key: key });
-  const res = await apiFetch(`${relayUrl('sparcero')}/cgi/${path}/?${p.toString()}`, { signal: timeoutSignal(20_000, signal) });
+  const p = new URLSearchParams(params);
+  const res = await apiFetch(`${relayUrl('sparcero')}/cgi/${path}/?${p.toString()}`, { headers: { 'X-Api-Key': key }, signal: timeoutSignal(20_000, signal) });
   if (res.status === 404) return null;
   if (!res.ok) throw httpError(res.status);
   return res.json();

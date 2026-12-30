@@ -58,3 +58,15 @@ describe('límites sin token', () => {
     expect(allow).toHaveBeenCalledWith(expected);
   });
 });
+
+describe('clave del cliente', () => {
+  const base: Incoming = { method: 'GET', path: '/relay/x', remoteAddress: '1.1.1.1' };
+
+  it('llega a la app en la cabecera X-Api-Key y CORS la admite', async () => {
+    const app = async (request: Request) => Response.json({ key: request.headers.get('x-api-key') });
+    const handle = createHandler({ app, allow: () => true, origins: new Set() });
+    expect(await (await handle({ ...base, apiKey: 'propia' })).json()).toEqual({ key: 'propia' });
+    const preflight = await handle({ ...base, method: 'OPTIONS' });
+    expect(preflight.headers.get('access-control-allow-headers')).toContain('x-api-key');
+  });
+});

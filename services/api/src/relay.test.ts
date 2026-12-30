@@ -5,7 +5,7 @@ const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
   const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, sparcero: { fetch } });
-  return { fetch, call: (path: string) => relay(new URL(`http://localhost/relay/${path}`)) };
+  return { fetch, call: (path: string, clientKey?: string) => relay(new URL(`http://localhost/relay/${path}`), clientKey) };
 };
 
 describe('relé', () => {
@@ -61,7 +61,7 @@ describe('relé', () => {
 
   it('pasa a Sparcero la clave del usuario y no la devuelve', async () => {
     const { fetch, call } = setup(undefined, '{"error":"bad key propia"}');
-    const res = await call('sparcero/cgi/candles/?isin=DE0007164600&api_key=propia');
+    const res = await call('sparcero/cgi/candles/?isin=DE0007164600', 'propia');
     expect(fetch.mock.calls[0][0]).toBe('https://mifid.sparcero.com/api/1.0/cgi/candles/?isin=DE0007164600&api_key=propia');
     expect(await res.text()).toBe('{"error":"bad key ***"}');
   });
@@ -69,6 +69,12 @@ describe('relé', () => {
   it('no llama a Sparcero sin la clave del usuario', async () => {
     const { fetch, call } = setup('secreta');
     await expect(call('sparcero/cgi/candles/?isin=DE0007164600')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('ignora una clave de Sparcero puesta en la URL', async () => {
+    const { fetch, call } = setup(undefined);
+    await expect(call('sparcero/cgi/candles/?isin=DE0007164600&api_key=propia')).rejects.toMatchObject({ code: 'not_configured' });
     expect(fetch).not.toHaveBeenCalled();
   });
 
