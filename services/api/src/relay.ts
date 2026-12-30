@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'jquants';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -15,6 +15,8 @@ interface Route {
   needsKey: boolean;
   keyParam?: string;
   keyHeader?: string;
+  /** Las condiciones del proveedor solo permiten la clave de quien pregunta: la del servidor no se usa. */
+  ownKeyOnly?: boolean;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -23,6 +25,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+  jquants: { base: 'https://api.jquants.com/v2/', paths: /^equities\/bars\/daily$/, needsKey: true, keyParam: 'apikey', keyHeader: 'x-api-key', ownKeyOnly: true },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
@@ -50,9 +53,11 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     params.sort();
 
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
-    const key = own || serverKey;
-    if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
-    if (key && route.keyParam) params.set(route.keyParam, key);
+    const key = own || (route.ownKeyOnly ? undefined : serverKey);
+    if (route.needsKey && !key) {
+      throw new ServiceError('not_configured', route.ownKeyOnly ? 'Este proveedor necesita tu propia clave' : 'El servidor no tiene clave de este proveedor');
+    }
+    if (key && route.keyParam && !route.keyHeader) params.set(route.keyParam, key);
     const headers = key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 
     let status: number;

@@ -25,6 +25,8 @@ export function createServices(env: Env) {
     twelvedata: upstream('TWELVEDATA', 700, 60),
     eodhd: upstream('EODHD', 18, 900),
     alphavantage: upstream('ALPHAVANTAGE', 23, 3_600),
+    // 5 por minuto y por cuenta; solo se usa con la clave de cada usuario
+    jquants: upstream('JQUANTS', 7_200, 3_600),
   };
 
   const adapters = [

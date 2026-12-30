@@ -5,6 +5,7 @@ import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { apiQuote, usesApi } from './apiSource';
 import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
+import { fetchJQuantsCandles, usesJQuants } from './jquants';
 import { lastSessionDay, torontoDay } from './marketCalendar';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
@@ -17,8 +18,8 @@ export interface Quote {
   stale?: boolean;
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
-  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha';
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, J-Quants) o de cierre (Alpha Vantage). */
+  source?: 'eodhd' | 'alpha' | 'jquants';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -31,6 +32,7 @@ export function quoteNote({ source, time, stale }: Quote): string {
   const d = new Date(time);
   // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
   if (source === 'alpha') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  if (source === 'jquants') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}, ${tr('12 semanas de retraso', 'delayed 12 weeks')}`;
   const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
   return `${stale ? tr('antiguo', 'outdated') : tr('retrasado', 'delayed')}, ${when}`;
 }
@@ -72,6 +74,13 @@ async function alphaQuote(symbol: string): Promise<Quote> {
   return quote;
 }
 
+/** Siempre atrasada: no debe disparar alertas. */
+async function jquantsQuote(symbol: string): Promise<Quote> {
+  const [prev, last] = await fetchJQuantsCandles(symbol, '1d', 2);
+  if (!last) throw new Error(tr('J-Quants no tiene datos de este valor', 'J-Quants has no data for this symbol'));
+  return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'jquants', time: last.time };
+}
+
 async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
   const first = await apiQuote(symbol, signal);
   const delayed = readApiQuote(first);
@@ -98,6 +107,7 @@ function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
 }
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
+  if (usesJQuants(symbol)) return jquantsQuote(symbol);
   return usesApi(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 

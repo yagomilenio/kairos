@@ -9,6 +9,7 @@ Para funcionar, la app se conecta directamente con estos terceros, que reciben t
 - Binance y CoinGecko: los datos de cripto que se consultan.
 - Twelve Data y Alpha Vantage: los símbolos consultados y tu clave, solo si la guardas.
 - EODHD (solo la app de Android): los símbolos de Toronto consultados y tu clave, solo si la guardas.
+- J-Quants (Japón): los símbolos consultados y tu clave, solo si la guardas. No se conecta directamente: pasan por el servidor de la app, que los reenvía a J-Quants sin guardarlos en disco.
 - TradingView: el screener de España, incrustado desde su web, con sus propias cookies y condiciones.
 - GitHub: la app de Android consulta si hay una versión nueva y descarga de ahí la actualización.
 - Google: solo si la sincronización está configurada. Se guardan los ajustes y los dibujos en una carpeta privada de la app en tu Drive; las claves no se suben.

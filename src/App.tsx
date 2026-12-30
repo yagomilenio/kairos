@@ -13,6 +13,7 @@ import { useWatchAlerts } from './watchAlerts';
 import { INTERVAL_MS } from './binance';
 import { Pane } from './Pane';
 import { fitInterval, intervalsFor } from './market';
+import { jquantsNotice, usesJQuants } from './jquants';
 import { SettingsPanel } from './SettingsPanel';
 import { LimitNotice } from './LimitNotice';
 import { ChartLoader } from './ChartLoader';
@@ -505,6 +506,7 @@ export function App() {
                 </div>
               )}
               {isStock && <LimitNotice />}
+              {usesJQuants(settings.symbol) && <div className="delay-note" role="note">{jquantsNotice()}</div>}
               {!error && !fx.error && (
                 <ChartLoader key={`${settings.symbol}-${settings.interval}-${keyVersion}`} empty={(eur ? bars : live).length === 0} isStock={isStock} />
               )}
