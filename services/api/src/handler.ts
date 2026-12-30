@@ -12,6 +12,7 @@ export function createApiHandler(env: Env) {
     coingecko: { fetch: fetches.coingecko, key: keys.coingecko },
     twelvedata: { fetch: fetches.twelvedata, key: keys.twelvedata },
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
+    nzxplorer: { fetch: fetches.nzxplorer },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
   });
   const app = createApp(adapters, relay);

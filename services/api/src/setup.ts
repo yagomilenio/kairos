@@ -25,6 +25,7 @@ export function createServices(env: Env) {
     twelvedata: upstream('TWELVEDATA', 700, 60),
     eodhd: upstream('EODHD', 18, 900),
     alphavantage: upstream('ALPHAVANTAGE', 23, 3_600),
+    nzxplorer: upstream('NZXPLORER', 250, 21_600),
   };
 
   const adapters = [

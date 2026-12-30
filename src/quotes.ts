@@ -6,6 +6,7 @@ import { apiQuote, usesApi } from './apiSource';
 import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { lastSessionDay, torontoDay } from './marketCalendar';
+import { fetchNzxCandles, nzxStale, usesNzx } from './nzxplorer';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
@@ -17,8 +18,8 @@ export interface Quote {
   stale?: boolean;
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
-  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha';
+  /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage, NZXplorer). */
+  source?: 'eodhd' | 'alpha' | 'nzx';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -30,7 +31,7 @@ export function quoteNote({ source, time, stale }: Quote): string {
   if (!source || time === undefined) return stale ? tr('antiguo', 'outdated') : '';
   const d = new Date(time);
   // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
-  if (source === 'alpha') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  if (source !== 'eodhd') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
   const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
   return `${stale ? tr('antiguo', 'outdated') : tr('retrasado', 'delayed')}, ${when}`;
 }
@@ -68,6 +69,14 @@ async function alphaQuote(symbol: string): Promise<Quote> {
     time: last.time,
   };
   // Un cierre antiguo deja el último sin recoger: el sondeo tiene que volver a pedirlo.
+  if (quote.stale) quote.pending = true;
+  return quote;
+}
+
+async function nzxQuote(symbol: string): Promise<Quote> {
+  const [prev, last] = await fetchNzxCandles(symbol, '1d', 2);
+  if (!last) throw new Error(tr('Sin datos de NZXplorer', 'No data from NZXplorer'));
+  const quote: Quote = { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: nzxStale(symbol), source: 'nzx', time: last.time };
   if (quote.stale) quote.pending = true;
   return quote;
 }
@@ -122,6 +131,7 @@ async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAge
     return close;
   }
   if (usesAlpha(symbol)) return alphaQuote(symbol);
+  if (usesNzx(symbol)) return nzxQuote(symbol);
   const id = `${key}|${symbol}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.quote;

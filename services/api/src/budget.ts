@@ -29,7 +29,10 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
 
   return async (input, init) => {
     const url = String(input);
-    const hit = cache.get(url);
+    // una clave que viaja en la cabecera no está en la URL, y su respuesta no vale para otra
+    const headerKey = new Headers(init?.headers).get('x-api-key') ?? '';
+    const id = `${url}\n${headerKey}`;
+    const hit = cache.get(id);
     if (hit && now() < hit.until) return reply(await hit.value);
 
     const today = Math.floor(now() / DAY_MS);
@@ -39,7 +42,7 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     }
     // getJson traduce el 429 a `quota_exceeded`.
     // cada clave tiene su cupo: la de un usuario no gasta el de los demás
-    const owner = /[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '';
+    const owner = headerKey || (/[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '');
     const spent = used.get(owner) ?? 0;
     if (spent >= perDay) return reply({ status: 429, body: '{}' });
     used.set(owner, spent + 1);
@@ -47,8 +50,8 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     const value = (inner ?? fetch)(input, init).then(async (res) => ({ status: res.status, body: await res.text() }));
     // Mientras está en vuelo, las peticiones iguales esperan a esta.
     const entry = { until: Number.POSITIVE_INFINITY, value };
-    cache.delete(url);
-    cache.set(url, entry);
+    cache.delete(id);
+    cache.set(id, entry);
     if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
 
     try {

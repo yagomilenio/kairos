@@ -221,6 +221,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/relay/nzxplorer/prices/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor. */
+        get: operations["relay_nzxplorer_prices_ticker_"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stream/ws/{stream}": {
         parameters: {
             query?: never;
@@ -243,7 +260,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd";
+        Provider: "binance" | "coingecko" | "twelvedata" | "alphavantage" | "eodhd" | "nzxplorer";
         SymbolMatch: {
             provider: components["schemas"]["Provider"];
             symbol: string;
@@ -572,6 +589,29 @@ export interface operations {
         };
     };
     relay_eodhd_real_time_ticker_TO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Respuesta del proveedor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    relay_nzxplorer_prices_ticker_: {
         parameters: {
             query?: never;
             header?: never;

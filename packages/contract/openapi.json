@@ -378,6 +378,38 @@
         }
       }
     },
+    "/relay/nzxplorer/prices/{ticker}": {
+      "get": {
+        "operationId": "relay_nzxplorer_prices_ticker_",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el servidor.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -445,7 +477,8 @@
           "coingecko",
           "twelvedata",
           "alphavantage",
-          "eodhd"
+          "eodhd",
+          "nzxplorer"
         ]
       },
       "SymbolMatch": {

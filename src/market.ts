@@ -1,6 +1,7 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { fetchNzxCandles, NZX_INTERVALS, usesNzx } from './nzxplorer';
 import { apiCandles, usesApi } from './apiSource';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
@@ -15,6 +16,7 @@ export const STOCK_POLL_MS = 60_000;
 /** Temporalidades que ofrece la fuente del símbolo. */
 export const intervalsFor = (symbol: string): readonly Interval[] => {
   if (usesAlpha(symbol)) return ALPHA_INTERVALS;
+  if (usesNzx(symbol)) return NZX_INTERVALS;
   // Por la API, Toronto solo tiene diario o superior.
   if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX)) return ALPHA_INTERVALS;
   return isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS;
@@ -29,6 +31,7 @@ export function stockKey(): string {
 }
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {
+  if (usesNzx(symbol)) return fetchNzxCandles(symbol, interval, limit);
   // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
   if (interval === '1y') return directCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
   if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
@@ -67,7 +70,7 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
   if (interval === '1y') return Promise.resolve([]);
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
   // la primera carga de Alpha Vantage ya trae todo lo que da la clave gratuita
-  if (usesAlpha(symbol)) return Promise.resolve([]);
+  if (usesAlpha(symbol) || usesNzx(symbol)) return Promise.resolve([]);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
 }
@@ -84,7 +87,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
   let rejected: string | true | null = null;
   const poll = () => {
     if (busy) return;
-    const key = usesApi(symbol) || usesAlpha(symbol) || stockKey();
+    const key = usesApi(symbol) || usesAlpha(symbol) || usesNzx(symbol) || stockKey();
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     const now = Date.now();
@@ -112,7 +115,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
         busy = false;
       });
   };
-  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || stockKey() ? 'polling' : 'closed');
+  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || usesNzx(symbol) || stockKey() ? 'polling' : 'closed');
   const id = setInterval(poll, STOCK_POLL_MS);
   return {
     close: () => {

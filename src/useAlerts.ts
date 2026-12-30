@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alphaStale } from './alphavantage';
+import { nzxStale } from './nzxplorer';
 import { saveAlertsTracked } from './backup';
 import { INTERVAL_MS, type Interval } from './binance';
 import { timeToIndex, type Drawing } from './drawings';
@@ -31,7 +32,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const price = live.length ? live[live.length - 1].close : null;
 
   // Fuera del efecto: una descarga nueva con el mismo precio también tiene que evaluarse.
-  const stale = alphaStale(symbol, interval);
+  const stale = alphaStale(symbol, interval) || nzxStale(symbol);
 
   const [st, setSt] = useState(() => ({ symbol, alerts: loadAlerts(localStorage, symbol) }));
   if (st.symbol !== symbol) setSt({ symbol, alerts: loadAlerts(localStorage, symbol) });

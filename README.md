@@ -72,6 +72,7 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - Twelve Data: velas y búsqueda de acciones de EE. UU. La clave es personal y no debe compartirse.
 - Alpha Vantage: cierres de Toronto, solo si guardas su clave, que también es personal.
 - EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
+- NZXplorer: cierres diarios de Nueva Zelanda, solo si guardas su clave, que también es personal. El plan gratuito permite 250 peticiones y 5 empresas al día; cada empresa se guarda 6 horas. Necesita el backend (`VITE_API_URL`), que hace de relé.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 

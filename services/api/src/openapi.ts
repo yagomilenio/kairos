@@ -22,6 +22,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   twelvedata: ['time_series', 'quote', 'symbol_search'],
   alphavantage: ['query'],
   eodhd: ['real-time/{ticker}.TO'],
+  nzxplorer: ['prices/{ticker}'],
 };
 
 const relayPaths = Object.fromEntries(

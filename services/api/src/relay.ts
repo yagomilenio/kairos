@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'nzxplorer';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -23,9 +23,10 @@ export const ROUTES: Record<RelayProvider, Route> = {
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
   eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+  nzxplorer: { base: 'https://nzxplorer.co.nz/api/v1/', paths: /^prices\/[A-Z0-9]{1,10}$/, needsKey: true, keyParam: 'api_key', keyHeader: 'X-API-Key' },
 };
 
-const CLIENT_KEYS = ['apikey', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
+const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];
 
 const bad = () => new ServiceError('bad_request', 'Parámetros no válidos');
 
@@ -52,7 +53,7 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
     const key = own || serverKey;
     if (route.needsKey && !key) throw new ServiceError('not_configured', 'El servidor no tiene clave de este proveedor');
-    if (key && route.keyParam) params.set(route.keyParam, key);
+    if (key && route.keyParam && !route.keyHeader) params.set(route.keyParam, key);
     const headers = key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 
     let status: number;
