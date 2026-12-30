@@ -14,6 +14,7 @@ export function createApiHandler(env: Env) {
     eodhd: { fetch: fetches.eodhd, key: keys.eodhd },
     alphavantage: { fetch: fetches.alphavantage, key: keys.alphavantage },
     mansa: { fetch: fetches.mansa },
+    sahmk: { fetch: fetches.sahmk },
   });
   const app = createApp(adapters, relay);
   const hasKeys = Object.values(keys).some(Boolean);

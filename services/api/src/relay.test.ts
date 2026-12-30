@@ -4,8 +4,8 @@ import { createRelay, type Upstream } from './relay';
 const setup = (key: string | undefined, body = '{}') => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(body));
   const upstream: Upstream = { fetch, key };
-  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch } });
-  return { fetch, call: (path: string, authorization?: string) => relay(new URL(`http://localhost/relay/${path}`), authorization) };
+  const relay = createRelay({ binance: { fetch }, coingecko: upstream, twelvedata: upstream, alphavantage: upstream, eodhd: upstream, mansa: { fetch }, sahmk: upstream });
+  return { fetch, call: (path: string, key?: string) => relay(new URL(`http://localhost/relay/${path}`), key, key) };
 };
 
 describe('relé', () => {
@@ -25,6 +25,19 @@ describe('relé', () => {
     const { fetch, call } = setup(undefined);
     await call('twelvedata/quote?symbol=AAPL&apikey=propia');
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('manda la clave de SAHMK en la cabecera, no en la URL', async () => {
+    const { fetch, call } = setup(undefined);
+    await call('sahmk/quote/2222/', 'propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.sahmk.sa/api/v1/quote/2222/');
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ 'x-api-key': 'propia' });
+  });
+
+  it('sin clave del usuario, o con ella en la URL, no llama a SAHMK', async () => {
+    const { fetch, call } = setup(undefined);
+    await expect(call('sahmk/quote/2222/?apikey=propia')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it.each(['EARNINGS', 'SPLITS'])('deja pasar %s de Alpha Vantage con la clave del usuario', async (fn) => {

@@ -5,6 +5,7 @@ import { ALPHA_KEY_STORAGE, alphaKey } from './alphavantage';
 import { EODHD_KEY_STORAGE, eodhdKey } from './eodhd';
 import { tr } from './i18n';
 import { MANSA_KEY_STORAGE, mansaKey } from './mansa';
+import { SAHMK_KEY_STORAGE, sahmkKey } from './sahmk';
 
 export function KeyForm({ name, storage, saved, onSaved }: { name: string; storage: string; saved: string; onSaved: () => void }) {
   const [key, setKey] = useState('');
@@ -47,6 +48,7 @@ export function ProviderKeyForms({ onSaved }: { onSaved: () => void }) {
       <KeyForm name="Alpha Vantage" storage={ALPHA_KEY_STORAGE} saved={alphaKey()} onSaved={onSaved} />
       <KeyForm name="EODHD" storage={EODHD_KEY_STORAGE} saved={eodhdKey()} onSaved={onSaved} />
       <KeyForm name="MansaAPI" storage={MANSA_KEY_STORAGE} saved={mansaKey()} onSaved={onSaved} />
+      <KeyForm name="SAHMK" storage={SAHMK_KEY_STORAGE} saved={sahmkKey()} onSaved={onSaved} />
     </>
   );
 }

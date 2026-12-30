@@ -29,9 +29,10 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
 
   return async (input, init) => {
     const url = String(input);
-    const auth = new Headers(init?.headers).get('authorization') ?? '';
-    // una clave en cabecera no se ve en la URL: sin ella se compartirían respuestas entre usuarios
-    const id = auth ? `${url}\n${auth}` : url;
+    // una clave en cabecera no se ve en la URL: sin ella en el índice, dos usuarios compartirían respuesta y cupo
+    const sent = new Headers(init?.headers);
+    const header = sent.get('authorization') ?? sent.get('x-api-key') ?? '';
+    const id = header ? `${url}\n${header}` : url;
     const hit = cache.get(id);
     if (hit && now() < hit.until) return reply(await hit.value);
 
@@ -42,7 +43,7 @@ export function createProviderFetch({ perDay, ttlMs, fetch: inner, now = Date.no
     }
     // getJson traduce el 429 a `quota_exceeded`.
     // cada clave tiene su cupo: la de un usuario no gasta el de los demás
-    const owner = auth || (/[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '');
+    const owner = header || (/[?&](?:apikey|api_token)=([^&]*)/.exec(url)?.[1] ?? '');
     const spent = used.get(owner) ?? 0;
     if (spent >= perDay) return reply({ status: 429, body: '{}' });
     used.set(owner, spent + 1);

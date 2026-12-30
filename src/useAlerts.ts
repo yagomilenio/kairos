@@ -9,6 +9,7 @@ import { exact } from './format';
 import { tr } from './i18n';
 import type { Candle } from './indicators';
 import { usedToday } from './quota';
+import { usesSahmk } from './sahmk';
 import { isStockSymbol, symbolLabel } from './stockSymbol';
 import { ALERTS_FIRED, ALERTS_SAVED, askAlertPermission, leftToPhone } from './widgetSync';
 import { widgetBridge } from './widgetBridge';
@@ -110,7 +111,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const adding = useRef(false);
   /** Comprueba que una alerta más no quite cupo a los widgets; avisa si no cabe. */
   const fits = useCallback(async (): Promise<boolean> => {
-    if (Capacitor.getPlatform() !== 'android' || !isStockSymbol(symbol)) return true;
+    if (Capacitor.getPlatform() !== 'android' || !isStockSymbol(symbol) || usesSahmk(symbol)) return true;
     if (adding.current) return false;
     adding.current = true;
     const ok = await widgetBridge

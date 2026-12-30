@@ -7,6 +7,7 @@ import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { lastSessionDay, torontoDay } from './marketCalendar';
 import { limitKind, withLimit } from './rateLimit';
+import { fetchSahmkQuote, usesSahmk } from './sahmk';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
 
@@ -18,7 +19,7 @@ export interface Quote {
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha';
+  source?: 'eodhd' | 'alpha' | 'sahmk';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -102,6 +103,10 @@ export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal
 }
 
 async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {
+  if (usesSahmk(symbol)) {
+    const { stale, ...q } = await fetchSahmkQuote(symbol);
+    return { ...q, stale, source: 'sahmk' };
+  }
   // la caché y el cupo de EODHD van en el puente nativo
   if (usesEodhd(symbol)) {
     let delayed: Quote;

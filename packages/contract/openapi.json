@@ -400,6 +400,60 @@
         }
       }
     },
+    "/relay/sahmk/quote/{ticker}/": {
+      "get": {
+        "operationId": "relay_sahmk_quote_ticker_",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/relay/sahmk/companies/": {
+      "get": {
+        "operationId": "relay_sahmk_companies_",
+        "tags": [
+          "relay"
+        ],
+        "description": "Mismos parámetros y respuesta que el proveedor. La clave la pone el cliente en X-Api-Key.",
+        "responses": {
+          "200": {
+            "description": "Respuesta del proveedor",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/stream/ws/{stream}": {
       "get": {
         "operationId": "streamKlines",
@@ -468,7 +522,8 @@
           "twelvedata",
           "alphavantage",
           "eodhd",
-          "mansa"
+          "mansa",
+          "sahmk"
         ]
       },
       "SymbolMatch": {

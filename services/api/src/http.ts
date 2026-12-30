@@ -38,6 +38,7 @@ export interface Incoming {
   forwardedFor?: string;
   /** La clave del usuario de los proveedores que la piden en cabecera. */
   authorization?: string;
+  apiKey?: string;
 }
 
 /** En IPv6 un cliente suele tener un /64 entero: contar cada dirección no lo limitaría. */
@@ -66,10 +67,15 @@ export function createHandler({ app, allow, origins, proxyHops = 0 }: HandlerOpt
       response = new Response(null, {
         status: 204,
         // x-api-token ya no se usa, pero las apps instaladas aún pueden enviarlo
-        headers: { 'access-control-allow-methods': 'GET', 'access-control-allow-headers': 'authorization, content-type, x-api-token' },
+        headers: { 'access-control-allow-methods': 'GET', 'access-control-allow-headers': 'authorization, content-type, x-api-token, x-api-key' },
       });
     } else if (url.pathname !== '/health' && !allow(clientAddress(incoming, proxyHops))) response = limited();
-    else response = await app(new Request(url, { method, headers: incoming.authorization ? { authorization: incoming.authorization } : undefined }));
+    else {
+      const sent = new Headers();
+      if (incoming.authorization) sent.set('authorization', incoming.authorization);
+      if (incoming.apiKey) sent.set('x-api-key', incoming.apiKey);
+      response = await app(new Request(url, { method, headers: sent }));
+    }
 
     const headers = new Headers(response.headers);
     headers.set('vary', 'Origin');

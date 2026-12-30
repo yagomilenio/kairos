@@ -23,6 +23,7 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   alphavantage: ['query'],
   eodhd: ['real-time/{ticker}.TO'],
   mansa: ['markets/search'],
+  sahmk: ['quote/{ticker}/', 'companies/'],
 };
 
 const relayPaths = Object.fromEntries(
@@ -33,7 +34,13 @@ const relayPaths = Object.fromEntries(
         get: {
           operationId: `relay_${provider}_${route.replace(/\W+/g, '_')}`,
           tags: ['relay'],
-          description: `Mismos parámetros y respuesta que el proveedor. ${ROUTES[provider].bearer ? 'La clave la manda el cliente en Authorization: Bearer.' : 'La clave la pone el servidor.'}`,
+          description: `Mismos parámetros y respuesta que el proveedor. ${
+            ROUTES[provider].bearer
+              ? 'La clave la manda el cliente en Authorization: Bearer.'
+              : ROUTES[provider].keyHeader === 'x-api-key'
+                ? 'La clave la pone el cliente en X-Api-Key.'
+                : 'La clave la pone el servidor.'
+          }`,
           ...(route.includes('{ticker}') && { parameters: [path('ticker')] }),
           responses: { '200': ok('Respuesta del proveedor', {}), default: error },
         },

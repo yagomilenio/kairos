@@ -26,6 +26,7 @@ export function createServices(env: Env) {
     eodhd: upstream('EODHD', 18, 900),
     alphavantage: upstream('ALPHAVANTAGE', 23, 3_600),
     mansa: upstream('MANSA', 100, 900),
+    sahmk: upstream('SAHMK', 95, 900),
   };
 
   const adapters = [

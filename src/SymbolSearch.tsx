@@ -4,6 +4,7 @@ import { fetchMarkets, marketName, searchMarkets, splitSymbol, type Market } fro
 import { combineStocks, findStocks, mergeResults } from './results';
 import { isValidSymbol } from './settings';
 import { searchStocks } from './twelvedata';
+import { sahmkKey, searchSahmk } from './sahmk';
 import { CA_STOCK_PREFIX, symbolLabel, type StockMatch } from './stockSymbol';
 import { LOCALE, toneClass } from './format';
 
@@ -29,19 +30,30 @@ export function SymbolSearch({ value, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null);
 
   const query = (draft ?? '').trim();
-  const [remote, setRemote] = useState<{ query: string; hits: StockMatch[]; error?: boolean }>({ query: '', hits: [] });
+  const [remote, setRemote] = useState<{ query: string; hits: StockMatch[]; error?: boolean; saudiError?: string }>({ query: '', hits: [] });
 
   // La lista fija no cubre todo el mercado: se completa con el buscador de Twelve Data.
   useEffect(() => {
     if (query.length < 2) return;
     const ac = new AbortController();
     const id = setTimeout(() => {
-      searchStocks(query, ac.signal)
-        .then((hits) => setRemote({ query, hits }))
-        .catch(() => {
-          // Una búsqueda cancelada no es un fallo.
-          if (!ac.signal.aborted) setRemote({ query, hits: [], error: true });
-        });
+      // cada fuente falla por separado: sin Twelve Data siguen saliendo los de Tadawul, y al revés
+      const saudi: Promise<{ hits: StockMatch[]; error?: string }> = sahmkKey()
+        ? searchSahmk(query).then(
+            (rows) => ({ hits: rows.map((c): StockMatch => ({ symbol: `SA:${c.ticker}`, ticker: c.ticker, name: c.name, exchange: 'Tadawul', kind: c.etf ? 'ETF' : undefined })) }),
+            (e: Error) => ({ hits: [], error: e instanceof TypeError ? tr('No se ha podido buscar en Tadawul.', 'Could not search Tadawul.') : e.message }),
+          )
+        : Promise.resolve({ hits: [] });
+      const others = searchStocks(query, ac.signal).then(
+        (hits) => ({ hits, error: false }),
+        () => ({ hits: [] as StockMatch[], error: true }),
+      );
+      void Promise.all([saudi, others]).then(([local, world]) => {
+        // Una búsqueda cancelada no es un fallo.
+        if (ac.signal.aborted) return;
+        const hits = [...local.hits, ...world.hits.filter((h) => !local.hits.some((l) => l.symbol === h.symbol))];
+        setRemote({ query, hits, error: world.error, saudiError: local.error });
+      });
     }, 400);
     return () => {
       clearTimeout(id);
@@ -188,6 +200,7 @@ export function SymbolSearch({ value, onSelect }: Props) {
             </li>
           ))}
           {remote.error && remote.query === query && <li className="muted empty">{tr('No se ha podido buscar en las acciones.', 'Could not search stocks.')}</li>}
+          {remote.saudiError && remote.query === query && <li className="muted empty">{remote.saudiError}</li>}
           {results.length === 0 && (
             <li className="muted empty">
               {failed ? tr('No se pudo cargar la lista. Escribe el símbolo y pulsa Intro.', 'Could not load the list. Type the symbol and press Enter.') : markets.length === 0 ? tr('Cargando…', 'Loading…') : tr('Sin resultados', 'No results')}

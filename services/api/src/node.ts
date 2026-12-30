@@ -9,12 +9,14 @@ export function createApiServer(env: Env) {
 
   const server = createServer((req, res) => {
     const forwardedFor = req.headers['x-forwarded-for'];
+    const apiKey = req.headers['x-api-key'];
     handle({
       method: req.method ?? 'GET',
       path: req.url ?? '/',
       remoteAddress: req.socket.remoteAddress ?? '',
       origin: req.headers.origin,
       authorization: req.headers.authorization,
+      apiKey: typeof apiKey === 'string' ? apiKey : undefined,
       forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
     })
       .then(async (response) => {

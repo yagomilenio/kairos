@@ -11,6 +11,7 @@ export default (request: Request, context: { ip: string }): Promise<Response> =>
     remoteAddress: context.ip,
     origin: request.headers.get('origin') ?? undefined,
     authorization: request.headers.get('authorization') ?? undefined,
+    apiKey: request.headers.get('x-api-key') ?? undefined,
   });
 };
 
