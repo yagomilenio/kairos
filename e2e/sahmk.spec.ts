@@ -82,3 +82,27 @@ test('SAHMK en la web: una clave no válida se avisa al buscar y en la gráfica'
   await box.fill('rajhi');
   await expect(page.getByRole('listbox', { name: 'Resultados' })).toContainText('SAHMK rechaza la clave');
 });
+
+test('SAHMK: al guardar la clave, los favoritos se actualizan sin recargar', async ({ page }) => {
+  await page.route('**/relay/sahmk/**', (route) => apiReply(route, { price: 25.5, change_percent: -0.4, updated_at: new Date().toISOString() }));
+  await page.route('**/v1/quote*', (route) => apiReply(route, {}, 503));
+  // Guardar una clave en Android espera la respuesta del puente nativo.
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      Capacitor: {
+        PluginHeaders: [{ name: 'WidgetBridge', methods: [{ name: 'saveKey', rtype: 'promise' }, { name: 'loadKeys', rtype: 'promise' }] }],
+        nativePromise: () => Promise.resolve({}),
+      },
+    });
+  });
+  await openHome(page, '');
+  const favorite = page.getByRole('button', { name: /^2222/ });
+  await expect(favorite).toContainText('—');
+
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByLabel('Clave de SAHMK', { exact: true }).fill('clave-de-prueba');
+  await page.getByRole('button', { name: 'Guardar clave de SAHMK' }).click();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+
+  await expect(favorite).toContainText('25,5');
+});

@@ -22,12 +22,14 @@ const pct = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, minimumFra
 interface Props {
   symbols: string[];
   current: string;
+  /** Cambia al guardar una clave de proveedor: hay que volver a pedir los precios. */
+  keyVersion: number;
   onSelect: (symbol: string) => void;
   onScreener: () => void;
   onSettings: () => void;
 }
 
-export function Favorites({ symbols, current, onSelect, onScreener, onSettings }: Props) {
+export function Favorites({ symbols, current, keyVersion, onSelect, onScreener, onSettings }: Props) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<Record<string, boolean>>({});
@@ -84,7 +86,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
       clearInterval(id);
       ac.abort();
     };
-  }, [list, key]);
+  }, [list, key, keyVersion]);
 
   return (
     <main className="favorites">

@@ -589,7 +589,7 @@ export function App() {
       />
 
       {home && !showScreener && (
-        <Favorites symbols={settings.watchlist} current={settings.symbol} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />
+        <Favorites symbols={settings.watchlist} current={settings.symbol} keyVersion={keyVersion} onSelect={openChart} onScreener={() => setShowScreener(true)} onSettings={() => setShowSettings((v) => !v)} />
       )}
 
       {showScreener && (
