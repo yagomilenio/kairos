@@ -23,6 +23,8 @@ interface Route {
   headerOnly?: boolean;
   /** Las condiciones del proveedor solo permiten la clave de quien pregunta: la del servidor no se usa. */
   ownKeyOnly?: boolean;
+  /** Rutas de `paths` en las que la clave del servidor tampoco se usa. */
+  ownKeyPaths?: RegExp;
 }
 
 export const ROUTES: Record<RelayProvider, Route> = {
@@ -30,7 +32,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
   coingecko: { base: 'https://api.coingecko.com/api/v3/', paths: /^coins\/markets$/, needsKey: false, keyHeader: 'x-cg-demo-api-key' },
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
-  eodhd: { base: 'https://eodhd.com/api/', paths: /^real-time\/[A-Za-z0-9-]{1,15}\.TO$/, needsKey: true, keyParam: 'api_token' },
+  eodhd: { base: 'https://eodhd.com/api/', paths: /^(real-time\/[A-Za-z0-9-]{1,15}\.TO|eod\/[A-Za-z0-9.-]{1,15}\.SW)$/, needsKey: true, keyParam: 'api_token', ownKeyPaths: /^eod\// },
   mansa: { base: 'https://mansaapi.com/api/v1/', paths: /^markets\/search$/, needsKey: true, bearer: true },
   sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'x-api-key' },
   sparcero: { base: 'https://mifid.sparcero.com/api/1.0/', paths: /^cgi\/(candles|last-prices-pc)\/$/, needsKey: true, keyParam: 'api_key', ownHeader: true },
@@ -77,8 +79,9 @@ export function createRelay(upstreams: Record<RelayProvider, Upstream>): (url: U
     params.sort();
 
     const { fetch: request, key: serverKey } = upstreams[provider as RelayProvider];
-    const key = own || (route.ownKeyOnly ? undefined : serverKey);
-    if (route.needsKey && !key) throw new ServiceError('not_configured', route.ownKeyOnly ? 'Este proveedor necesita tu propia clave' : 'El servidor no tiene clave de este proveedor');
+    const ownOnly = route.ownKeyOnly || route.ownKeyPaths?.test(path);
+    const key = own || (ownOnly ? undefined : serverKey);
+    if (route.needsKey && !key) throw new ServiceError('not_configured', ownOnly ? 'Este proveedor necesita tu propia clave' : 'El servidor no tiene clave de este proveedor');
     if (key && route.keyParam && !route.headerOnly) params.set(route.keyParam, key);
     const headers = key && route.bearer ? { authorization: `Bearer ${key}` } : key && route.keyHeader ? { [route.keyHeader]: key } : undefined;
 

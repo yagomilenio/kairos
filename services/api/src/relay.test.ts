@@ -133,6 +133,18 @@ describe('relé', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('el histórico suizo de EODHD va con la clave del usuario', async () => {
+    const { fetch, call } = setup('secreta');
+    await call('eodhd/eod/NESN.SW?fmt=json&api_token=propia');
+    expect(fetch.mock.calls[0][0]).toBe('https://eodhd.com/api/eod/NESN.SW?fmt=json&api_token=propia');
+  });
+
+  it('no usa la clave del servidor para el histórico suizo', async () => {
+    const { fetch, call } = setup('secreta');
+    await expect(call('eodhd/eod/NESN.SW?fmt=json')).rejects.toMatchObject({ code: 'not_configured' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('sin clave en el servidor responde not_configured', async () => {
     const { call } = setup(undefined);
     await expect(call('twelvedata/quote?symbol=AAPL')).rejects.toMatchObject({ code: 'not_configured' });

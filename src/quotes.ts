@@ -5,6 +5,7 @@ import { alphaStale, fetchAlphaCandles, usesAlpha } from './alphavantage';
 import { apiQuote, usesApi } from './apiSource';
 import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
+import { fetchEodhdCandles, usesEodhdHistory } from './eodhdHistory';
 import { fetchIndianQuote, usesIndian } from './indianapi';
 import { fetchJQuantsCandles, usesJQuants } from './jquants';
 import { lastSessionDay, torontoDay } from './marketCalendar';
@@ -23,7 +24,7 @@ export interface Quote {
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, J-Quants, SAHMK, Sparcero) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants';
+  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants' | 'six';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -35,7 +36,7 @@ export function quoteNote({ source, time, stale }: Quote): string {
   if (!source || time === undefined) return stale ? tr('antiguo', 'outdated') : '';
   const d = new Date(time);
   // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
-  if (source === 'alpha') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  if (source === 'alpha' || source === 'six') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
   if (source === 'jquants') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}, ${tr('12 semanas de retraso', 'delayed 12 weeks')}`;
   const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
   return `${stale ? tr('antiguo', 'outdated') : tr('retrasado', 'delayed')}, ${when}`;
@@ -85,6 +86,13 @@ async function jquantsQuote(symbol: string): Promise<Quote> {
   return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'jquants', time: last.time };
 }
 
+/** Cierre diario: no debe disparar alertas. */
+async function eodhdCloseQuote(symbol: string): Promise<Quote> {
+  const [prev, last] = await fetchEodhdCandles(symbol, '1d', 2);
+  if (!last) throw new Error(tr('EODHD no tiene datos de este valor', 'EODHD has no data for this symbol'));
+  return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'six', time: last.time };
+}
+
 async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
   const first = await apiQuote(symbol, signal);
   const delayed = readApiQuote(first);
@@ -114,6 +122,7 @@ export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal
   if (usesIndian(symbol)) return fetchIndianQuote(symbol, signal).then((q) => ({ ...q, source: 'indianapi' as const }));
   if (usesOanor(symbol)) return oanorQuote(symbol);
   if (usesJQuants(symbol)) return jquantsQuote(symbol);
+  if (usesEodhdHistory(symbol)) return eodhdCloseQuote(symbol);
   return usesApi(symbol) && !usesEodhd(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 

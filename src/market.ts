@@ -5,6 +5,8 @@ import { apiCandles, usesApi } from './apiSource';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
 import { fetchJQuantsCandles, jquantsKey, usesJQuants } from './jquants';
+import { eodhdKey } from './eodhd';
+import { fetchEodhdCandles, usesEodhdHistory } from './eodhdHistory';
 import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
 import { oanorCandles, oanorIntervals, oanorKey, oanorNotice, oanorQuote, oanorQuoteOnly, usesOanor } from './oanor';
@@ -22,7 +24,7 @@ export const intervalsFor = (symbol: string): readonly Interval[] => {
   const oanor = oanorIntervals(symbol);
   if (oanor) return oanor;
   if (isSparceroSymbol(symbol)) return SPARCERO_INTERVALS;
-  if (usesAlpha(symbol) || usesJQuants(symbol)) return ALPHA_INTERVALS;
+  if (usesAlpha(symbol) || usesJQuants(symbol) || usesEodhdHistory(symbol)) return ALPHA_INTERVALS;
   // Por la API, Toronto solo tiene diario o superior.
   if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX)) return ALPHA_INTERVALS;
   return isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS;
@@ -37,7 +39,7 @@ export function stockKey(): string {
 }
 
 /** La clave del usuario que necesita este símbolo. */
-const keyFor = (symbol: string): string => (usesJQuants(symbol) ? jquantsKey() : isSparceroSymbol(symbol) ? sparceroKey() : usesOanor(symbol) ? oanorKey() : stockKey());
+const keyFor = (symbol: string): string => (usesJQuants(symbol) ? jquantsKey() : usesEodhdHistory(symbol) ? eodhdKey() : isSparceroSymbol(symbol) ? sparceroKey() : usesOanor(symbol) ? oanorKey() : stockKey());
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {
   if (isSparceroSymbol(symbol)) return fetchSparceroCandles(symbol, interval, limit, undefined, signal);
@@ -51,6 +53,7 @@ function directCandles(symbol: string, interval: Interval, limit: number, signal
   if (usesSahmk(symbol)) return fetchSahmkQuote(symbol).then((q) => Promise.reject(new PermanentError(sahmkNotice(q))));
   if (usesIndian(symbol)) return fetchIndianQuote(symbol, signal ?? new AbortController().signal).then((q) => Promise.reject(new PermanentError(indianNotice(q))));
   if (usesJQuants(symbol)) return fetchJQuantsCandles(symbol, interval, limit);
+  if (usesEodhdHistory(symbol)) return fetchEodhdCandles(symbol, interval, limit);
   return isStockSymbol(symbol)
     ? fetchStockCandles(symbol, interval, stockKey(), limit, undefined, signal)
     : fetchKlines(symbol, interval, limit, undefined, signal);
@@ -74,6 +77,8 @@ export function fetchOlderCandles(symbol: string, interval: Interval, firstTime:
   const id = JSON.stringify([symbol, interval, firstTime, isStockSymbol(symbol) ? keyFor(symbol) : '']);
   // La primera carga de J-Quants ya trae todo el histórico del plan.
   if (usesJQuants(symbol)) return Promise.resolve([]);
+  // la de EODHD, el año que da el plan gratuito
+  if (usesEodhdHistory(symbol)) return Promise.resolve([]);
   let rows = olderCache.get(id);
   if (!rows) {
     rows = usesApi(symbol) ? apiCandles(symbol, interval, 1000, firstTime) : requestOlder(symbol, interval, firstTime);

@@ -8,6 +8,7 @@ import { alertsKey, canCreateAlert, evaluateAlerts, inferDir, LINE_KINDS, lineLe
 import { exact } from './format';
 import { tr } from './i18n';
 import type { Candle } from './indicators';
+import { usesEodhdHistory } from './eodhdHistory';
 import { usesJQuants } from './jquants';
 import { usedToday } from './quota';
 import { usesOanor } from './oanor';
@@ -34,7 +35,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const price = live.length ? live[live.length - 1].close : null;
 
   // Fuera del efecto: una descarga nueva con el mismo precio también tiene que evaluarse.
-  const stale = usesJQuants(symbol) || alphaStale(symbol, interval);
+  const stale = usesJQuants(symbol) || usesEodhdHistory(symbol) || alphaStale(symbol, interval);
 
   const [st, setSt] = useState(() => ({ symbol, alerts: loadAlerts(localStorage, symbol) }));
   if (st.symbol !== symbol) setSt({ symbol, alerts: loadAlerts(localStorage, symbol) });

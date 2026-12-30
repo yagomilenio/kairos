@@ -235,7 +235,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {keyField}
           {native && (
             <>
-              <p>{tr('Opcional: una clave de EODHD para las acciones de Canadá en Android.', 'Optional: an EODHD key for Canadian stocks on Android.')}</p>
+              <p>{tr('Opcional: una clave de EODHD para las acciones de Canadá.', 'Optional: an EODHD key for Canadian stocks.')}</p>
               <a href="https://eodhd.com/register" target="_blank" rel="noreferrer">
                 {tr('Abrir EODHD', 'Open EODHD')}
               </a>
