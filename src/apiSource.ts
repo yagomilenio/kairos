@@ -9,9 +9,8 @@ import { usesAlpha } from './alphavantage';
 import { usesSahmk } from './sahmk';
 import { usesIndian } from './indianapi';
 import { isSparceroSymbol } from './sparcero';
-import { usesNzx } from './nzxplorer';
 import { getKey } from './keys';
-import { oanorIntervals } from './oanor';
+import { usesOanor } from './oanor';
 import { apiUrl } from './apiTransport';
 
 const TIMEOUT_MS = 20_000;
@@ -24,7 +23,7 @@ export { apiUrl };
 /** Cripto va directa a Binance: es pública y el backend no aporta nada. */
 export const usesApi = (symbol: string): boolean =>
   // con clave propia se va por el relé, que la respeta
-  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol) && !usesSahmk(symbol) && !usesIndian(symbol) && !isSparceroSymbol(symbol) && !oanorIntervals(symbol) && !usesNzx(symbol);
+  apiUrl() !== '' && stockParts(symbol) !== null && !getKey(TWELVE_KEY_STORAGE) && !usesAlpha(symbol) && !usesSahmk(symbol) && !usesIndian(symbol) && !isSparceroSymbol(symbol) && !usesOanor(symbol);
 
 function providers(symbol: string, interval: Interval): Provider[] {
   const canada = stockParts(symbol)?.country === 'Canada';

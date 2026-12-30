@@ -196,7 +196,6 @@ Consultado el 29-12-2026 en buscadores y páginas publicadas. Ninguna opción pr
 | Japón | J-Quants | 5/min, 2 años, 12 semanas de retraso | No; solo permite apps donde cada usuario pone su propia clave |
 | India | DalalOS o IndianAPI | 50 créditos/mes (cierre) o 500 créditos | DalalOS: no para precios. IndianAPI: según un tercero sus términos permiten cualquier uso; sin verificar |
 | Arabia Saudí | SAHMK | 100/día, 15 min de retraso | Sin verificar |
-| Nueva Zelanda | NZXplorer | 250/día, 5 empresas al día | Sin verificar |
 | Hong Kong, Singapur, Emiratos y resto del Golfo | Sin opción gratuita encontrada | | |
 | Divisas | Tipos de referencia del BCE (p. ej. vía Frankfurter) | Diarios, no en tiempo real | Sí, con atribución |
 | Bonos del Estado | Tesoro de EE. UU. y curva de la zona euro del BCE | Rendimientos diarios, no precios de bonos concretos | Sí (BCE con atribución) |

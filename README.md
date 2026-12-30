@@ -80,7 +80,6 @@ La licencia de este repositorio cubre el código, **no los datos ni los servicio
 - EODHD: cotización de Toronto en Android, solo si guardas su clave, que también es personal.
 - MansaAPI: precios de las bolsas africanas, solo si guardas su clave, que también es personal. Atribución obligatoria: «Data by MansaAPI».
 - J-Quants: velas diarias de Japón, solo con tu propia clave; sus condiciones no permiten enseñar los datos a terceros.
-- NZXplorer: cierres diarios de Nueva Zelanda, solo si guardas su clave, que también es personal. El plan gratuito permite 250 peticiones y 5 empresas al día; cada empresa se guarda 6 horas. Necesita el backend (`VITE_API_URL`), que hace de relé.
 - TradingView: widget del mercado español (URL no documentada, puede dejar de funcionar) y la librería Lightweight Charts (Apache-2.0; conserva la atribución del pie).
 - Google: inicio de sesión y Drive, solo si se configura la sincronización.
 

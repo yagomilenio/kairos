@@ -1,7 +1,7 @@
 /** Relé de las rutas de proveedor que usan los clientes: su clave si la mandan; si no, la del servidor. */
 import { ServiceError } from './providers/common';
 
-export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi' | 'oanor' | 'jquants' | 'nzxplorer';
+export type RelayProvider = 'binance' | 'coingecko' | 'twelvedata' | 'alphavantage' | 'eodhd' | 'mansa' | 'sahmk' | 'sparcero' | 'indianapi' | 'oanor' | 'jquants';
 
 export interface Upstream {
   fetch: typeof fetch;
@@ -44,7 +44,6 @@ export const ROUTES: Record<RelayProvider, Route> = {
     headerOnly: true,
   },
   jquants: { base: 'https://api.jquants.com/v2/', paths: /^equities\/bars\/daily$/, needsKey: true, keyParam: 'apikey', keyHeader: 'x-api-key', headerOnly: true, ownKeyOnly: true },
-  nzxplorer: { base: 'https://nzxplorer.co.nz/api/v1/', paths: /^prices\/[A-Z0-9]{1,10}$/, needsKey: true, keyHeader: 'x-api-key', ownKeyOnly: true },
 };
 
 const CLIENT_KEYS = ['apikey', 'api_key', 'api_token', 'x_cg_demo_api_key', 'x_cg_pro_api_key'];

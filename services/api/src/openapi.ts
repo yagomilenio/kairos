@@ -39,7 +39,6 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
     'newzealand-stock-api/v1/quote',
   ],
   jquants: ['equities/bars/daily'],
-  nzxplorer: ['prices/{ticker}'],
 };
 
 const relayPaths = Object.fromEntries(

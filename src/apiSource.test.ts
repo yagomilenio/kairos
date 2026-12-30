@@ -41,3 +41,12 @@ describe('acciones por la API', () => {
     await expect(apiQuote('US:AAPL')).rejects.toBeInstanceOf(PermanentError);
   });
 });
+
+describe('mercados de oanor sin velas', () => {
+  it('con clave de oanor no van a la API', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.test');
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'kairos:oanor:key' ? 'clave' : null) });
+    expect(usesApi('HK:700')).toBe(false);
+    expect(usesApi('NZ:FPH')).toBe(false);
+  });
+});

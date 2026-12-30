@@ -9,7 +9,7 @@ describe('relé de oanor', () => {
     const inner = vi.fn().mockImplementation(async () => Response.json({ success: true }));
     const oanor = { fetch: createProviderFetch({ perDay: 1, ttlMs: 60_000, fetch: inner }) };
     const other = { fetch: inner };
-    return { inner, relay: createRelay({ binance: other, coingecko: other, twelvedata: other, alphavantage: other, eodhd: other, mansa: other, sahmk: other, sparcero: other, indianapi: other, jquants: other, nzxplorer: other, oanor }) };
+    return { inner, relay: createRelay({ binance: other, coingecko: other, twelvedata: other, alphavantage: other, eodhd: other, mansa: other, sahmk: other, sparcero: other, indianapi: other, jquants: other, oanor }) };
   };
 
   it('manda la clave del usuario solo en la cabecera', async () => {
