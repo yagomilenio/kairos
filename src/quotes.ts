@@ -6,6 +6,7 @@ import { apiQuote, usesApi } from './apiSource';
 import { apiFetch } from './apiTransport';
 import { fetchEodhdQuote, usesEodhd } from './eodhd';
 import { lastSessionDay, torontoDay } from './marketCalendar';
+import { oanorQuote, usesOanor } from './oanor';
 import { limitKind, withLimit } from './rateLimit';
 import { stockParts } from './stockSymbol';
 import { TWELVE_REST } from './twelvedata';
@@ -98,7 +99,8 @@ function readApiQuote(q: Awaited<ReturnType<typeof apiQuote>>): Quote {
 }
 
 export function fetchStockQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs = TTL_MS): Promise<Quote> {
-  return usesApi(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
+  if (usesOanor(symbol)) return oanorQuote(symbol);
+  return usesApi(symbol) && !usesEodhd(symbol) ? quoteFromApi(symbol, signal) : ownQuote(symbol, key, signal, maxAgeMs);
 }
 
 async function ownQuote(symbol: string, key: string, signal: AbortSignal, maxAgeMs: number): Promise<Quote> {

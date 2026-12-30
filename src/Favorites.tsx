@@ -10,6 +10,7 @@ import { stockKey } from './market';
 import { usesAlpha } from './alphavantage';
 import { usesEodhd } from './eodhd';
 import { usesApi } from './apiSource';
+import { usesOanor } from './oanor';
 import { fetchStockQuote, type Quote, quoteNote } from './quotes';
 import { isStockSymbol, symbolLabel } from './stockSymbol';
 import { SymbolSearch } from './SymbolSearch';
@@ -60,7 +61,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
     const loadStocks = async () => {
       // Símbolos que han fallado, agrupados por mensaje.
       const errors = new Map<string, string[]>();
-      for (const s of all.filter((x) => isStockSymbol(x) && (key || usesApi(x) || usesAlpha(x) || usesEodhd(x)))) {
+      for (const s of all.filter((x) => isStockSymbol(x) && (key || usesApi(x) || usesAlpha(x) || usesEodhd(x) || usesOanor(x)))) {
         try {
           const quote = await fetchStockQuote(s, key, ac.signal);
           setQuotes((q) => ({ ...q, [s]: quote }));
@@ -106,7 +107,7 @@ export function Favorites({ symbols, current, onSelect, onScreener, onSettings }
               <button onClick={() => onSelect(s)}>
                 <strong>{symbolLabel(s)}</strong>
                 {stock ? <span /> : <Sparkline symbol={s} tone={q ? toneClass(q.changePct) : ''} />}
-                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
+                <span className="num">{q ? `${formatValue('price', q.price)}${quoteNote(q) ? ` (${quoteNote(q)})` : ''}` : stock && !key && !usesApi(s) && !usesAlpha(s) && !usesEodhd(s) && !usesOanor(s) ? tr('Sin clave', 'No key') : failed[s] ? '—' : '…'}</span>
                 <span className={`num ${q ? toneClass(q.changePct) : ''}`}>{q ? `${pct.format(q.changePct)}${tr(' %', '%')}` : ''}</span>
               </button>
             </li>

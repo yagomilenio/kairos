@@ -22,6 +22,18 @@ export const RELAY_PATHS: Record<RelayProvider, readonly string[]> = {
   twelvedata: ['time_series', 'quote', 'symbol_search'],
   alphavantage: ['query'],
   eodhd: ['real-time/{ticker}.TO'],
+  oanor: [
+    'uae-stock-api/v1/screener',
+    'uae-stock-api/v1/quote',
+    'uae-stock-api/v1/history',
+    'jse-api/v1/market/search',
+    'jse-api/v1/stock/quote',
+    'jse-api/v1/stock/intraday',
+    'jse-api/v1/stock/history',
+    'hkex-api/v1/quote',
+    'newzealand-stock-api/v1/screener',
+    'newzealand-stock-api/v1/quote',
+  ],
 };
 
 const relayPaths = Object.fromEntries(
@@ -96,7 +108,7 @@ export const openapi = {
     },
     responses: { Error: ok('Error', schema('Error')) },
     schemas: {
-      Provider: { type: 'string', enum: [...Object.keys(ROUTES), 'oanor'] },
+      Provider: { type: 'string', enum: Object.keys(ROUTES) },
       SymbolMatch: object(['provider', 'symbol', 'name'], {
         provider: schema('Provider'),
         symbol: string,
