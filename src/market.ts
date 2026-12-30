@@ -7,8 +7,7 @@ import type { Candle } from './indicators';
 import { getKey } from './keys';
 import { stockMarketOpen } from './quota';
 import { RateLimitError } from './rateLimit';
-import { usesSahmk } from './sahmk';
-import { tr } from './i18n';
+import { fetchSahmkQuote, sahmkNotice, usesSahmk } from './sahmk';
 import { CA_STOCK_PREFIX, isStockSymbol } from './stockSymbol';
 import { fetchStockCandles, isStockInterval, PermanentError, TWELVE_KEY_STORAGE } from './twelvedata';
 
@@ -34,7 +33,8 @@ function directCandles(symbol: string, interval: Interval, limit: number, signal
   // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
   if (interval === '1y') return directCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
   if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
-  if (usesSahmk(symbol)) return Promise.reject(new PermanentError(tr('La clave gratuita de SAHMK no da histórico: este valor no tiene gráfica, solo precio en favoritos', 'The free SAHMK key has no history: this symbol has no chart, only a price in favourites')));
+  // sin histórico: el aviso de la gráfica lleva el precio, que en la web no sale en otro sitio
+  if (usesSahmk(symbol)) return fetchSahmkQuote(symbol).then((q) => Promise.reject(new PermanentError(sahmkNotice(q))));
   return isStockSymbol(symbol)
     ? fetchStockCandles(symbol, interval, stockKey(), limit, undefined, signal)
     : fetchKlines(symbol, interval, limit, undefined, signal);

@@ -1,6 +1,7 @@
 /** Arabia Saudí (Tadawul) con la clave gratuita de SAHMK: precio con 15 min de retraso, sin histórico y 100 peticiones al día. */
 import { timeoutSignal } from './abort';
 import { apiFetch, relayUrl } from './apiTransport';
+import { LOCALE } from './format';
 import { tr } from './i18n';
 import { getKey } from './keys';
 import { stockParts } from './stockSymbol';
@@ -72,6 +73,18 @@ async function download(id: string, ticker: string): Promise<Stored> {
 }
 
 const toQuote = ({ price, changePct, time }: Stored): SahmkQuote => ({ price, changePct, time, stale: Date.now() - time > STALE_MS });
+
+/** Lo que se enseña en lugar de la gráfica. */
+export function sahmkNotice({ price, changePct, time, stale }: SahmkQuote): string {
+  const value = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(price);
+  const change = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(changePct);
+  const when = new Date(time).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
+  const old = stale ? tr(' Es un dato antiguo.', ' This is old data.') : '';
+  return tr(
+    `La clave gratuita de SAHMK no da histórico, así que no hay gráfica. Último precio: ${value} SAR (${change} %), ${when}, con 15 min de retraso.${old}`,
+    `The free SAHMK key has no history, so there is no chart. Last price: ${value} SAR (${change}%), ${when}, delayed 15 min.${old}`,
+  );
+}
 
 export async function fetchSahmkQuote(symbol: string): Promise<SahmkQuote> {
   const ticker = stockParts(symbol)!.ticker;

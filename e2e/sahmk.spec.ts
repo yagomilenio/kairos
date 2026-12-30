@@ -46,3 +46,39 @@ test('SAHMK: una clave no válida se avisa', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^2222/ })).toContainText('—');
   await expect(page.getByRole('alert')).toContainText('SAHMK rechaza la clave');
 });
+
+test('SAHMK en la web: busca sin Twelve Data y enseña el precio en la gráfica', async ({ page }) => {
+  await page.route('**/relay/twelvedata/**', (route) => apiReply(route, {}, 503));
+  await page.route('**/relay/sahmk/**', (route) =>
+    apiReply(
+      route,
+      route.request().url().includes('/companies/')
+        ? { total: 1, results: [{ symbol: '2222', name_en: 'Saudi Arabian Oil Co.' }] }
+        : { price: 26.36, change_percent: 0.46, updated_at: new Date().toISOString() },
+    ),
+  );
+  await page.addInitScript(() => localStorage.setItem('kairos:sahmk:key', 'clave-de-prueba'));
+  await page.goto('/#/graficas');
+
+  const box = page.getByRole('combobox', { name: 'Símbolo' });
+  await box.click();
+  await box.fill('arabian oil');
+  await page.getByRole('option', { name: /Saudi Arabian Oil/ }).click();
+
+  await expect(page.getByRole('alert')).toContainText('Último precio: 26,36 SAR (+0,46 %)');
+});
+
+test('SAHMK en la web: una clave no válida se avisa al buscar y en la gráfica', async ({ page }) => {
+  await page.route('**/relay/sahmk/**', (route) => apiReply(route, {}, 403));
+  await page.addInitScript(() => {
+    localStorage.setItem('kairos:sahmk:key', 'mala');
+    localStorage.setItem('kairos:settings', JSON.stringify({ symbol: 'SA:2222' }));
+  });
+  await page.goto('/#/graficas');
+
+  await expect(page.getByRole('alert')).toContainText('SAHMK rechaza la clave');
+  const box = page.getByRole('combobox', { name: 'Símbolo' });
+  await box.click();
+  await box.fill('rajhi');
+  await expect(page.getByRole('listbox', { name: 'Resultados' })).toContainText('SAHMK rechaza la clave');
+});
