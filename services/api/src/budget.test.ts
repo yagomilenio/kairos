@@ -37,6 +37,15 @@ describe('caché y presupuesto por proveedor', () => {
     expect((await get('https://p/b', { headers: { 'x-api-key': 'una' } })).status).toBe(429);
   });
 
+  it('no comparte caché ni cupo entre claves de cabecera', async () => {
+    const inner = upstream();
+    const get = createProviderFetch({ perDay: 1, ttlMs: 1000, fetch: inner });
+    const as = (key: string) => get('https://p/a', { headers: { 'X-API-Key': key } });
+    expect((await as('una')).status).toBe(200);
+    expect((await as('otra')).status).toBe(200);
+    expect(inner).toHaveBeenCalledTimes(2);
+  });
+
   it('no repite un 403', async () => {
     const inner = upstream(403);
     const get = createProviderFetch({ perDay: 10, ttlMs: 0, fetch: inner });

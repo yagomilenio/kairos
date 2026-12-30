@@ -34,6 +34,7 @@ export function createServices(env: Env) {
     oanor: upstream('OANOR', 10, 900),
     // 5 por minuto y por cuenta; solo se usa con la clave de cada usuario
     jquants: upstream('JQUANTS', 7_200, 3_600),
+    nzxplorer: upstream('NZXPLORER', 250, 21_600),
   };
 
   const adapters = [

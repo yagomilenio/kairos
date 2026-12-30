@@ -5,6 +5,7 @@ import { apiUrl } from './apiSource';
 import { drawingsKey, loadDrawings } from './drawings';
 import { LANG_KEY } from './i18n';
 import { deliverSymbol } from './openSymbol';
+import { usesNzx } from './nzxplorer';
 import { usesOanor } from './oanor';
 import { usesSahmk } from './sahmk';
 import { loadSettings } from './settings';
@@ -24,7 +25,7 @@ export function askAlertPermission(): void {
 }
 
 /** Android no sabe consultar estas fuentes. */
-const webOnly = (symbol: string): boolean => usesSahmk(symbol) || usesOanor(symbol);
+const webOnly = (symbol: string): boolean => usesSahmk(symbol) || usesOanor(symbol) || usesNzx(symbol);
 
 /** Dibujos guardados, por símbolo. */
 function allDrawings(): string {

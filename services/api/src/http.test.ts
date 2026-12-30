@@ -6,6 +6,16 @@ const handler = (over: Partial<HandlerOptions> = {}) =>
   createHandler({ app: async () => Response.json({}), allow: () => true, origins: new Set(['https://web.example']), ...over });
 
 describe('CORS', () => {
+  it('admite X-API-Key y la pasa a la aplicación', async () => {
+    const app = async (request: Request) => new Response(request.headers.get('x-api-key'));
+    const handle = createHandler({ app, allow: () => true, origins: new Set(['https://web.example']) });
+    const incoming = { path: '/relay/nzxplorer/prices/AIR', remoteAddress: '1.2.3.4', origin: 'https://web.example' };
+    const preflight = await handle({ ...incoming, method: 'OPTIONS' });
+    expect(preflight.headers.get('access-control-allow-headers')).toContain('x-api-key');
+    const response = await handle({ ...incoming, method: 'GET', apiKey: 'propia' });
+    expect(await response.text()).toBe('propia');
+  });
+
   it('solo autoriza los orígenes configurados, también en los 429', async () => {
     const ok = await handler({ allow: () => false })({ ...base, origin: 'https://web.example' });
     expect(ok.status).toBe(429);

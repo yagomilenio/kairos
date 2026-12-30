@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alphaStale } from './alphavantage';
+import { nzxStale, usesNzx } from './nzxplorer';
 import { saveAlertsTracked } from './backup';
 import { INTERVAL_MS, type Interval } from './binance';
 import { timeToIndex, type Drawing } from './drawings';
@@ -34,7 +35,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const price = live.length ? live[live.length - 1].close : null;
 
   // Fuera del efecto: una descarga nueva con el mismo precio también tiene que evaluarse.
-  const stale = usesJQuants(symbol) || alphaStale(symbol, interval);
+  const stale = usesJQuants(symbol) || alphaStale(symbol, interval) || nzxStale(symbol);
 
   const [st, setSt] = useState(() => ({ symbol, alerts: loadAlerts(localStorage, symbol) }));
   if (st.symbol !== symbol) setSt({ symbol, alerts: loadAlerts(localStorage, symbol) });
@@ -113,7 +114,7 @@ export function useAlerts(symbol: string, interval: Interval, live: Candle[]) {
   const adding = useRef(false);
   /** Comprueba que una alerta más no quite cupo a los widgets; avisa si no cabe. */
   const fits = useCallback(async (): Promise<boolean> => {
-    if (Capacitor.getPlatform() !== 'android' || !isStockSymbol(symbol) || usesSahmk(symbol) || usesOanor(symbol)) return true;
+    if (Capacitor.getPlatform() !== 'android' || !isStockSymbol(symbol) || usesSahmk(symbol) || usesOanor(symbol) || usesNzx(symbol)) return true;
     if (adding.current) return false;
     adding.current = true;
     const ok = await widgetBridge

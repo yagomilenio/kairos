@@ -1,6 +1,7 @@
 /** Elige la fuente de velas según el símbolo: Binance (cripto) o Twelve Data (acciones de EE. UU.). */
 import { fetchKlines, fetchOlder, INTERVALS, openKlineStream, type Interval, type StreamHandle, type StreamOptions } from './binance';
 import { ALPHA_INTERVALS, fetchAlphaCandles, usesAlpha } from './alphavantage';
+import { fetchNzxCandles, NZX_INTERVALS, usesNzx, nzxKey } from './nzxplorer';
 import { apiCandles, usesApi } from './apiSource';
 import { openYearStream, toYears, YEAR_SOURCE_MONTHS } from './yearly';
 import type { Candle } from './indicators';
@@ -22,6 +23,7 @@ export const intervalsFor = (symbol: string): readonly Interval[] => {
   if (oanor) return oanor;
   if (isSparceroSymbol(symbol)) return SPARCERO_INTERVALS;
   if (usesAlpha(symbol) || usesJQuants(symbol)) return ALPHA_INTERVALS;
+  if (usesNzx(symbol)) return NZX_INTERVALS;
   // Por la API, Toronto solo tiene diario o superior.
   if (usesApi(symbol) && symbol.startsWith(CA_STOCK_PREFIX)) return ALPHA_INTERVALS;
   return isStockSymbol(symbol) ? INTERVALS.filter(isStockInterval) : INTERVALS;
@@ -36,13 +38,14 @@ export function stockKey(): string {
 }
 
 /** La clave del usuario que necesita este símbolo. */
-const keyFor = (symbol: string): string => (usesJQuants(symbol) ? jquantsKey() : isSparceroSymbol(symbol) ? sparceroKey() : usesOanor(symbol) ? oanorKey() : stockKey());
+const keyFor = (symbol: string): string => (usesJQuants(symbol) ? jquantsKey() : usesNzx(symbol) ? nzxKey() : isSparceroSymbol(symbol) ? sparceroKey() : usesOanor(symbol) ? oanorKey() : stockKey());
 
 function directCandles(symbol: string, interval: Interval, limit: number, signal?: AbortSignal): Promise<Candle[]> {
   if (isSparceroSymbol(symbol)) return fetchSparceroCandles(symbol, interval, limit, undefined, signal);
   // el adaptador de oanor ya construye las anuales
   if (oanorIntervals(symbol)) return oanorCandles(symbol, interval, limit);
   if (oanorQuoteOnly(symbol)) return oanorQuote(symbol).then((q) => Promise.reject(new PermanentError(oanorNotice(q))));
+  if (usesNzx(symbol)) return fetchNzxCandles(symbol, interval, limit);
   // No hay velas anuales en las fuentes: se agrupan todos los meses y se recorta después.
   if (interval === '1y') return directCandles(symbol, '1M', YEAR_SOURCE_MONTHS, signal).then((rows) => toYears(rows).slice(-limit));
   if (usesAlpha(symbol)) return fetchAlphaCandles(symbol, interval, limit);
@@ -88,7 +91,7 @@ function requestOlder(symbol: string, interval: Interval, firstTime: number): Pr
   if (!isStockSymbol(symbol)) return fetchOlder(symbol, interval, firstTime);
   if (isSparceroSymbol(symbol)) return fetchSparceroCandles(symbol, interval, 1000, firstTime);
   // la primera carga de Alpha Vantage ya trae todo lo que da la clave gratuita
-  if (usesAlpha(symbol) || usesSahmk(symbol) || oanorQuoteOnly(symbol)) return Promise.resolve([]);
+  if (usesAlpha(symbol) || usesSahmk(symbol) || oanorQuoteOnly(symbol) || usesNzx(symbol)) return Promise.resolve([]);
   // end_date es inclusivo: se descarta la vela que ya se tiene
   return fetchStockCandles(symbol, interval, stockKey(), 1000, firstTime).then((rows) => rows.filter((c) => c.time < firstTime));
 }
@@ -109,7 +112,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
   let rejected: string | true | null = null;
   const poll = () => {
     if (busy) return;
-    const key = usesApi(symbol) || usesAlpha(symbol) || keyFor(symbol);
+    const key = usesApi(symbol) || usesAlpha(symbol) || usesNzx(symbol) || keyFor(symbol);
     if (!key) return opts.onStatus?.('closed');
     if (document.hidden) return;
     const now = Date.now();
@@ -137,7 +140,7 @@ export function openCandleStream(symbol: string, interval: Interval, opts: Strea
         busy = false;
       });
   };
-  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || keyFor(symbol) ? 'polling' : 'closed');
+  opts.onStatus?.(usesApi(symbol) || usesAlpha(symbol) || usesNzx(symbol) || keyFor(symbol) ? 'polling' : 'closed');
   const id = setInterval(poll, STOCK_POLL_MS);
   return {
     close: () => {
