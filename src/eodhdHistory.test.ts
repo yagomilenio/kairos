@@ -33,7 +33,7 @@ describe('EODHD, histórico', () => {
     ['KR:005930', '005930.KO'],
     ['TW:2330', '2330.TW'],
     ['AR:GGAL', 'GGAL.BA'],
-    ['CL:SQM-B', 'SQM-B.SN'],
+    ['CL:SQM.B', 'SQM-B.SN'],
     ['PE:ALICORC1', 'ALICORC1.LIM'],
   ])('pide %s como %s', async (symbol, code) => {
     store.set(EODHD_KEY_STORAGE, 'propia');

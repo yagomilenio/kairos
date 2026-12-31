@@ -157,5 +157,7 @@ async function daily(ticker: string): Promise<Candle[]> {
 export async function fetchEodhdCandles(symbol: string, interval: Interval, limit = 1000): Promise<Candle[]> {
   const parts = stockParts(symbol);
   if (!parts || !['1d', '1w', '1M'].includes(interval)) throw new Error(tr(`EODHD no ofrece velas de ${interval} para ${symbol}`, `EODHD has no ${interval} candles for ${symbol}`));
-  return group(await daily(`${parts.ticker}.${SUFFIXES[parts.country](parts.ticker)}`), interval).slice(-limit);
+  // EODHD separa las series con guion (SQM-B) y el buscador, con punto (SQM.B)
+  const ticker = parts.ticker.replaceAll('.', '-');
+  return group(await daily(`${ticker}.${SUFFIXES[parts.country](ticker)}`), interval).slice(-limit);
 }
