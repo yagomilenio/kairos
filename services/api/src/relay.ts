@@ -32,7 +32,7 @@ export const ROUTES: Record<RelayProvider, Route> = {
   coingecko: { base: 'https://api.coingecko.com/api/v3/', paths: /^coins\/markets$/, needsKey: false, keyHeader: 'x-cg-demo-api-key' },
   twelvedata: { base: 'https://api.twelvedata.com/', paths: /^(time_series|quote|symbol_search)$/, needsKey: true, keyParam: 'apikey' },
   alphavantage: { base: 'https://www.alphavantage.co/', paths: /^query$/, needsKey: true, keyParam: 'apikey' },
-  eodhd: { base: 'https://eodhd.com/api/', paths: /^(real-time\/[A-Za-z0-9-]{1,15}\.TO|eod\/[A-Za-z0-9.-]{1,15}\.SW)$/, needsKey: true, keyParam: 'api_token', ownKeyPaths: /^eod\// },
+  eodhd: { base: 'https://eodhd.com/api/', paths: /^(real-time\/[A-Za-z0-9-]{1,15}\.TO|eod\/[A-Za-z0-9.-]{1,15}\.(SW|OL|AU|MX|SHG|SHE|KO|TW|BA|SN|LIM))$/, needsKey: true, keyParam: 'api_token', ownKeyPaths: /^eod\// },
   mansa: { base: 'https://mansaapi.com/api/v1/', paths: /^markets\/search$/, needsKey: true, bearer: true },
   sahmk: { base: 'https://api.sahmk.sa/api/v1/', paths: /^(quote\/\d{4}|companies)\/$/, needsKey: true, keyHeader: 'x-api-key' },
   sparcero: { base: 'https://mifid.sparcero.com/api/1.0/', paths: /^cgi\/(candles|last-prices-pc)\/$/, needsKey: true, keyParam: 'api_key', ownHeader: true },

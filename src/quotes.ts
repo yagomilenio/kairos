@@ -24,7 +24,7 @@ export interface Quote {
   /** Falta el cierre de la última sesión: hay que volver a pedirlo. */
   pending?: boolean;
   /** Solo cuando el precio no es el de Twelve Data: con retraso (EODHD, J-Quants, SAHMK, Sparcero) o de cierre (Alpha Vantage). */
-  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants' | 'six';
+  source?: 'eodhd' | 'alpha' | 'sahmk' | 'sparcero' | 'indianapi' | 'jquants' | 'eodclose';
   /** Momento del dato en milisegundos; va con source. */
   time?: number;
 }
@@ -36,7 +36,7 @@ export function quoteNote({ source, time, stale }: Quote): string {
   if (!source || time === undefined) return stale ? tr('antiguo', 'outdated') : '';
   const d = new Date(time);
   // Alpha Vantage fecha el cierre a medianoche UTC: en hora local podría salir el día anterior
-  if (source === 'alpha' || source === 'six') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  if (source === 'alpha' || source === 'eodclose') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
   if (source === 'jquants') return `${tr('cierre del', 'close of')} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}, ${tr('12 semanas de retraso', 'delayed 12 weeks')}`;
   const when = `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
   return `${stale ? tr('antiguo', 'outdated') : tr('retrasado', 'delayed')}, ${when}`;
@@ -90,7 +90,7 @@ async function jquantsQuote(symbol: string): Promise<Quote> {
 async function eodhdCloseQuote(symbol: string): Promise<Quote> {
   const [prev, last] = await fetchEodhdCandles(symbol, '1d', 2);
   if (!last) throw new Error(tr('EODHD no tiene datos de este valor', 'EODHD has no data for this symbol'));
-  return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'six', time: last.time };
+  return { price: last.close, changePct: (last.close / prev.close - 1) * 100, stale: true, source: 'eodclose', time: last.time };
 }
 
 async function quoteFromApi(symbol: string, signal: AbortSignal): Promise<Quote> {
