@@ -25,7 +25,7 @@ export function Legal() {
         <ul>
           <li>Binance and CoinGecko: the crypto data you look up.</li>
           <li>Twelve Data and Alpha Vantage: the symbols you look up and your key, only if you save it.</li>
-          <li>EODHD: the Swiss symbols (and, on Android, the Toronto ones) you look up and your key, only if you save it. Swiss requests go through the backend relay, which forwards the key and does not store it on disk.</li>
+          <li>EODHD: the symbols from Switzerland, Norway, Australia, Mexico, China, South Korea, Taiwan, Argentina, Chile and Peru (and, on Android, Toronto) you look up and your key, only if you save it. Requests for those ten markets go through the backend relay, which forwards the key and does not store it on disk.</li>
           <li>MansaAPI (African exchanges), through the backend relay: what you search for and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
           <li>SAHMK (Saudi Arabia), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
           <li>Sparcero (EU and UK), through the backend relay: the symbols or searches and your key, only if you save it. The relay forwards the key and does not store it on disk.</li>
@@ -74,7 +74,7 @@ export function Legal() {
       <ul>
         <li>Binance y CoinGecko: los datos de cripto que se consultan.</li>
         <li>Twelve Data y Alpha Vantage: los símbolos consultados y tu clave, solo si la guardas.</li>
-        <li>EODHD: los símbolos de Suiza (y, en Android, los de Toronto) consultados y tu clave, solo si la guardas. Las consultas de Suiza pasan por el relé del backend, que reenvía la clave y no la guarda en disco.</li>
+        <li>EODHD: los símbolos de Suiza, Noruega, Australia, México, China, Corea, Taiwán, Argentina, Chile y Perú (y, en Android, los de Toronto) consultados y tu clave, solo si la guardas. Las consultas de esos diez mercados pasan por el relé del backend, que reenvía la clave y no la guarda en disco.</li>
         <li>MansaAPI (bolsas africanas), a través del relé del backend: lo que buscas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
         <li>SAHMK (Arabia Saudí), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>
         <li>Sparcero (UE y Reino Unido), a través del relé del backend: los símbolos o búsquedas y tu clave, solo si la guardas. El relé reenvía la clave y no la guarda en disco.</li>

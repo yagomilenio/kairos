@@ -1,5 +1,5 @@
 /**
- * Suiza (SIX) con la clave de EODHD de cada usuario: solo cierres diarios, un año en el plan gratuito
+ * Mercados con la clave de EODHD de cada usuario: solo cierres diarios, un año en el plan gratuito
  * y 20 consultas al día, así que la respuesta se guarda 12 horas.
  */
 import { tr } from './i18n';
@@ -20,7 +20,24 @@ const failures = new Map<string, { until: number; error: Error }>();
 const pending = new Map<string, Promise<Candle[]>>();
 const fetched = new Map<string, { at: number; rows: Candle[] }>();
 
-export const usesEodhdHistory = (symbol: string): boolean => stockParts(symbol)?.country === 'Switzerland' && eodhdKey() !== '';
+/** Sufijo de EODHD de cada país. China tiene dos bolsas y se distinguen por el código. */
+const SUFFIXES: Record<string, (ticker: string) => string> = {
+  Switzerland: () => 'SW',
+  Norway: () => 'OL',
+  Australia: () => 'AU',
+  Mexico: () => 'MX',
+  China: (ticker) => (/^[569]/.test(ticker) ? 'SHG' : 'SHE'),
+  'South Korea': () => 'KO',
+  Taiwan: () => 'TW',
+  Argentina: () => 'BA',
+  Chile: () => 'SN',
+  Peru: () => 'LIM',
+};
+
+export const usesEodhdHistory = (symbol: string): boolean => {
+  const country = stockParts(symbol)?.country;
+  return country !== undefined && Object.hasOwn(SUFFIXES, country) && eodhdKey() !== '';
+};
 
 interface Bar {
   date: string;
@@ -75,7 +92,7 @@ function statusError(status: number): Error {
 
 async function download(ticker: string, key: string): Promise<Candle[]> {
   const p = new URLSearchParams({ from: new Date(Date.now() - YEAR_MS).toISOString().slice(0, 10), fmt: 'json', api_token: key });
-  const res = await apiFetch(`${relayUrl('eodhd')}/eod/${encodeURIComponent(ticker)}.SW?${p.toString()}`, { signal: timeoutSignal(20_000) });
+  const res = await apiFetch(`${relayUrl('eodhd')}/eod/${encodeURIComponent(ticker)}?${p.toString()}`, { signal: timeoutSignal(20_000) });
   if (!res.ok) throw statusError(res.status);
   const body: unknown = await res.json().catch(() => null);
   if (!Array.isArray(body)) throw new Error(tr('Respuesta no válida de EODHD', 'Invalid response from EODHD'));
@@ -140,5 +157,7 @@ async function daily(ticker: string): Promise<Candle[]> {
 export async function fetchEodhdCandles(symbol: string, interval: Interval, limit = 1000): Promise<Candle[]> {
   const parts = stockParts(symbol);
   if (!parts || !['1d', '1w', '1M'].includes(interval)) throw new Error(tr(`EODHD no ofrece velas de ${interval} para ${symbol}`, `EODHD has no ${interval} candles for ${symbol}`));
-  return group(await daily(parts.ticker), interval).slice(-limit);
+  // EODHD separa las series con guion (SQM-B) y el buscador, con punto (SQM.B)
+  const ticker = parts.ticker.replaceAll('.', '-');
+  return group(await daily(`${ticker}.${SUFFIXES[parts.country](ticker)}`), interval).slice(-limit);
 }
