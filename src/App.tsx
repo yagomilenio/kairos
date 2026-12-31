@@ -641,6 +641,9 @@ export function App() {
             TradingView, Inc.
           </a>
         </span>
+        <span className="muted">
+          <a href="./privacidad.html">{tr('Privacidad', 'Privacy')}</a> · <a href="./terminos.html">{tr('Condiciones', 'Terms')}</a>
+        </span>
       </footer>
     </div>
   );

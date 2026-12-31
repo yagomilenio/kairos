@@ -88,7 +88,10 @@ export function Home() {
           </a>
         </section>
       </main>
-      <footer className="muted">{tr('Los datos y las alertas son orientativos; no son una recomendación de inversión.', 'Data and alerts are indicative only, not investment advice.')}</footer>
+      <footer className="muted">
+        {tr('Los datos y las alertas son orientativos; no son una recomendación de inversión.', 'Data and alerts are indicative only, not investment advice.')}{' '}
+        <a href="./privacidad.html">{tr('Privacidad', 'Privacy')}</a> · <a href="./terminos.html">{tr('Condiciones', 'Terms')}</a>
+      </footer>
     </div>
   );
 }
